@@ -5,7 +5,7 @@ import { getLocalDateString } from "../../utils/date";
 import { dayDots, dayHeading, getMonthGrid, monthOf, shiftMonth, type CalendarTodo } from "../todos/calendar";
 import { TodoDayDetail } from "../todos/TodoDayDetail";
 import { TodoDayRow } from "../todos/TodoDayRow";
-import { PluginQuickAdd } from "./PluginQuickAdd";
+import { PluginQuickAdd, type PluginQuickAddTarget } from "./PluginQuickAdd";
 import { runPluginAction, type PluginSession } from "./api";
 import { pluginFailureDetail } from "./errors";
 import "../todos/TodoNotebook.css";
@@ -14,15 +14,14 @@ import "../todos/TodoCalendar.css";
 type CalendarItem = CalendarTodo & { session: PluginSession };
 
 /** The month beside the chosen day's tasks, using the todo page's own calendar parts. */
-export function PluginCalendar({ pluginId, sessions, composer = false, listId = null, available = true }: {
+export function PluginCalendar({ pluginId, sessions, composer, addTarget, available }: {
   pluginId: string;
   sessions: PluginSession[];
   /** Whether the plugin accepts `create.<day>.<title>` actions for new tasks. */
-  composer?: boolean;
-  /** The filtered list's id, so quick add lands in the list the user is looking at. */
-  listId?: string | null;
+  composer: boolean;
+  addTarget: PluginQuickAddTarget;
   /** False while the worker is restarting: the box stays, but sends nothing until it is back. */
-  available?: boolean;
+  available: boolean;
 }) {
   const t = useTranslation();
   const today = getLocalDateString();
@@ -144,7 +143,7 @@ export function PluginCalendar({ pluginId, sessions, composer = false, listId = 
           <PluginQuickAdd
             pluginId={pluginId}
             date={selected}
-            listId={listId}
+            target={addTarget}
             placeholder={t.plugins.addTaskFor(dayHeading(selected, today, t.notebook))}
             className="plugin-quick-add--calendar"
             disabled={!available}

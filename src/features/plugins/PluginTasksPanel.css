@@ -40,6 +40,33 @@
   line-height: 1.35;
 }
 
+.plugin-tasks__filter-empty {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--space-sm);
+  margin: 0 2px;
+  color: var(--text-2);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  line-height: 1.35;
+}
+
+.plugin-tasks__filter-empty p { margin: 0; overflow-wrap: anywhere; }
+
+.plugin-tasks__clear-date {
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--corner-xs);
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plugin-tasks__clear-date:hover { text-decoration: underline; }
+.plugin-tasks__clear-date:focus-visible { outline: 2px solid var(--color-focus-ring); }
+
 /* Today's finished rows: kept apart from the open list so they read as history, not backlog. */
 .plugin-tasks__done {
   display: flex;
@@ -254,9 +281,7 @@
 
 .plugin-list-menu__name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .plugin-list-menu__count {

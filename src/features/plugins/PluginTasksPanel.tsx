@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 import { TodoViewSwitch, type TodoView } from "../todos/TodoViewSwitch";
@@ -12,6 +12,7 @@ import { PluginSortMenu } from "./PluginSortMenu";
 import { matchesDateFilter, type PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { pluginPriority } from "./pluginPriority";
+import { listKey, listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
 import type { PluginFocusController } from "./pluginFocus";
 import { useLocale, useTranslation } from "../../i18n";
@@ -22,11 +23,6 @@ import { pluginFailureDetail } from "./errors";
 import { usePlugins } from "./usePlugins";
 import "../todos/TodoListItem.css";
 import "./PluginTasksPanel.css";
-
-/** The list a row belongs to, in the user's language. The inbox is a pseudo list the UI names itself. */
-function listLabel(session: PluginSession, inbox: string) {
-  return session.listId === "inbox" ? inbox : session.cwd;
-}
 
 /** The due wording of a task row. The plugin sends only the day and a repeat flag; saying them in
  *  the user's language is this side's job, so a plugin never ships localized detail text. */
@@ -138,33 +134,26 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const t = useTranslation();
   // The task being worked on, shared with the collapsed island.
   const focus = usePluginFocusOrNone();
-  // The lists the plugin published, in the user's order of names; a row without one stays in "all".
-  // The inbox's rows carry its id but no name, so the filter shows it in the user's language too.
-  const lists = Array.from(new Set(sessions.map((s) => listLabel(s, t.plugins.inbox))))
-    .filter((label): label is string => Boolean(label))
-    .sort((left, right) => left.localeCompare(right, locale));
-  // Each chip says how much is still unfinished in its list. Counted over the whole plugin, not the
-  // filtered rows, so the numbers stay put while one list is selected.
-  const openCounts = new Map<string, number>();
-  let openTotal = 0;
-  for (const session of sessions) {
-    if (session.status === "completed") continue;
-    openTotal += 1;
-    const label = listLabel(session, t.plugins.inbox);
-    if (label) openCounts.set(label, (openCounts.get(label) ?? 0) + 1);
-  }
   const [view, setView] = useState<TodoView>("today");
-  const [list, setList] = useState<string | null>(null);
+  const [list, setList] = useState<PluginTaskList | null>(null);
   const [dateFilter, setDateFilter] = useState<PluginDateFilter>("all");
   const [sort, setSort] = useState<PluginSortMode>("due");
+  const allDatesButton = useRef<HTMLButtonElement>(null);
   const today = getLocalDateString();
-  const activeList = list !== null && lists.includes(list) ? list : null;
-  // The two filters are "and": a row must sit in the chosen list and inside the chosen window.
-  const inList = activeList === null ? sessions : sessions.filter((session) => listLabel(session, t.plugins.inbox) === activeList);
+  const byList = pluginTaskLists(sessions, t.plugins.inbox);
+  // The last visible task can disappear while a draft is open. Keep the selected destination.
+  if (list && !byList.has(list.key)) byList.set(list.key, { ...list, count: 0 });
+  const lists = [...byList.values()].sort((a, b) => a.name.localeCompare(b.name, locale) || a.key.localeCompare(b.key));
+  const activeList = list ? byList.get(list.key) ?? list : null;
+  const listName = (entry: PluginTaskList) => entry.id && lists.some((other) => other.key !== entry.key && other.name === entry.name)
+    ? `${entry.name} (${entry.id})`
+    : entry.name;
+  const activeListName = activeList ? listName(activeList) : null;
+  const addTarget = activeList?.id ? { id: activeList.id, name: listName(activeList) } : { id: null, name: t.plugins.inbox };
+  const openTotal = sessions.filter((session) => session.status !== "completed").length;
+  const inList = activeList ? sessions.filter((session) => listKey(session) === activeList.key) : sessions;
   const visible = dateFilter === "all" ? inList : inList.filter((session) => matchesDateFilter(session, dateFilter, today));
-  // Date windows mean nothing to a plugin that publishes no due dates (a launcher's shortcuts),
-  // so the chips stay out of its block instead of reading as five dead filters.
-  const hasDue = sessions.some((session) => session.due);
+  const hasDateFilter = dateFilter !== "all" || sessions.some((session) => session.due);
   // Grouping by list only reorders rows while several lists are on screen; with one list picked it
   // would do nothing, so the menu leaves it out and a stale pick falls back to the default order.
   const sortModes = sortModesFor(activeList === null ? lists.length : 1);
@@ -172,9 +161,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   // Rows name their list only while the list filter is off: once one list is picked, repeating its
   // name on every row is noise next to the filter button that already says it.
   const showList = activeList === null && lists.length > 1;
-  // Read from the list-filtered rows, not the date-filtered ones: an empty window must not send
-  // a quick add back to the inbox behind the user's back.
-  const activeListId = activeList === null ? null : inList.find((session) => listLabel(session, t.plugins.inbox) === activeList)?.listId ?? null;
+  const emptyDateFilter = dateFilter !== "all" && visible.length === 0;
   const done = visible.filter((session) => session.status === "completed").length;
   // Finished rows leave the open list but stay visible in a group of their own at the bottom, so a
   // mis-tap is one click away from being undone instead of a task silently vanishing.
@@ -195,10 +182,10 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           {quota.length > 0 && <PluginQuotaRings items={quota} />}
           {/* The list filter names the list in view and carries its open count, so the chips row
               and the per-row list name both had nothing left to say. */}
-          {!isCalendar && lists.length > 1 && (
+          {configured && (lists.length > 1 || activeList) && (
             <PluginListFilter
               lists={lists}
-              counts={openCounts}
+              listName={listName}
               total={openTotal}
               value={activeList}
               onChange={setList}
@@ -227,19 +214,19 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           {isCalendar ? (
             // The calendar follows the list filter so quick add lands in it too; the date chips
             // belong to the list — the month grid is already a view of every day.
-            <PluginCalendar pluginId={id} sessions={inList} composer={composer} listId={activeListId} available={available} />
+            <PluginCalendar pluginId={id} sessions={inList} composer={composer} addTarget={addTarget} available={available} />
           ) : (
             <>
               {/* Right above the add box: the window narrows the rows below it, "and" with the
                   list filter in the toolbar. */}
-              {hasDue && <PluginDateChips value={dateFilter} onChange={setDateFilter} />}
+              {hasDateFilter && <PluginDateChips value={dateFilter} onChange={setDateFilter} allButtonRef={allDatesButton} />}
               {/* Right under the view switch, in the page's flow: pinned to the bottom it covered
                   the last rows' text, and the list scrolls under it. */}
               {composer && (
                 <div className="plugin-tasks__add">
                   <PluginQuickAdd
                     pluginId={id}
-                    listId={activeListId}
+                    target={addTarget}
                     placeholder={t.plugins.addTaskFor(t.notebook.dayToday)}
                     disabled={!available}
                   />
@@ -248,8 +235,17 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
               {openRows.map((session) => (
                 <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} />
               ))}
-              {/* Configured with nothing unfinished: a line of its own, distinct from "not configured". */}
-              {composer && openRows.length === 0 && <p className="plugin-tasks__none">{t.plugins.noTasks}</p>}
+              {emptyDateFilter ? (
+                <div className="plugin-tasks__filter-empty">
+                  <p role="status">{t.plugins.noTasksForDate(t.plugins.dateFilters[dateFilter], activeListName)}</p>
+                  <button className="plugin-tasks__clear-date" type="button" onClick={() => {
+                    setDateFilter("all");
+                    allDatesButton.current?.focus({ preventScroll: true });
+                  }}>
+                    {t.plugins.clearDateFilter}
+                  </button>
+                </div>
+              ) : composer && openRows.length === 0 && <p className="plugin-tasks__none">{t.plugins.noTasks}</p>}
               {doneRows.length > 0 && (
                 <div className="plugin-tasks__done" role="group" aria-label={t.plugins.completedGroup(doneRows.length)}>
                   <p className="plugin-tasks__done-head">{t.plugins.completedGroup(doneRows.length)}</p>

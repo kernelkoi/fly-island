@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { holdIslandPicker } from "../../lib/islandPicker";
+import type { PluginTaskList } from "./pluginTaskLists";
 
 const GAP = 6;
 const EDGE = 6;
@@ -12,12 +13,12 @@ const EDGE = 6;
  * open in it, with every other list one click away. The menu is drawn into the page for the same
  * reason as the sort picker: the plugin list scrolls and would clip an absolutely placed menu.
  */
-export function PluginListFilter({ lists, counts, total, value, onChange }: {
-  lists: string[];
-  counts: Map<string, number>;
+export function PluginListFilter({ lists, listName, total, value, onChange }: {
+  lists: PluginTaskList[];
+  listName: (list: PluginTaskList) => string;
   total: number;
-  value: string | null;
-  onChange: (list: string | null) => void;
+  value: PluginTaskList | null;
+  onChange: (list: PluginTaskList | null) => void;
 }) {
   const t = useTranslation().plugins;
   const [open, setOpen] = useState(false);
@@ -25,7 +26,7 @@ export function PluginListFilter({ lists, counts, total, value, onChange }: {
   const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
-  const count = (entry: string | null) => entry === null ? total : counts.get(entry) ?? 0;
+  const currentName = value ? listName(value) : t.allLists;
 
   // Placed under the button, above it when the page bottom is close, and kept inside the window.
   useLayoutEffect(() => {
@@ -81,7 +82,8 @@ export function PluginListFilter({ lists, counts, total, value, onChange }: {
         ref={buttonRef}
         className="plugin-tasks__list"
         type="button"
-        aria-label={t.filterLists}
+        aria-label={`${t.filterLists} · ${currentName}`}
+        title={currentName}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -93,8 +95,8 @@ export function PluginListFilter({ lists, counts, total, value, onChange }: {
           }
         }}
       >
-        <span className="plugin-tasks__list-name">{value ?? t.allLists}</span>
-        <b>{count(value)}</b>
+        <span className="plugin-tasks__list-name">{currentName}</span>
+        <b>{value?.count ?? total}</b>
         <ChevronDown size={12} strokeWidth={2.4} aria-hidden="true" />
       </button>
       {open && createPortal(
@@ -114,21 +116,21 @@ export function PluginListFilter({ lists, counts, total, value, onChange }: {
         >
           {[null, ...lists].map((entry) => (
             <button
-              key={entry ?? "*"}
+              key={entry?.key ?? "all"}
               className="plugin-sort-menu__item plugin-list-menu__item"
               type="button"
               role="menuitemradio"
-              aria-checked={entry === value}
+              aria-checked={entry?.key === value?.key}
               onClick={() => {
                 onChange(entry);
                 close(true);
               }}
             >
               <span className="plugin-sort-menu__check" aria-hidden="true">
-                {entry === value && <Check size={12} strokeWidth={3} />}
+                {entry?.key === value?.key && <Check size={12} strokeWidth={3} />}
               </span>
-              <span className="plugin-list-menu__name">{entry ?? t.allLists}</span>
-              <b className="plugin-list-menu__count">{count(entry)}</b>
+              <span className="plugin-list-menu__name">{entry ? listName(entry) : t.allLists}</span>
+              <b className="plugin-list-menu__count">{entry?.count ?? total}</b>
             </button>
           ))}
         </div>,

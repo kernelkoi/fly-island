@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Plus } from "lucide-react";
 import { getLocalDateString } from "../../utils/date";
 import { useTranslation } from "../../i18n";
@@ -11,6 +11,8 @@ import "./PluginQuickAdd.css";
 /** Title cap in characters; the plugin enforces the same count, so reject before sending. */
 const TITLE_LIMIT = 200;
 
+export type PluginQuickAddTarget = { id: string | null; name: string };
+
 /**
  * One-line quick add for a plugin that published `composer: true`, in the todo page's own form
  * shape. The action carries the chosen day and the title; the plugin creates the row and
@@ -18,16 +20,18 @@ const TITLE_LIMIT = 200;
  * either the day is resolved at submit, so a window left open overnight does not add to the
  * previous day.
  */
-export function PluginQuickAdd({ pluginId, date, listId, placeholder, className = "", disabled = false }: {
+export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false }: {
   pluginId: string;
   date?: string;
-  listId?: string | null;
+  target: PluginQuickAddTarget;
   placeholder: string;
   className?: string;
   /** False while the worker restarts: keep the draft, send nothing until the plugin is back. */
   disabled?: boolean;
 }) {
   const t = useTranslation().plugins;
+  const targetId = useId();
+  const targetLabel = t.addToList(target.name);
   const [draft, setDraft] = useState("");
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -46,11 +50,11 @@ export function PluginQuickAdd({ pluginId, date, listId, placeholder, className 
     }
     const day = date ?? chosenDate ?? today;
     // `list:<id>` names the target list; the plain form stays the plugin's default inbox.
-    const target = listId && listId !== "inbox" ? `list:${listId}.` : "";
+    const listPrefix = target.id && target.id !== "inbox" ? `list:${target.id}.` : "";
     setAdding(true);
     setError(null);
     try {
-      await runPluginAction(pluginId, `create.${day}.${target}${title}`);
+      await runPluginAction(pluginId, `create.${day}.${listPrefix}${title}`);
       setDraft("");
     } catch (actionError) {
       // Keep the draft; an unconfirmed submission needs checking before it is retried.
@@ -61,9 +65,10 @@ export function PluginQuickAdd({ pluginId, date, listId, placeholder, className 
   };
 
   return (
-    <>
+    <div className={className || undefined}>
+      <p className="plugin-quick-add__target" id={targetId} title={targetLabel}>{targetLabel}</p>
       <form
-        className={`todo-form${picksDate ? " todo-form--dated" : ""}${className ? ` ${className}` : ""}`}
+        className={`todo-form${picksDate ? " todo-form--dated" : ""}`}
         onSubmit={(event) => {
           event.preventDefault();
           void add();
@@ -74,6 +79,7 @@ export function PluginQuickAdd({ pluginId, date, listId, placeholder, className 
           value={draft}
           placeholder={placeholder}
           aria-label={placeholder}
+          aria-describedby={targetId}
           spellCheck={false}
           disabled={busy}
           onChange={(event) => setDraft(event.currentTarget.value)}
@@ -91,6 +97,6 @@ export function PluginQuickAdd({ pluginId, date, listId, placeholder, className 
         )}
       </form>
       {error && <p className="plugin-quick-add__error" role="alert">{error}</p>}
-    </>
+    </div>
   );
 }

@@ -47,6 +47,7 @@ const snapshot = {
       row("p1:week-end", "第七天的活", dayFromNow(6), "工作", { updatedAt: 15 }),
       row("p1:beyond", "第八天的活", dayFromNow(7), "工作", { updatedAt: 12 }),
       row("p1:nodue", "没有日期的活", null, "工作", { updatedAt: 8 }),
+      row("other:loop", "另一个清单的活", dayFromNow(8), "重复", { updatedAt: 7 }),
     ] },
     // A plugin that publishes no due dates gets no date chips at all.
     launcher: { status: "running", quota: [], composer: true, notifications: [], sessions: [
@@ -119,7 +120,7 @@ try {
     await pickDate(t.dateFilters.overdue);
     check(titles().join("|") === "逾期的活|快捷方式", "逾期：只留日期已过的行，重复任务不算逾期");
     await pickDate(t.dateFilters.all);
-    check(titles().length === 11, "回到全部后两边插件的行都在");
+    check(titles().length === 12, "不限日期时两边插件的行都在");
 
     // The two filters are "and", and an empty window must not redirect quick add.
     await pickList("工作");
@@ -141,13 +142,43 @@ try {
     });
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.list:p3.空窗口添加`), "日期标签为空时不改变快速添加的目标清单");
+    const addTarget = () => document.querySelector('.plugin-quick-add__target')?.textContent;
+    check(addTarget()?.includes("生活"), "空结果时仍能看到新任务会加到生活清单");
+    const clearDate = document.querySelector<HTMLButtonElement>(".plugin-tasks__clear-date");
+    check(clearDate && clearDate.closest(".plugin-tasks__filter-empty")?.textContent?.includes("生活"),
+      "空态说明当前清单并提供清除日期的入口");
+    await act(async () => clearDate!.click()); await wait();
+    check(titles().join("|") === "生活清单的活|快捷方式" && chipOf(t.dateFilters.all).getAttribute("aria-pressed") === "true",
+      "清除日期后恢复当前清单的任务，保留清单选择");
 
-    // The calendar keeps the list filter only; the chips are the list's own window.
-    await pickDate(t.dateFilters.all);
-    await pickList(t.allLists);
     await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="calendar"]')!.click());
     await wait();
     check(document.querySelector(".plugin-calendar") && !document.querySelector(".plugin-tasks__dates"), "日历视图不显示日期标签");
+    check(listButton()?.textContent?.includes("生活") && addTarget()?.includes("生活"), "切到日历后当前清单和写入目标仍可见");
+    await pickList(t.allLists);
+    check(addTarget()?.includes(t.inbox), "日历选择全部清单时明确显示会添加到收集箱");
+
+    // One of two identically named lists must select and write by its own id.
+    await act(async () => listButton().click()); await wait();
+    const duplicateItems = [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
+      .filter((entry) => entry.querySelector(".plugin-list-menu__name")?.textContent?.startsWith("重复"));
+    check(duplicateItems.length === 2 && duplicateItems[0].textContent !== duplicateItems[1].textContent,
+      "同名清单有两个可区分的选项");
+    const duplicate = duplicateItems.find((entry) => entry.textContent?.includes("other"));
+    await act(async () => duplicate!.click()); await wait();
+    const calendarInput = document.querySelector<HTMLInputElement>(".plugin-calendar input")!;
+    await act(async () => {
+      setter.call(calendarInput, "同名清单添加");
+      calendarInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await wait();
+    check(addTarget()?.includes("other"), "输入时仍能看到同名清单的实际写入目标");
+    await act(async () => calendarInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await wait();
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.list:other.同名清单添加`), "日历写入所选的同名清单 id");
+    await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click());
+    await wait();
+    check(titles().join("|") === "另一个清单的活|快捷方式", "回到待办时仅显示所选同名清单的任务");
   }
   results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`;
   results.dataset.result = "passed";

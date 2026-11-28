@@ -13,6 +13,9 @@ export type PluginPageText = {
   actionUnconfirmed: string;
   /** Configured but nothing unfinished: a third state, distinct from both lines above. */
   noTasks: string;
+  noTasksForDate: (date: string, list: string | null) => string;
+  clearDateFilter: string;
+  addToList: (list: string) => string;
   /** The provider's default inbox list: rows from it carry no name, the UI names it. */
   inbox: string;
   /** The detail line under a task title, composed from the day and repeat flag the plugin sends. */
@@ -72,16 +75,19 @@ export const zhCN: PluginPageText = {
   actionExpired: "操作排队超时，尚未执行。请重试。",
   actionUnconfirmed: "操作结果未确认。请先到原应用核对，再决定是否重试。",
   noTasks: "没有待办",
+  noTasksForDate: (date, list) => list ? `「${list}」没有符合「${date}」的任务` : `没有符合「${date}」的任务`,
+  clearDateFilter: "清除日期筛选",
+  addToList: (list) => `添加到「${list}」`,
   inbox: "收集箱",
   repeatsToday: "重复任务 · 今天",
   repeatsSince: (date) => `重复任务 · ${monthDayZh(date)}起`,
   overdueDays: (days) => `逾期 ${days} 天`,
   dueToday: "今天到期",
   dueOn: (date) => `${monthDayZh(date)}到期`,
-  allLists: "全部",
+  allLists: "全部清单",
   filterLists: "按清单筛选",
   filterDates: "按日期筛选",
-  dateFilters: { all: "全部", today: "今天", tomorrow: "明天", week: "未来7天", overdue: "逾期" },
+  dateFilters: { all: "不限日期", today: "今天", tomorrow: "明天", week: "未来7天", overdue: "逾期" },
   taskCount: (total) => `${total} 条待办`,
   legendOverdue: "逾期",
   legendToday: "今天",
@@ -115,16 +121,19 @@ export const en: PluginPageText = {
   actionExpired: "The action timed out before it started. Try again.",
   actionUnconfirmed: "Result not confirmed. Check the original app before retrying.",
   noTasks: "No tasks",
+  noTasksForDate: (date, list) => list ? `No tasks in “${list}” matching “${date}”` : `No tasks matching “${date}”`,
+  clearDateFilter: "Clear date filter",
+  addToList: (list) => `Add to ${list}`,
   inbox: "Inbox",
   repeatsToday: "Repeats today",
   repeatsSince: (date) => `Repeats · since ${monthDayEn(date)}`,
   overdueDays: (days) => (days === 1 ? "Overdue 1 day" : `Overdue ${days} days`),
   dueToday: "Today",
   dueOn: monthDayEn,
-  allLists: "All",
+  allLists: "All lists",
   filterLists: "Filter by list",
   filterDates: "Filter by date",
-  dateFilters: { all: "All", today: "Today", tomorrow: "Tomorrow", week: "Next 7 days", overdue: "Overdue" },
+  dateFilters: { all: "Any date", today: "Today", tomorrow: "Tomorrow", week: "Next 7 days", overdue: "Overdue" },
   taskCount: (total) => `${total} tasks`,
   legendOverdue: "Overdue",
   legendToday: "Today",
