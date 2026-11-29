@@ -56,6 +56,16 @@ export type PluginPageText = {
   /** The row's due-day editor: its button label, and an undated row's button text. */
   changeDueDate: (title: string, date: string) => string;
   noDueDate: string;
+  /** The task detail popup: the row button's accessible name, the dialog's name, the loading
+   *  line, the fallback when the plugin's answer is unusable, the close button, the checklist
+   *  section, and the "nothing to show" line for a task without body or steps. */
+  taskDetail: (title: string) => string;
+  detailTitle: string;
+  detailLoading: string;
+  detailUnavailable: string;
+  detailClose: string;
+  checklistItems: string;
+  detailEmpty: string;
 };
 
 // "2026-11-20" → "11月20日"; string math so node tests and browsers agree.
@@ -108,6 +118,13 @@ export const zhCN: PluginPageText = {
   priorityLabel: (level, title) => `${title} · 优先级${level}`,
   changeDueDate: (title, date) => `修改到期日：${title} · ${date}`,
   noDueDate: "无到期日",
+  taskDetail: (title) => `查看详情：${title}`,
+  detailTitle: "任务详情",
+  detailLoading: "正在获取详情…",
+  detailUnavailable: "无法获取任务详情",
+  detailClose: "关闭详情",
+  checklistItems: "子任务",
+  detailEmpty: "这条任务还没有内容",
 };
 
 export const en: PluginPageText = {
@@ -154,4 +171,11 @@ export const en: PluginPageText = {
   priorityLabel: (level, title) => `${title} · Priority ${level}`,
   changeDueDate: (title, date) => `Change due date: ${title} · ${date}`,
   noDueDate: "No due date",
+  taskDetail: (title) => `View details: ${title}`,
+  detailTitle: "Task details",
+  detailLoading: "Loading details…",
+  detailUnavailable: "Details unavailable",
+  detailClose: "Close details",
+  checklistItems: "Checklist",
+  detailEmpty: "This task has no content yet",
 };

@@ -143,7 +143,7 @@ pub(crate) fn parse_repeat_flag(task: &Value) -> bool {
         || task["repeatFlag"].as_str().is_some_and(|v| !v.trim().is_empty() && v != "0")
 }
 
-fn pretty_task_title(task: &Value) -> String {
+pub(crate) fn pretty_task_title(task: &Value) -> String {
     task["title"].as_str().or_else(|| task["content"].as_str()).unwrap_or("Untitled task").to_owned()
 }
 

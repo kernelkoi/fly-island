@@ -9,6 +9,7 @@ import { PluginFocusButton } from "./PluginFocusButton";
 import { PluginListFilter } from "./PluginListFilter";
 import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
+import { detailPrefix, PluginTaskDetail } from "./PluginTaskDetail";
 import { matchesDateFilter, type PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { pluginPriority } from "./pluginPriority";
@@ -50,12 +51,13 @@ function rowDetail(session: PluginSession, statusLabel: string, t: PluginPageTex
 }
 
 /** One task row in the todo page's own item shape: a check on the left, title and detail. */
-function TaskRow({ pluginId, session, locale, showList, focus }: {
+function TaskRow({ pluginId, session, locale, showList, focus, onOpenDetail }: {
   pluginId: string;
   session: PluginSession;
   locale: "zh-CN" | "en";
   showList: boolean;
   focus: PluginFocusController;
+  onOpenDetail: () => void;
 }) {
   const t = useTranslation().plugins;
   const [pending, setPending] = useState(false);
@@ -68,6 +70,22 @@ function TaskRow({ pluginId, session, locale, showList, focus }: {
   const isFocused = focus.focus?.pluginId === pluginId && focus.focus.taskId === session.id;
   // The provider's own importance; "none" is not drawn at all.
   const priority = pluginPriority(session);
+  // Clicking the row's text opens its detail popup, but only when the row declares the
+  // namespace for it: an older plugin build keeps plain, non-clickable rows.
+  const hasDetail = Boolean(detailPrefix(session));
+  const title = (
+    <>
+      {priority !== "none" && (
+        <span
+          className={`plugin-tasks__priority plugin-tasks__priority--${priority}`}
+          aria-label={t.priorityLabel(t.priorities[priority], session.title)}
+        >
+          {t.priorities[priority]}
+        </span>
+      )}
+      {session.title}
+    </>
+  );
   return (
     <div className={`todo-item todo-item--readonly plugin-tasks__row plugin-tasks__row--focusable${completed ? " todo-item--done" : ""}${isFocused ? " todo-item--active" : ""}`} role="listitem">
       <button
@@ -90,18 +108,17 @@ function TaskRow({ pluginId, session, locale, showList, focus }: {
         {completed && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
       </button>
       <div className="plugin-tasks__text">
-        <span className="todo-title" lang={locale}>
-          {priority !== "none" && (
-            <span
-              className={`plugin-tasks__priority plugin-tasks__priority--${priority}`}
-              aria-label={t.priorityLabel(t.priorities[priority], session.title)}
-            >
-              {t.priorities[priority]}
-            </span>
-          )}
-          {session.title}
-        </span>
-        {detail && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
+        {hasDetail ? (
+          <button className="plugin-tasks__open" type="button" aria-label={t.taskDetail(session.title)} onClick={onOpenDetail}>
+            <span className="todo-title" lang={locale}>{title}</span>
+            {detail && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
+          </button>
+        ) : (
+          <>
+            <span className="todo-title" lang={locale}>{title}</span>
+            {detail && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
+          </>
+        )}
         {error && <span className="plugin-tasks__error" role="alert">{error}</span>}
       </div>
       {!completed && (
@@ -138,6 +155,8 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const [list, setList] = useState<PluginTaskList | null>(null);
   const [dateFilter, setDateFilter] = useState<PluginDateFilter>("all");
   const [sort, setSort] = useState<PluginSortMode>("due");
+  // The task whose detail popup is open, if any; one popup per page at a time.
+  const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
   const allDatesButton = useRef<HTMLButtonElement>(null);
   const today = getLocalDateString();
   const byList = pluginTaskLists(sessions, t.plugins.inbox);
@@ -233,7 +252,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                 </div>
               )}
               {openRows.map((session) => (
-                <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} />
+                <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
               ))}
               {emptyDateFilter ? (
                 <div className="plugin-tasks__filter-empty">
@@ -250,7 +269,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                 <div className="plugin-tasks__done" role="group" aria-label={t.plugins.completedGroup(doneRows.length)}>
                   <p className="plugin-tasks__done-head">{t.plugins.completedGroup(doneRows.length)}</p>
                   {doneRows.map((session) => (
-                    <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} />
+                    <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
                   ))}
                 </div>
               )}
@@ -258,6 +277,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           )}
         </>
       )}
+      {detailFor && <PluginTaskDetail pluginId={id} session={detailFor} onClose={() => setDetailFor(null)} />}
     </section>
   );
 }

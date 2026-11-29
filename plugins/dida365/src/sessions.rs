@@ -43,6 +43,10 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
         // The row's editor appends a day (or `clear`) to this prefix; declaring the namespace
         // instead of every day keeps the snapshot small and stable between polls.
         let due_prefix = format!("due.{}.{}.", task.project_id, task.id);
+        // The row's detail popup fetches its body through this namespace; the editor appends
+        // `fetch`. Saving detail content goes through a namespace of its own.
+        let detail_prefix = format!("detail.{}.{}.", task.project_id, task.id);
+        let prefixes = vec![due_prefix, detail_prefix];
         sessions.push(task_row(
             &format!("{}:{}", task.project_id, task.id),
             &task.title,
@@ -56,15 +60,17 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
             task.repeat_flag,
             Some(task.priority),
             Some(bucket),
-            std::slice::from_ref(&due_prefix),
+            &prefixes,
         ));
     }
     sessions
 }
 
-/// A done row: same shape as an open one, but its check undoes the completion instead.
+/// A done row: same shape as an open one, but its check undoes the completion instead. Its detail
+/// popup reads like an open row's; editing stays with the open rows.
 pub(crate) fn done_row(entry: &DoneEntry) -> Value {
     let action_id = format!("reopen.{}.{}", entry.project_id, entry.task_id);
+    let detail_prefix = format!("detail.{}.{}.", entry.project_id, entry.task_id);
     task_row(
         &entry.key,
         &entry.title,
@@ -78,7 +84,7 @@ pub(crate) fn done_row(entry: &DoneEntry) -> Value {
         entry.repeat_flag,
         Some(entry.priority),
         None,
-        &[],
+        std::slice::from_ref(&detail_prefix),
     )
 }
 

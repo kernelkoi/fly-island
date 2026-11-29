@@ -1,6 +1,6 @@
 mod write_consistency;
 
-use crate::actions::{parse_create_action, parse_due_action, parse_id_action};
+use crate::actions::{detail_payload, parse_create_action, parse_detail_action, parse_due_action, parse_id_action};
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_priority,
@@ -238,9 +238,38 @@ fn due_actions_carry_a_day_or_a_clear_and_rows_declare_only_the_namespace() {
     for bad in ["due.p1", "due.p1.t9", "due.p1.t9.today", "due..t9.2026-11-20", "complete.p1.t9.2026-11-20"] {
         assert_eq!(parse_due_action(bad), None, "{bad}");
     }
-    // The snapshot declares one namespace per row, not one id per possible day.
+    // The snapshot declares one namespace per editable field, not one id per possible day.
     let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP)[0];
-    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1."]));
+    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1."]));
+    // A done row only reads its detail; there is nothing on it left to edit.
+    assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9."]));
+}
+
+#[test]
+fn detail_actions_end_in_fetch_and_the_payload_splits_body_by_kind() {
+    assert_eq!(parse_detail_action("detail.p1.t9.fetch"), Some(("p1", "t9")));
+    for bad in ["detail.p1.t9", "detail.p1.t9.save:x", "detail.p1.t9.fetch.x", "detail..t9.fetch", "due.p1.t9.fetch"] {
+        assert_eq!(parse_detail_action(bad), None, "{bad}");
+    }
+    // A TEXT task keeps its body in `content`; a CHECKLIST task describes itself in `desc`
+    // and lists its steps in `items`, with empty titles dropped and statuses kept.
+    let text = json!({"id": "t1", "title": "正文任务", "kind": "TEXT", "content": "第一段\n第二段", "desc": "清单描述"});
+    let payload = detail_payload(&text);
+    assert_eq!(payload["title"], json!("正文任务"));
+    assert_eq!(payload["content"], json!("第一段\n第二段"));
+    assert_eq!(payload["items"], json!([]));
+    let checklist = json!({"id": "t2", "title": "清单任务", "kind": "CHECKLIST", "content": "不被清单展示", "desc": "清单描述",
+        "items": [
+            {"id": "i1", "title": "买牛奶", "status": 0},
+            {"id": "i2", "title": "", "status": 0},
+            {"id": "i3", "title": "取快递", "status": 1},
+        ]});
+    let payload = detail_payload(&checklist);
+    assert_eq!(payload["desc"], json!("清单描述"));
+    assert_eq!(payload["items"], json!([
+        {"id": "i1", "title": "买牛奶", "status": 0},
+        {"id": "i3", "title": "取快递", "status": 1},
+    ]));
 }
 
 #[test]

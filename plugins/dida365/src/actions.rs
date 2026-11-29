@@ -3,8 +3,8 @@
 use chrono::NaiveDate;
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
-use crate::api::{complete_task, create_task, fetch_projects, reopen_task, update_due_date, Api};
-use crate::model::{entry_from_task, now_millis, DoneEntry, PluginState, TaskEntry};
+use crate::api::{complete_task, create_task, fetch_projects, fetch_task, reopen_task, update_due_date, Api};
+use crate::model::{entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// `create.<YYYY-MM-DD>.<title>`: the title may contain dots, so split only after the date.
@@ -54,6 +54,37 @@ pub(crate) fn parse_due_action(action_id: &str) -> Option<(&str, &str, Option<Na
     Some((project_id, task_id, date))
 }
 
+/// `detail.<projectId>.<taskId>.fetch`: read one task's full detail back to the row's popup.
+/// The ids carry no dots, so the last segment must be exactly `fetch`.
+pub(crate) fn parse_detail_action(action_id: &str) -> Option<(&str, &str)> {
+    let (project_id, task_id) = parse_id_action(action_id, "detail.")?;
+    let (task_id, suffix) = task_id.split_once('.')?;
+    (suffix == "fetch").then_some((project_id, task_id))
+}
+
+/// The payload a row's popup shows, straight from the provider's one-task GET. Which field is the
+/// body depends on the task's kind: a CHECKLIST task describes itself in `desc` and lists its
+/// steps in `items`, while TEXT and NOTE tasks keep their body in `content`.
+pub(crate) fn detail_payload(task: &Value) -> Value {
+    let items: Vec<Value> = task["items"].as_array().map(|items| {
+        items.iter().filter_map(|item| {
+            let title = item["title"].as_str().filter(|title| !title.trim().is_empty())?;
+            Some(json!({
+                "id": item["id"].as_str().unwrap_or_default(),
+                "title": title,
+                "status": item["status"].as_i64().unwrap_or(0),
+            }))
+        }).collect()
+    }).unwrap_or_default();
+    json!({
+        "title": pretty_task_title(task),
+        "kind": task["kind"].as_str().unwrap_or("TEXT"),
+        "content": task["content"].as_str().unwrap_or(""),
+        "desc": task["desc"].as_str().unwrap_or(""),
+        "items": items,
+    })
+}
+
 /// Runs one action. After a confirmed write, publish what memory can show and leave refresh
 /// reads to the SDK's poll after the reply.
 pub(crate) fn handle(
@@ -69,6 +100,14 @@ pub(crate) fn handle(
         return Ok(json!(true));
     }
     let mut state = state.borrow_mut();
+    if let Some((project_id, task_id)) = parse_detail_action(action_id) {
+        // A read, not a write: the popup gets the provider's own answer and nothing republishes.
+        let task = fetch_task(api, project_id, task_id)?.ok_or("TickTick task not found")?;
+        return Ok(detail_payload(&task));
+    }
+    if action_id.starts_with("detail.") {
+        return Err("Invalid TickTick detail action".to_owned());
+    }
     if let Some((project_id, task_id, date)) = parse_due_action(action_id) {
         update_due_date(api, project_id, task_id, date)?;
         let key = format!("{project_id}:{task_id}");

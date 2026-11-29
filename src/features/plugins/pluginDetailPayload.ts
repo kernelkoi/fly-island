@@ -1,0 +1,34 @@
+// The detail payload a task row's popup shows, from the plugin's `detail.fetch` action result.
+
+export type PluginTaskDetailItem = { id: string; title: string; status: number };
+/** Mirrors the dida365 plugin's `detail_payload` (plugins/dida365/src/actions.rs). */
+export type PluginTaskDetail = { title: string; kind: string; content: string; desc: string; items: PluginTaskDetailItem[] };
+
+const asText = (value: unknown) => (typeof value === "string" ? value : "");
+
+/**
+ * The payload rides the action channel as raw JSON, so it is checked before anything renders it.
+ * A payload without a usable title is not a task detail; empty checklist items are dropped, and
+ * any item status other than 1 reads as unchecked.
+ */
+export function parseTaskDetail(payload: unknown): PluginTaskDetail | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const data = payload as Record<string, unknown>;
+  const title = asText(data.title).trim();
+  if (!title) return null;
+  const items = Array.isArray(data.items)
+    ? data.items.flatMap((item) => {
+        if (typeof item !== "object" || item === null) return [];
+        const entry = item as Record<string, unknown>;
+        const title = asText(entry.title).trim();
+        return title ? [{ id: asText(entry.id), title, status: entry.status === 1 ? 1 : 0 }] : [];
+      })
+    : [];
+  return { title, kind: asText(data.kind), content: asText(data.content), desc: asText(data.desc), items };
+}
+
+/** A checklist task describes itself in `desc`; TEXT and NOTE tasks keep their body in `content`. */
+export const isChecklistDetail = (detail: PluginTaskDetail) => detail.kind === "CHECKLIST";
+
+/** The body text the popup shows: the kind decides which field the provider displays as the body. */
+export const detailBody = (detail: PluginTaskDetail) => (isChecklistDetail(detail) ? detail.desc : detail.content);

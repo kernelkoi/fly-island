@@ -326,6 +326,25 @@
   gap: 1px;
 }
 
+/* The row's text as one big click target for its detail popup. It stays visually the plain row:
+   only the cursor and a quiet title colour on hover say it is clickable. */
+.plugin-tasks__open {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plugin-tasks__open:hover .todo-title { color: var(--color-accent); }
+.plugin-tasks__open:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
 /* The task's own importance, as a short word in front of the title. It never wraps the row: the
    word is one or two characters and the title keeps the rest of the line. */
 .plugin-tasks__priority {

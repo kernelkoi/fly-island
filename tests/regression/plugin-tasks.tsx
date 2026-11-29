@@ -5,6 +5,7 @@ import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { dayFromNow, dayToday, locale, name, ran, setDidaStatus, t, todoText } from "./pluginTasksFixture.ts";
+import { verifyTaskDetail } from "./pluginDetailChecks.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import "../../src/features/plugins/PluginTasksPanel.css";
@@ -333,6 +334,8 @@ try {
       "改到期日失败在行内显示原因");
     check(dueButtonOf("今天要做的活").getAttribute("aria-label") === t.changeDueDate("今天要做的活", monthDay(dayFromNow(0))),
       "失败后按钮回到原日期");
+    // The detail popup: the row's text opens it, the plugin's own fetch answers it.
+    await verifyTaskDetail(check, t, ran, rowOf, act, wait);
     // The sort picker names the mode in force, and each option says what it does to the order.
     const sortButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__aside .plugin-tasks__sort");
     check(sortButton?.getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.due.label}` && sortButton?.querySelector(".plugin-tasks__sort-name")?.textContent === t.sortModes.due.label, "排序按钮显示当前规则名，无障碍名里也带着它");
