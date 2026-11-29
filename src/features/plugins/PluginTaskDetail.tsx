@@ -29,9 +29,9 @@ const BODY_MAX_CHARS = 20_000;
  * field back (content, or desc for a checklist task) and republishes, so the row's sort position
  * follows. A failed save keeps the text for a retry, like every other write on this page.
  *
- * The card closes on Escape, the close button, or the island collapsing, like the page's other
- * floating panels. It does not close on a click outside: a stray click must not throw away what
- * the user is reading or editing.
+ * The card closes on Escape, the close button, a click outside it, or the island collapsing,
+ * like the page's other floating panels. Opening a task again answers from the plugin's cache
+ * when the task is unchanged, so a reopen does not wait on the provider.
  */
 export function PluginTaskDetail({ pluginId, session, onClose }: {
   pluginId: string;
@@ -84,6 +84,11 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
     });
     if (island) observer.observe(island, { attributes: true, attributeFilter: ["class"] });
     const blur = () => onClose();
+    // A pointerdown or focus landing outside the card hides the popup, like the page's other
+    // floating panels. The overlay lets clicks through, so the underlying row still acts on it.
+    const outside = (event: PointerEvent | FocusEvent) => {
+      if (!cardRef.current?.contains(event.target as Node)) onClose();
+    };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -91,10 +96,14 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
       }
     };
     window.addEventListener("blur", blur);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside, true);
     document.addEventListener("keydown", key, true);
     return () => {
       observer.disconnect();
       window.removeEventListener("blur", blur);
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside, true);
       document.removeEventListener("keydown", key, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

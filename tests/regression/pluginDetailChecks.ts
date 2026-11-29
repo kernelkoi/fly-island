@@ -22,10 +22,10 @@ export async function verifyTaskDetail(
   check(ran.includes("dida365/detail.p1.late.fetch"), "打开详情向插件发 fetch 动作");
   // An open row's body arrives in the editor (it declared a save namespace); done rows show plain text.
   check((card?.querySelector(".plugin-detail__input") as HTMLTextAreaElement | null)?.value === "逾期任务的正文", "详情框显示任务正文");
-  // A stray click outside must not throw away what the popup was opened to read.
-  await act(async () => document.querySelector<HTMLElement>(".plugin-detail-overlay")!.click());
+  // A pointerdown outside the card hides it, like the page's other floating panels.
+  await act(async () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   await wait();
-  check(Boolean(document.querySelector(".plugin-detail")), "点弹框外不关闭详情");
+  check(!document.querySelector(".plugin-detail"), "点弹框外自动收起");
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await wait();
   check(!document.querySelector(".plugin-detail"), "Escape 收起详情");

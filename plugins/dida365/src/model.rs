@@ -53,12 +53,23 @@ impl DoneEntry {
     }
 }
 
+/// A task's detail payload, kept for instant reopens. `read_at` is the open entry's
+/// `modified_at` at the moment the payload was read: when a poll sees the task changed somewhere
+/// else, the entry's time moves off it and the next fetch goes back to the provider.
+#[derive(Clone, Debug)]
+pub(crate) struct DetailCache {
+    pub(crate) payload: Value,
+    pub(crate) read_at: i64,
+}
+
 /// What the plugin remembers between polls. The list endpoint never returns completed tasks, so
 /// the only way to see one is to notice it vanished and ask the provider about that one id.
 #[derive(Default)]
 pub(crate) struct PluginState {
     pub(crate) last_open: HashMap<String, TaskEntry>,
     pub(crate) done: Vec<DoneEntry>,
+    /// Details fetched so far, keyed by "project:task". Pruned to known tasks after each poll.
+    pub(crate) detail: HashMap<String, DetailCache>,
     /// Failed lookups per vanished row, dropped once the row settles or `VERIFY_RETRIES` is hit.
     pub(crate) verify_misses: HashMap<String, u8>,
     /// Keys of the open rows in the last published snapshot. `last_open` also holds vanished rows

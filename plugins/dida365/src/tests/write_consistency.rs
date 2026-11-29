@@ -89,6 +89,50 @@ fn confirmed_row_actions_without_memory_leave_refresh_to_the_sdk() {
 }
 
 #[test]
+fn detail_fetch_serves_the_cache_until_the_task_changes() {
+    // Each GET returns a different body, so a served cache and a wire fetch are distinguishable.
+    let reads = Arc::new(Mutex::new(0u32));
+    let counter = Arc::clone(&reads);
+    let server = Server::new(move |request| {
+        if request.starts_with("GET ") && request.contains("task/t9") {
+            let read = { *counter.lock().unwrap() += 1; *counter.lock().unwrap() };
+            let body = if read == 1 { "正文一" } else { "正文二" };
+            return Some(("200", format!(r#"{{"id":"t9","title":"有详情的活","kind":"TEXT","content":"{body}"}}"#).leak() as &str));
+        }
+        Some(("204 No Content", ""))
+    });
+    let state = RefCell::new(PluginState::default());
+    state.borrow_mut().published.insert("p1:t9".into());
+    state.borrow_mut().last_open.insert("p1:t9".into(), open_task("t9", "有详情的活", None, 100));
+    let get_count = || server.requests().iter().filter(|r| r.starts_with("GET ")).count();
+    let (first, published) = run_action("detail.p1.t9.fetch", &server, &state);
+    assert_eq!(first.unwrap()["content"], "正文一");
+    assert!(published.is_none(), "读详情不发快照");
+    // Unchanged since the read: the second open answers from the cache, no second GET.
+    let (second, _) = run_action("detail.p1.t9.fetch", &server, &state);
+    assert_eq!(second.unwrap()["content"], "正文一");
+    assert_eq!(get_count(), 1);
+    // The task changed somewhere else (the poll moved its modification time): back to the wire.
+    state.borrow_mut().last_open.get_mut("p1:t9").unwrap().modified_at = 200;
+    let (third, _) = run_action("detail.p1.t9.fetch", &server, &state);
+    assert_eq!(third.unwrap()["content"], "正文二");
+    assert_eq!(get_count(), 2);
+    // A save rewrites the copy in place: the next open shows the saved body without another GET.
+    // (The save itself does one GET, to learn which field is the task's body.)
+    let (saved, _) = run_action("save.p1.t9.保存后的正文", &server, &state);
+    assert_eq!(saved, Ok(json!(true)));
+    assert_eq!(get_count(), 3);
+    let (again, _) = run_action("detail.p1.t9.fetch", &server, &state);
+    assert_eq!(again.unwrap()["content"], "保存后的正文");
+    assert_eq!(get_count(), 3);
+    // A cleared body reads as an empty one in the cached copy too.
+    let _ = run_action("save.p1.t9.", &server, &state);
+    let (cleared, _) = run_action("detail.p1.t9.fetch", &server, &state);
+    assert_eq!(cleared.unwrap()["content"], "");
+    assert_eq!(get_count(), 4);
+}
+
+#[test]
 fn confirmed_row_actions_republish_from_memory() {
     let server = Server::new(|_| Some(("204 No Content", "")));
     let mut state = PluginState::default();

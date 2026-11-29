@@ -170,6 +170,8 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     // takes its count with it.
     let waiting: HashSet<String> = state.last_open.keys().cloned().collect();
     state.verify_misses.retain(|key, _| waiting.contains(key));
+    // Details are only useful while the task is still around; drop the rest each poll.
+    state.detail.retain(|key, _| state.last_open.contains_key(key) || state.done.iter().any(|entry| entry.key == *key));
     // The host keeps the rows it last showed for these lists: a process restarted after a crash
     // has no memory of them, and only the host still has them.
     state.failed_lists = failed_lists;

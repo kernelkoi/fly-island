@@ -4,7 +4,7 @@ use chrono::NaiveDate;
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
 use crate::api::{complete_task, create_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_task_body, Api};
-use crate::model::{entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
+use crate::model::{entry_from_task, now_millis, pretty_task_title, DetailCache, DoneEntry, PluginState, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// `create.<YYYY-MM-DD>.<title>`: the title may contain dots, so split only after the date.
@@ -123,9 +123,24 @@ pub(crate) fn handle(
     }
     let mut state = state.borrow_mut();
     if let Some((project_id, task_id)) = parse_detail_action(action_id) {
+        let key = format!("{project_id}:{task_id}");
+        // An unchanged task opens instantly from the cache instead of waiting on the wire: the
+        // copy is trusted while the entry's modification time is the one it was read at. A poll
+        // that sees the task changed somewhere else moves that time and sends the next fetch
+        // back to the provider. Completed rows are frozen, so their copy always serves.
+        if let Some(cached) = state.detail.get(&key) {
+            let unchanged = state.last_open.get(&key).is_some_and(|entry| entry.modified_at == cached.read_at)
+                || state.done.iter().any(|entry| entry.key == key);
+            if unchanged {
+                return Ok(cached.payload.clone());
+            }
+        }
         // A read, not a write: the popup gets the provider's own answer and nothing republishes.
         let task = fetch_task(api, project_id, task_id)?.ok_or("TickTick task not found")?;
-        return Ok(detail_payload(&task));
+        let payload = detail_payload(&task);
+        let read_at = state.last_open.get(&key).map_or_else(now_millis, |entry| entry.modified_at);
+        state.detail.insert(key, DetailCache { payload: payload.clone(), read_at });
+        return Ok(payload);
     }
     if action_id.starts_with("detail.") {
         return Err("Invalid TickTick detail action".to_owned());
@@ -139,8 +154,14 @@ pub(crate) fn handle(
         // The write changes the task's modification time, which the page sorts by; publish what
         // memory can show so the row moves without waiting for the next poll.
         let key = format!("{project_id}:{task_id}");
+        let modified_at = now_millis();
+        // Keep the popup's copy in step, so reopening the task shows the saved body at once.
+        if let Some(cached) = state.detail.get_mut(&key) {
+            cached.payload[field] = json!(body.unwrap_or(""));
+            cached.read_at = modified_at;
+        }
         if let Some(entry) = state.last_open.get_mut(&key) {
-            entry.modified_at = now_millis();
+            entry.modified_at = modified_at;
             state.verify_misses.remove(&key);
             publish(snapshot_from_memory(&state));
         }
