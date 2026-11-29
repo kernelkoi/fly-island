@@ -27,8 +27,17 @@ export async function verifyTaskSearch(
     // The plugin's answer is debounced past the page's normal 30ms wait.
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
   };
+  // Search is a toolbar toggle: the icon button opens the input row, and nothing is on screen
+  // until it is clicked.
+  const toggle = () => document.querySelector<HTMLButtonElement>(".plugin-tasks__search-toggle")!;
+  check(toggle()?.getAttribute("aria-label") === t.searchToggle && toggle()?.getAttribute("aria-pressed") === "false",
+    "搜索是工具栏里一个可切换的图标按钮");
+  check(!document.querySelector(".plugin-tasks__search"), "默认不显示搜索框");
+  await act(async () => toggle().click());
+  await wait();
+  check(toggle().getAttribute("aria-pressed") === "true" && input().getAttribute("aria-label") === t.searchTasks,
+    "点图标后出现搜索框");
   // The box rides the todo form's look and sits between the toolbar and the date chips.
-  check(input().getAttribute("aria-label") === t.searchTasks, "搜索框有无障碍名称");
   check(document.querySelector(".plugin-tasks__toolbar")?.nextElementSibling?.classList.contains("plugin-tasks__search")
     && document.querySelector(".plugin-tasks__search")?.nextElementSibling?.classList.contains("plugin-tasks__dates"),
     "搜索框在工具栏下方、日期标签上方");
@@ -53,4 +62,9 @@ export async function verifyTaskSearch(
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-tasks__search-clear")!.click());
   await wait();
   check(titles().length === 8 && input().value === "", "输入框的清除按钮也恢复全部行");
+  // Toggling the icon off folds the box away.
+  await act(async () => toggle().click());
+  await wait();
+  check(!document.querySelector(".plugin-tasks__search") && toggle().getAttribute("aria-pressed") === "false",
+    "再点图标收起搜索框");
 }

@@ -66,8 +66,10 @@ export type PluginPageText = {
   detailClose: string;
   checklistItems: string;
   detailEmpty: string;
-  /** The todo view's search box: the input's placeholder and accessible name, the clear button,
-   *  and the line for a keyword nothing matches — titles, plus bodies the plugin has cached. */
+  /** The todo view's search: the toolbar's toggle button, the input's placeholder and accessible
+   *  name, the clear button, and the line for a keyword nothing matches — titles, plus bodies
+   *  the plugin has cached. */
+  searchToggle: string;
   searchTasks: string;
   clearTaskSearch: string;
   noTaskMatch: string;
@@ -137,6 +139,7 @@ export const zhCN: PluginPageText = {
   detailClose: "关闭详情",
   checklistItems: "子任务",
   detailEmpty: "这条任务还没有内容",
+  searchToggle: "搜索任务",
   searchTasks: "搜索标题或详情…",
   clearTaskSearch: "清除搜索",
   noTaskMatch: "没有匹配的任务",
@@ -198,6 +201,7 @@ export const en: PluginPageText = {
   detailClose: "Close details",
   checklistItems: "Checklist",
   detailEmpty: "This task has no content yet",
+  searchToggle: "Search tasks",
   searchTasks: "Search titles or details…",
   clearTaskSearch: "Clear search",
   noTaskMatch: "No matching tasks",

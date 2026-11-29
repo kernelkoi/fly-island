@@ -160,6 +160,9 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   // for a plugin without a search namespace) the typed text still narrows the rows by title.
   const [query, setQuery] = useState("");
   const [matched, setMatched] = useState<{ q: string; keys: Set<string> } | null>(null);
+  // Search is an occasional tool: the toolbar holds a toggle icon, and the input row appears
+  // only while it is on. Toggling off drops the keyword so closing never leaves a hidden filter.
+  const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
     const q = query.trim();
     if (!q) { setMatched(null); return; }
@@ -228,6 +231,22 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           {quota.length > 0 && <PluginQuotaRings items={quota} />}
           {/* The list filter names the list in view and carries its open count, so the chips row
               and the per-row list name both had nothing left to say. */}
+          {/* The search toggle sits between the view switch and the list filter; the input row
+              appears under the toolbar only while it is on. */}
+          {configured && sessions.length > 0 && (
+            <button
+              className="plugin-tasks__search-toggle"
+              type="button"
+              aria-pressed={searchOpen}
+              aria-label={t.plugins.searchToggle}
+              onClick={() => {
+                if (searchOpen) setQuery("");
+                setSearchOpen(!searchOpen);
+              }}
+            >
+              <Search size={14} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          )}
           {configured && (lists.length > 1 || activeList) && (
             <PluginListFilter
               lists={lists}
@@ -265,7 +284,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
             <>
               {/* The search narrows the rows below it like the date chips do, and composes with
                   them; the box rides the todo form's look. */}
-              {sessions.length > 0 && (
+              {searchOpen && (
                 <div className="todo-form plugin-tasks__search">
                   <Search size={16} strokeWidth={2.2} aria-hidden="true" />
                   <input
