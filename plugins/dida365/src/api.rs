@@ -129,8 +129,10 @@ pub(crate) fn update_due_date(api: &Api<'_>, project_id: &str, task_id: &str, da
 
 /// Replace the task's body text. The update endpoint is a patch: only `content` (or `desc` for a
 /// CHECKLIST task, which the caller picks after reading the task's kind) is sent, so dates,
-/// priority and everything else stay as the provider holds them. `None` clears the body.
-pub(crate) fn update_task_body(api: &Api<'_>, project_id: &str, task_id: &str, field: &str, body: Option<&str>) -> Result<(), String> {
+/// priority and everything else stay as the provider holds them. An empty string clears the body —
+/// an explicit `null` does not: the endpoint reads it as "no change" and the old text survives
+/// (实测 2026-11-29), so a clear must send a real value the provider can store.
+pub(crate) fn update_task_body(api: &Api<'_>, project_id: &str, task_id: &str, field: &str, body: &str) -> Result<(), String> {
     let payload = json!({"id": task_id, "projectId": project_id, field: body});
     post_write(api, &format!("/task/{task_id}"), &payload, "detail save")?;
     Ok(())

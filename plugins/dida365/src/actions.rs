@@ -150,7 +150,9 @@ pub(crate) fn handle(
         // task describes itself in `desc`, the rest keeps its body in `content`.
         let task = fetch_task(api, project_id, task_id)?.ok_or("TickTick task not found")?;
         let field = if task["kind"].as_str().is_some_and(|kind| kind.eq_ignore_ascii_case("CHECKLIST")) { "desc" } else { "content" };
-        update_task_body(api, project_id, task_id, field, body)?;
+        // An empty body sends "" — a `null` would read as "no change" and the provider keeps
+        // the old text, so a clear has to be a value the endpoint actually stores.
+        update_task_body(api, project_id, task_id, field, body.unwrap_or(""))?;
         // The write changes the task's modification time, which the page sorts by; publish what
         // memory can show so the row moves without waiting for the next poll.
         let key = format!("{project_id}:{task_id}");

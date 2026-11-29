@@ -11,6 +11,7 @@ use std::time::Duration;
 struct Server {
     base: String,
     requests: Arc<Mutex<Vec<String>>>,
+    bodies: Arc<Mutex<Vec<String>>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -20,6 +21,8 @@ impl Server {
         let base = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&requests);
+        let bodies = Arc::new(Mutex::new(Vec::new()));
+        let seen_bodies = Arc::clone(&bodies);
         let thread = thread::spawn(move || {
             for stream in listener.incoming() {
                 let mut stream = stream.unwrap();
@@ -43,15 +46,17 @@ impl Server {
                         }
                     }
                 }
-                // Consume the POST before simulating a lost response.
-                reader.read_exact(&mut vec![0; length]).unwrap();
+                // Consume the POST before simulating a lost response, keeping the body for asserts.
+                let mut payload = vec![0; length];
+                reader.read_exact(&mut payload).unwrap();
                 seen.lock().unwrap().push(request.clone());
+                seen_bodies.lock().unwrap().push(String::from_utf8_lossy(&payload).into_owned());
                 if let Some((status, body)) = reply(&request) {
                     write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
                 }
             }
         });
-        Self { base, requests, thread: Some(thread) }
+        Self { base, requests, bodies, thread: Some(thread) }
     }
 
     fn api(&self) -> Api<'_> {
@@ -60,6 +65,10 @@ impl Server {
 
     fn requests(&self) -> Vec<String> {
         self.requests.lock().unwrap().clone()
+    }
+
+    fn bodies(&self) -> Vec<String> {
+        self.bodies.lock().unwrap().clone()
     }
 }
 
@@ -130,6 +139,9 @@ fn detail_fetch_serves_the_cache_until_the_task_changes() {
     let (cleared, _) = run_action("detail.p1.t9.fetch", &server, &state);
     assert_eq!(cleared.unwrap()["content"], "");
     assert_eq!(get_count(), 4);
+    // The clear must reach the wire as an empty string: an explicit `null` reads as "no change"
+    // on the endpoint, and the old body would resurface on the next poll (实测 2026-11-29).
+    assert!(server.bodies().iter().any(|body| body.contains(r#""content":""#)), "清空正文发空字符串而不是 null");
 }
 
 #[test]
