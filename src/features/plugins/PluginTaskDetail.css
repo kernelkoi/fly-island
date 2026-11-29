@@ -1,5 +1,7 @@
 /* One task's detail popup. Portaled to the body like the page's other floating panels: the
-   scrolling plugin list would clip anything placed inside it. */
+   scrolling plugin list would clip anything placed inside it. No scrim behind the card — the
+   page's other popovers draw none, and a full-window alpha layer repaints the whole transparent
+   island every frame. The layer only centers the card; clicks pass through to the rows below. */
 
 .plugin-detail-overlay {
   position: fixed;
@@ -9,10 +11,11 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: color-mix(in srgb, var(--color-black) 24%, transparent);
+  pointer-events: none;
 }
 
 .plugin-detail {
+  pointer-events: auto;
   width: 100%;
   max-width: 340px;
   max-height: 100%;
@@ -26,6 +29,16 @@
   box-shadow: 0 8px 24px color-mix(in srgb, var(--color-black) 32%, transparent);
   font-family: var(--font-ui);
   font-size: calc(12px * var(--island-font-scale, 1));
+  animation: plugin-detail-in 140ms ease-out;
+}
+
+@keyframes plugin-detail-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plugin-detail { animation: none; }
 }
 
 .plugin-detail__head {

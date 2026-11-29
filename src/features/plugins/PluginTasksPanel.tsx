@@ -277,7 +277,9 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           )}
         </>
       )}
-      {detailFor && <PluginTaskDetail pluginId={id} session={detailFor} onClose={() => setDetailFor(null)} />}
+      {/* Keyed by the task: opening a different row remounts with clean state instead of
+          showing the previous task's body until its fetch answers. */}
+      {detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor} onClose={() => setDetailFor(null)} />}
     </section>
   );
 }
