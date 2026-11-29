@@ -1,6 +1,6 @@
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
+import { I18nProvider } from "../../src/i18n";
 import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
@@ -240,43 +240,9 @@ try {
     check(ran.includes("dida365/complete.p1.late"), "点勾运行该会话的动作");
     check(rowOf("逾期的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick completion failed with status 401", "勾选失败在行内显示错误");
     check(checkOf("逾期的活").getAttribute("aria-label") === t.markComplete("逾期的活"), "勾选按钮有无障碍名称");
-    // The due-day editor: only rows that declared the namespace get one, and it writes back.
-    const monthDay = (date: string) => new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric" }).format(new Date(`${date}T00:00:00`));
-    const dueButtonOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-due-date .todo-date-picker__button")!;
-    const pickDay = async (day: string) => {
-      // The month is portaled out of the row (and the island's scaled panel) while open.
-      await act(async () => document.querySelector<HTMLButtonElement>(`.todo-date-popover [data-date="${day}"]`)!.click());
-      await wait();
-    };
-    check(document.querySelectorAll(".plugin-due-date").length === 7, "每个未完成行都有改到期日按钮");
-    check(!rowOf("已完成的活").querySelector(".plugin-due-date"), "已完成行不改到期日");
-    check(dueButtonOf("逾期的活").getAttribute("aria-label") === t.changeDueDate("逾期的活", monthDay(dayFromNow(-1))),
-      "改到期日按钮的无障碍名带着任务和当前日期");
-    await act(async () => dueButtonOf("逾期的活").click()); await wait();
-    check(document.querySelector(".todo-date-popover"), "点日期按钮打开月历");
-    check(!document.querySelector<HTMLButtonElement>(`.todo-date-popover [data-date="${dayFromNow(-3)}"]`)?.disabled,
-      "改到期日允许选择过去的日期");
-    await pickDay(dayFromNow(1));
-    check(ran.includes(`dida365/due.p1.late.${dayFromNow(1)}`), "选择新日期把该行的命名空间动作发给插件");
-    check(dueButtonOf("逾期的活").getAttribute("aria-label") === t.changeDueDate("逾期的活", monthDay(dayFromNow(1))),
-      "选完后按钮显示新日期");
-    await act(async () => dueButtonOf("学习清单的活").click()); await wait();
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".todo-date-popover__footer button")]
-      .find((button) => button.textContent === TRANSLATIONS[locale].notebook.clearDate)!.click());
-    await wait();
-    check(ran.includes("dida365/due.p2.study.clear"), "清除日期把 clear 动作发给插件");
-    check(dueButtonOf("学习清单的活").getAttribute("aria-label") === t.changeDueDate("学习清单的活", t.noDueDate),
-      "清除后按钮读作无到期日");
-    await act(async () => dueButtonOf("今天要做的活").click()); await wait();
-    await pickDay(dayFromNow(2));
-    check(ran.includes(`dida365/due.p1.today.${dayFromNow(2)}`), "改到期日失败时动作也已发出");
-    check(rowOf("今天要做的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick due date update failed with status 500",
-      "改到期日失败在行内显示原因");
-    check(dueButtonOf("今天要做的活").getAttribute("aria-label") === t.changeDueDate("今天要做的活", monthDay(dayFromNow(0))),
-      "失败后按钮回到原日期");
     // The detail popup: the row's text opens it, the plugin's own fetch answers it.
     await verifyTaskDetail(check, t, ran, rowOf, act, wait);
-    // The time and repeat editors write through their own row namespaces (R29 / R30).
+    // The schedule editor writes through the row's day / time / repeat namespaces (R29 / R30).
     await verifyTaskEdit(check, t, ran, rowOf, act, wait, dayFromNow);
     // The sort picker names the mode in force, and each option says what it does to the order.
     const sortButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__aside .plugin-tasks__sort");

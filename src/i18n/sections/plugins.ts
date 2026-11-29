@@ -60,13 +60,13 @@ export type PluginPageText = {
   priorities: Record<"none" | "low" | "medium" | "high", string>;
   /** The priority mark on a row, named for anyone who cannot see the colour. */
   priorityLabel: (level: string, title: string) => string;
-  /** The row's due-day editor: its button label, and an undated row's button text. */
-  changeDueDate: (title: string, date: string) => string;
-  noDueDate: string;
-  /** The row's repeat editor: its button, the common presets, the anchor choice, and the
+  /** The row's schedule editor: its accessible name, the hover hint that says what the button
+   *  covers, and the popover's save button. */
+  scheduleEdit: (title: string) => string;
+  scheduleHint: string;
+  scheduleSave: string;
+  /** The schedule popover's repeat section: the common presets, the anchor choice, and the
    *  read-only note for rules the editor cannot spell (provider custom-date rules included). */
-  setRepeat: (title: string) => string;
-  repeatTitle: string;
   repeatKind: string;
   repeatKinds: Record<"daily" | "weekly" | "monthly", string>;
   repeatEvery: string;
@@ -80,14 +80,9 @@ export type PluginPageText = {
   repeatAnchorDone: string;
   repeatCustom: string;
   repeatClear: string;
-  repeatSave: string;
-  /** The row's time editor: its button and the popover's fields. */
-  setTime: (title: string) => string;
-  timeTitle: string;
-  timeDate: string;
+  /** The schedule popover's time-of-day fields. */
   timeAllDay: string;
   timeAt: string;
-  timeSave: string;
   /** The task detail popup: the row button's accessible name, the dialog's name, the loading
    *  line, the fallback when the plugin's answer is unusable, the close button, the checklist
    *  section, and the "nothing to show" line for a task without body or steps. */
@@ -166,10 +161,9 @@ export const zhCN: PluginPageText = {
   },
   priorities: { none: "无", low: "低", medium: "中", high: "高" },
   priorityLabel: (level, title) => `${title} · 优先级${level}`,
-  changeDueDate: (title, date) => `修改到期日：${title} · ${date}`,
-  noDueDate: "无到期日",
-  setRepeat: (title) => `设置重复规则：${title}`,
-  repeatTitle: "重复规则",
+  scheduleEdit: (title) => `设置日期与重复：${title}`,
+  scheduleHint: "到期日、时刻与重复规则",
+  scheduleSave: "保存",
   repeatKind: "重复频率",
   repeatKinds: { daily: "每天", weekly: "每周", monthly: "每月" },
   repeatEvery: "每",
@@ -183,13 +177,8 @@ export const zhCN: PluginPageText = {
   repeatAnchorDone: "按完成时间",
   repeatCustom: "自定义规则（只读，可清除）",
   repeatClear: "清除重复",
-  repeatSave: "保存",
-  setTime: (title) => `设置时间：${title}`,
-  timeTitle: "时间设置",
-  timeDate: "日期",
   timeAllDay: "全天",
   timeAt: "时刻",
-  timeSave: "保存",
   taskDetail: (title) => `查看详情：${title}`,
   detailTitle: "任务详情",
   detailLoading: "正在获取详情…",
@@ -254,10 +243,9 @@ export const en: PluginPageText = {
   },
   priorities: { none: "None", low: "Low", medium: "Med", high: "High" },
   priorityLabel: (level, title) => `${title} · Priority ${level}`,
-  changeDueDate: (title, date) => `Change due date: ${title} · ${date}`,
-  noDueDate: "No due date",
-  setRepeat: (title) => `Set repeat: ${title}`,
-  repeatTitle: "Repeat rule",
+  scheduleEdit: (title) => `Edit schedule: ${title}`,
+  scheduleHint: "Due date, time and repeat",
+  scheduleSave: "Save",
   repeatKind: "Frequency",
   repeatKinds: { daily: "Daily", weekly: "Weekly", monthly: "Monthly" },
   repeatEvery: "Every",
@@ -271,13 +259,8 @@ export const en: PluginPageText = {
   repeatAnchorDone: "Completion time",
   repeatCustom: "Custom rule (read-only, can be cleared)",
   repeatClear: "Clear repeat",
-  repeatSave: "Save",
-  setTime: (title) => `Set time: ${title}`,
-  timeTitle: "Time settings",
-  timeDate: "Date",
   timeAllDay: "All day",
   timeAt: "Time",
-  timeSave: "Save",
   taskDetail: (title) => `View details: ${title}`,
   detailTitle: "Task details",
   detailLoading: "Loading details…",
