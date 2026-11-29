@@ -127,6 +127,15 @@ pub(crate) fn update_due_date(api: &Api<'_>, project_id: &str, task_id: &str, da
     Ok(())
 }
 
+/// Replace the task's body text. The update endpoint is a patch: only `content` (or `desc` for a
+/// CHECKLIST task, which the caller picks after reading the task's kind) is sent, so dates,
+/// priority and everything else stay as the provider holds them. `None` clears the body.
+pub(crate) fn update_task_body(api: &Api<'_>, project_id: &str, task_id: &str, field: &str, body: Option<&str>) -> Result<(), String> {
+    let payload = json!({"id": task_id, "projectId": project_id, field: body});
+    post_write(api, &format!("/task/{task_id}"), &payload, "detail save")?;
+    Ok(())
+}
+
 /// The `+HHMM` offset at `date`'s local midnight, so an all-day task keeps its calendar day on
 /// either side of UTC. A hard-coded `+0000` would write 00:00 UTC, which is the previous day west
 /// of UTC once the provider turns the instant back into local time.

@@ -8,19 +8,30 @@ import { pluginFailureDetail } from "./errors";
 import { detailBody, isChecklistDetail, parseTaskDetail, type PluginTaskDetail } from "./pluginDetailPayload";
 import "./PluginTaskDetail.css";
 
-/** The namespace a row declared for its detail popup; the fetch id is `<prefix>fetch`. */
+/** The namespaces a row declared for its detail popup; a fetch is `<prefix>fetch`, a save is
+ *  `<savePrefix><new body>`. Only rows that declared a save namespace show an editor. */
 export function detailPrefix(session: PluginSession) {
   return session.actionPrefixes?.find((prefix) => prefix === `detail.${session.id.replace(":", ".")}.`);
 }
+function savePrefixOf(session: PluginSession) {
+  return session.actionPrefixes?.find((prefix) => prefix === `save.${session.id.replace(":", ".")}.`);
+}
+
+/** The body cap, matching the dida365 plugin's `BODY_MAX_CHARS`; the textarea stops at it. */
+const BODY_MAX_CHARS = 20_000;
 
 /**
  * One task's detail popup, opened by clicking the row's text. Opening sends the row's
  * `detail.fetch` action and the plugin answers with the provider's own one-task GET, so the
  * popup always shows what the provider holds now — not a copy from the last poll.
  *
+ * A row that also declared a `save.` namespace edits its body here: the plugin writes the right
+ * field back (content, or desc for a checklist task) and republishes, so the row's sort position
+ * follows. A failed save keeps the text for a retry, like every other write on this page.
+ *
  * The card closes on Escape, the close button, or the island collapsing, like the page's other
  * floating panels. It does not close on a click outside: a stray click must not throw away what
- * the user opened this popup to read.
+ * the user is reading or editing.
  */
 export function PluginTaskDetail({ pluginId, session, onClose }: {
   pluginId: string;
@@ -30,10 +41,15 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
   const t = useTranslation().plugins;
   const [detail, setDetail] = useState<PluginTaskDetail | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const id = useId();
   const prefix = detailPrefix(session);
+  const savePrefix = savePrefixOf(session);
 
   useEffect(() => {
     if (!prefix) { setFailed(t.detailUnavailable); return; }
@@ -42,7 +58,12 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
       .then((payload) => {
         if (!alive) return;
         const parsed = parseTaskDetail(payload);
-        if (parsed) setDetail(parsed); else setFailed(t.detailUnavailable);
+        if (parsed) {
+          setDetail(parsed);
+          setDraft(detailBody(parsed));
+        } else {
+          setFailed(t.detailUnavailable);
+        }
       })
       .catch((error) => {
         if (alive) setFailed(pluginFailureDetail(error, t) ?? t.detailUnavailable);
@@ -79,7 +100,27 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const save = async () => {
+    if (!savePrefix || !detail || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      // An empty body clears the provider's text; the plugin picks content or desc by the task's
+      // own kind, so the id carries nothing but the new body.
+      await runPluginAction(pluginId, `${savePrefix}${draft}`);
+      const field = isChecklistDetail(detail) ? "desc" : "content";
+      setDetail({ ...detail, [field]: draft });
+      setSaved(true);
+    } catch (error) {
+      setSaveError(pluginFailureDetail(error, t) ?? t.detailUnavailable);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const body = detail ? detailBody(detail) : "";
   const items = detail ? detail.items : [];
+  const dirty = savePrefix !== undefined && draft !== body;
   return createPortal(
     <div className="plugin-detail-overlay" ref={cardRef}>
       <div className="plugin-detail" role="dialog" aria-modal="true" aria-label={t.detailTitle} aria-describedby={id}>
@@ -95,8 +136,21 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
           <p className="plugin-detail__loading" role="status">{t.detailLoading}</p>
         ) : (
           <div className="plugin-detail__body" id={id}>
-            {/* Whitespace preserved: the provider's body is plain text with newlines. */}
-            {detailBody(detail) && <p className="plugin-detail__text">{detailBody(detail)}</p>}
+            {savePrefix ? (
+              <textarea
+                className="plugin-detail__input"
+                value={draft}
+                maxLength={BODY_MAX_CHARS}
+                aria-label={t.editDetail(session.title)}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  setSaved(false);
+                }}
+              />
+            ) : (
+              // Whitespace preserved: the provider's body is plain text with newlines.
+              body && <p className="plugin-detail__text">{body}</p>
+            )}
             {isChecklistDetail(detail) && items.length > 0 && (
               <ul className="plugin-detail__items" aria-label={t.checklistItems}>
                 {items.map((item) => (
@@ -109,9 +163,30 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
                 ))}
               </ul>
             )}
-            {!detailBody(detail) && (!isChecklistDetail(detail) || items.length === 0) && (
+            {!savePrefix && !body && (!isChecklistDetail(detail) || items.length === 0) && (
               <p className="plugin-detail__empty" role="status">{t.detailEmpty}</p>
             )}
+            {savePrefix && (
+              <div className="plugin-detail__foot">
+                <button className="plugin-detail__save" type="button" disabled={!dirty || saving} onClick={() => { void save(); }}>
+                  {saving ? t.detailSaving : t.saveDetail}
+                </button>
+                <button
+                  className="plugin-detail__cancel"
+                  type="button"
+                  disabled={!dirty || saving}
+                  onClick={() => {
+                    setDraft(body);
+                    setSaveError(null);
+                    setSaved(false);
+                  }}
+                >
+                  {t.cancelDetailEdit}
+                </button>
+                {saved && <span className="plugin-detail__saved" role="status">{t.detailSaved}</span>}
+              </div>
+            )}
+            {saveError && <p className="plugin-detail__failed" role="alert">{saveError}</p>}
           </div>
         )}
       </div>

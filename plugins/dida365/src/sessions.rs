@@ -43,10 +43,11 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
         // The row's editor appends a day (or `clear`) to this prefix; declaring the namespace
         // instead of every day keeps the snapshot small and stable between polls.
         let due_prefix = format!("due.{}.{}.", task.project_id, task.id);
-        // The row's detail popup fetches its body through this namespace; the editor appends
-        // `fetch`. Saving detail content goes through a namespace of its own.
+        // The detail popup fetches and saves the body through these namespaces; a fetch appends
+        // `fetch`, a save appends the new body itself. A done row keeps only the read one.
         let detail_prefix = format!("detail.{}.{}.", task.project_id, task.id);
-        let prefixes = vec![due_prefix, detail_prefix];
+        let save_prefix = format!("save.{}.{}.", task.project_id, task.id);
+        let prefixes = vec![due_prefix, detail_prefix, save_prefix];
         sessions.push(task_row(
             &format!("{}:{}", task.project_id, task.id),
             &task.title,

@@ -22,14 +22,20 @@ export const dayFromNow = (offset: number) => {
   date.setDate(date.getDate() + offset);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
-const session = (id: string, title: string, detail: string | null, status: string, updatedAt: number, action: string | null, cwd: string | null = "工作", due: string | null = null, repeat = false) =>
-  ({ id, title, detail, kind: "task", cwd, listId: id.split(":")[0] || null, due, repeat, status, updatedAt, action, actionPrefixes: status === "completed" ? [`detail.${id.replace(":", ".")}.`] : [`due.${id.replace(":", ".")}.`, `detail.${id.replace(":", ".")}.`], bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
+const session = (id: string, title: string, detail: string | null, status: string, updatedAt: number, action: string | null, cwd: string | null = "工作", due: string | null = null, repeat = false) => {
+  const ids = id.replace(":", ".");
+  return ({ id, title, detail, kind: "task", cwd, listId: id.split(":")[0] || null, due, repeat, status, updatedAt, action,
+    actionPrefixes: status === "completed" ? [`detail.${ids}.`] : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`],
+    bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
+};
 // What the mock plugin answers for a row's `detail.fetch`. A CHECKLIST task describes itself in
 // `desc` and lists its steps; the inbox row has no body at all.
 const detailPayloads: Record<string, unknown> = {
   "p1:late": { title: "逾期的活", kind: "TEXT", content: "逾期任务的正文", desc: "", items: [] },
   "p4:loop": { title: "重复的活", kind: "CHECKLIST", content: "不被清单展示", desc: "每天重复", items: [{ id: "i1", title: "第一步", status: 0 }, { id: "i2", title: "第二步", status: 1 }] },
   "inbox:quick": { title: "收件箱的活", kind: "TEXT", content: "", desc: "", items: [] },
+  // A finished task with nothing written: the read-only popup says so instead of blank space.
+  "p2:done2": { title: "刚完成的活", kind: "TEXT", content: "", desc: "", items: [] },
 };
 const live = {
   dida365: {
@@ -85,6 +91,9 @@ mockIPC((command, payload) => {
     if (action === "complete.p1.late") throw "TickTick completion failed with status 401";
     if (action === "reopen.p2.done2") throw "TickTick reopen failed with status 404";
     if (action === "detail.p3.life.fetch") throw "TickTick detail lookup failed with status 401";
+    // One failing save, so the popup's error path can be verified.
+    if (action.startsWith("save.p2.study.")) throw "TickTick detail save failed with status 500";
+    if (action.startsWith("save.")) return true;
     if (action.startsWith("detail.") && action.endsWith(".fetch")) {
       const task = action.slice("detail.".length, -".fetch".length).replace(".", ":");
       return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };

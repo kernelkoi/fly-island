@@ -66,6 +66,13 @@ export type PluginPageText = {
   detailClose: string;
   checklistItems: string;
   detailEmpty: string;
+  /** The detail popup's editable body: the textarea's accessible name, the save / cancel buttons,
+   *  the saving status and the saved confirmation. */
+  editDetail: (title: string) => string;
+  saveDetail: string;
+  detailSaving: string;
+  detailSaved: string;
+  cancelDetailEdit: string;
 };
 
 // "2026-11-20" → "11月20日"; string math so node tests and browsers agree.
@@ -125,6 +132,11 @@ export const zhCN: PluginPageText = {
   detailClose: "关闭详情",
   checklistItems: "子任务",
   detailEmpty: "这条任务还没有内容",
+  editDetail: (title) => `编辑任务内容：${title}`,
+  saveDetail: "保存",
+  detailSaving: "保存中…",
+  detailSaved: "已保存",
+  cancelDetailEdit: "取消",
 };
 
 export const en: PluginPageText = {
@@ -178,4 +190,9 @@ export const en: PluginPageText = {
   detailClose: "Close details",
   checklistItems: "Checklist",
   detailEmpty: "This task has no content yet",
+  editDetail: (title) => `Edit task content: ${title}`,
+  saveDetail: "Save",
+  detailSaving: "Saving…",
+  detailSaved: "Saved",
+  cancelDetailEdit: "Cancel",
 };

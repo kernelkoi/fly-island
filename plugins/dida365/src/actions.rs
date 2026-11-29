@@ -3,7 +3,7 @@
 use chrono::NaiveDate;
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
-use crate::api::{complete_task, create_task, fetch_projects, fetch_task, reopen_task, update_due_date, Api};
+use crate::api::{complete_task, create_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_task_body, Api};
 use crate::model::{entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
@@ -62,6 +62,28 @@ pub(crate) fn parse_detail_action(action_id: &str) -> Option<(&str, &str)> {
     (suffix == "fetch").then_some((project_id, task_id))
 }
 
+/// How many characters the popup's body may hold, matching the frontend's textarea cap. Bytes
+/// would reject a long Chinese note several times too early.
+pub(crate) const BODY_MAX_CHARS: usize = 20_000;
+
+/// `save.<projectId>.<taskId>.<body>`: everything after the ids is the new body, dots and
+/// newlines included. An empty body clears it. Split directly instead of through
+/// `parse_id_action`, whose length caps would measure the body along with the task id.
+pub(crate) fn parse_save_action(action_id: &str) -> Option<(&str, &str, Option<&str>)> {
+    let payload = action_id.strip_prefix("save.")?;
+    let (project_id, rest) = payload.split_once('.')?;
+    let (task_id, body) = rest.split_once('.')?;
+    if project_id.is_empty() || task_id.is_empty() || project_id.len() > 4096 || task_id.len() > 4096 {
+        return None;
+    }
+    let body = body.trim();
+    if body.chars().count() > BODY_MAX_CHARS {
+        return None;
+    }
+    let body = (!body.is_empty()).then_some(body);
+    Some((project_id, task_id, body))
+}
+
 /// The payload a row's popup shows, straight from the provider's one-task GET. Which field is the
 /// body depends on the task's kind: a CHECKLIST task describes itself in `desc` and lists its
 /// steps in `items`, while TEXT and NOTE tasks keep their body in `content`.
@@ -107,6 +129,25 @@ pub(crate) fn handle(
     }
     if action_id.starts_with("detail.") {
         return Err("Invalid TickTick detail action".to_owned());
+    }
+    if let Some((project_id, task_id, body)) = parse_save_action(action_id) {
+        // Which field is the body depends on the task's own kind, so read it once: a CHECKLIST
+        // task describes itself in `desc`, the rest keeps its body in `content`.
+        let task = fetch_task(api, project_id, task_id)?.ok_or("TickTick task not found")?;
+        let field = if task["kind"].as_str().is_some_and(|kind| kind.eq_ignore_ascii_case("CHECKLIST")) { "desc" } else { "content" };
+        update_task_body(api, project_id, task_id, field, body)?;
+        // The write changes the task's modification time, which the page sorts by; publish what
+        // memory can show so the row moves without waiting for the next poll.
+        let key = format!("{project_id}:{task_id}");
+        if let Some(entry) = state.last_open.get_mut(&key) {
+            entry.modified_at = now_millis();
+            state.verify_misses.remove(&key);
+            publish(snapshot_from_memory(&state));
+        }
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("save.") {
+        return Err("Invalid TickTick detail save action".to_owned());
     }
     if let Some((project_id, task_id, date)) = parse_due_action(action_id) {
         update_due_date(api, project_id, task_id, date)?;

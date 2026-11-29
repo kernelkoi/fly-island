@@ -80,6 +80,55 @@
   line-height: 1.5;
 }
 
+/* The editable body (R26): the same space as the read-only text, ready to type in. */
+.plugin-detail__input {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  padding: 6px 8px;
+  color: var(--text-1);
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font-family: var(--font-ui);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  line-height: 1.5;
+}
+
+.plugin-detail__input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -1px; }
+
+.plugin-detail__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.plugin-detail__save,
+.plugin-detail__cancel {
+  min-height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--corner-xs);
+  font: inherit;
+  font-size: calc(11px * var(--island-font-scale, 1));
+  cursor: pointer;
+}
+
+.plugin-detail__save { color: var(--color-on-accent, #fff); background: var(--color-accent); }
+.plugin-detail__save:disabled { opacity: 0.5; cursor: default; }
+.plugin-detail__save:focus-visible,
+.plugin-detail__cancel:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-detail__cancel { color: var(--text-2); background: var(--color-white-a08); }
+.plugin-detail__cancel:hover { color: var(--text-1); }
+.plugin-detail__cancel:disabled { opacity: 0.5; cursor: default; }
+
+.plugin-detail__saved {
+  color: var(--color-accent);
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+
 .plugin-detail__items {
   margin: 6px 0 0;
   padding: 0;

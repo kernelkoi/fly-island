@@ -20,7 +20,8 @@ export async function verifyTaskDetail(
   const card = document.querySelector(".plugin-detail");
   check(card?.getAttribute("role") === "dialog" && card?.getAttribute("aria-label") === t.detailTitle, "点行文字弹出详情框");
   check(ran.includes("dida365/detail.p1.late.fetch"), "打开详情向插件发 fetch 动作");
-  check(card?.querySelector(".plugin-detail__text")?.textContent === "逾期任务的正文", "详情框显示任务正文");
+  // An open row's body arrives in the editor (it declared a save namespace); done rows show plain text.
+  check((card?.querySelector(".plugin-detail__input") as HTMLTextAreaElement | null)?.value === "逾期任务的正文", "详情框显示任务正文");
   // A stray click outside must not throw away what the popup was opened to read.
   await act(async () => document.querySelector<HTMLElement>(".plugin-detail-overlay")!.click());
   await wait();
@@ -38,8 +39,9 @@ export async function verifyTaskDetail(
     "已完成的子任务划线显示");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
   await wait();
-  // A task without body or steps says so instead of showing blank space.
-  await act(async () => openOf("收件箱的活").click());
+  // A read-only popup without body or steps says so instead of showing blank space; an open row's
+  // empty body is just an empty editor, ready to type in.
+  await act(async () => openOf("刚完成的活").click());
   await wait();
   check(document.querySelector(".plugin-detail__empty")?.textContent === t.detailEmpty, "没有内容的任务显示空态");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
@@ -52,4 +54,50 @@ export async function verifyTaskDetail(
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
   await wait();
   check(!document.querySelector(".plugin-detail"), "关闭后页面回到没有弹框的状态");
+  // Open rows edit their body here (R26): the textarea is the popup's body space.
+  const textSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+  const typeDraft = async (draft: string) => {
+    await act(async () => {
+      textSetter.call(document.querySelector<HTMLTextAreaElement>(".plugin-detail__input"), draft);
+      document.querySelector<HTMLTextAreaElement>(".plugin-detail__input")!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await wait();
+  };
+  await act(async () => openOf("逾期的活").click());
+  await wait();
+  const input = () => document.querySelector<HTMLTextAreaElement>(".plugin-detail__input")!;
+  check(input().getAttribute("aria-label") === t.editDetail("逾期的活") && input().value === "逾期任务的正文", "未完成行的详情框里正文可编辑");
+  const saveButton = () => document.querySelector<HTMLButtonElement>(".plugin-detail__save")!;
+  check(saveButton().disabled && document.querySelector(".plugin-detail__cancel")!.hasAttribute("disabled"), "没有改动时保存与取消不可点");
+  await typeDraft("改好的正文.第二行");
+  check(!saveButton().disabled, "改动后保存可以点");
+  await act(async () => saveButton().click());
+  await wait();
+  check(ran.includes("dida365/save.p1.late.改好的正文.第二行"), "保存把整段正文交给插件（点号原样保留）");
+  check(document.querySelector(".plugin-detail__saved")?.textContent === t.detailSaved, "保存成功在弹框里确认");
+  await typeDraft("");
+  await act(async () => saveButton().click());
+  await wait();
+  check(ran.includes("dida365/save.p1.late."), "清空正文保存把清除交给插件");
+  check(input().value === "", "清除后弹框仍是空的");
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
+  await wait();
+  // A failed save keeps the draft and says why, like every write on this page.
+  await act(async () => openOf("学习清单的活").click());
+  await wait();
+  await typeDraft("保存失败的草稿");
+  await act(async () => saveButton().click());
+  await wait();
+  check(document.querySelector(".plugin-detail__failed")?.textContent === "TickTick detail save failed with status 500",
+    "保存失败显示插件错误原文");
+  check(input().value === "保存失败的草稿", "保存失败后草稿保留");
+  // Done rows read the detail but have no editor.
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
+  await wait();
+  await act(async () => openOf("已完成的活").click());
+  await wait();
+  check(document.querySelector(".plugin-detail__text")?.textContent === "p1:done 的正文" && !document.querySelector(".plugin-detail__input"),
+    "已完成行的详情只读，没有编辑框");
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
+  await wait();
 }

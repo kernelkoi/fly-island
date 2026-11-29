@@ -1,6 +1,6 @@
 mod write_consistency;
 
-use crate::actions::{detail_payload, parse_create_action, parse_detail_action, parse_due_action, parse_id_action};
+use crate::actions::{detail_payload, parse_create_action, parse_detail_action, parse_due_action, parse_id_action, parse_save_action};
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_priority,
@@ -240,7 +240,7 @@ fn due_actions_carry_a_day_or_a_clear_and_rows_declare_only_the_namespace() {
     }
     // The snapshot declares one namespace per editable field, not one id per possible day.
     let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP)[0];
-    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1."]));
+    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1."]));
     // A done row only reads its detail; there is nothing on it left to edit.
     assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9."]));
 }
@@ -270,6 +270,23 @@ fn detail_actions_end_in_fetch_and_the_payload_splits_body_by_kind() {
         {"id": "i1", "title": "买牛奶", "status": 0},
         {"id": "i3", "title": "取快递", "status": 1},
     ]));
+}
+
+#[test]
+fn save_actions_carry_the_whole_body_and_an_empty_one_clears_it() {
+    // Everything after the ids is the body: dots, colons and newlines stay as written.
+    assert_eq!(parse_save_action("save.p1.t9.第一段.第二段"), Some(("p1", "t9", Some("第一段.第二段"))));
+    assert_eq!(parse_save_action("save.p1.t9.写完.save:x.fetch"), Some(("p1", "t9", Some("写完.save:x.fetch"))));
+    assert_eq!(parse_save_action("save.p1.t9.抓一条大的\n晾起来"), Some(("p1", "t9", Some("抓一条大的\n晾起来"))));
+    // An empty (or blank) body clears the provider's text.
+    assert_eq!(parse_save_action("save.p1.t9."), Some(("p1", "t9", None)));
+    assert_eq!(parse_save_action("save.p1.t9.   "), Some(("p1", "t9", None)));
+    // The cap counts characters, not bytes: 20000 CJK characters pass, one more fails.
+    assert!(parse_save_action(&format!("save.p1.t9.{}", "测".repeat(20_000))).is_some());
+    assert_eq!(parse_save_action(&format!("save.p1.t9.{}", "测".repeat(20_001))), None);
+    for bad in ["save.p1", "save.p1.t9", "detail.p1.t9.fetch", "save..t9.x"] {
+        assert_eq!(parse_save_action(bad), None, "{bad}");
+    }
 }
 
 #[test]
