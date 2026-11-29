@@ -8,14 +8,17 @@ const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
 /**
  * The payload rides the action channel as raw JSON, so it is checked before anything renders it.
- * A payload without a usable title is not a task detail; empty checklist items are dropped, and
- * any item status other than 1 reads as unchecked.
+ * It must look like a detail answer, but the title may be empty: a task whose title lives in its
+ * body reads as title-less once that body is cleared, and the popup headers with the row's own
+ * title anyway. Empty checklist items are dropped, and any item status other than 1 reads as
+ * unchecked.
  */
+const DETAIL_KEYS = ["title", "kind", "content", "desc", "items"] as const;
+
 export function parseTaskDetail(payload: unknown): PluginTaskDetail | null {
   if (typeof payload !== "object" || payload === null) return null;
   const data = payload as Record<string, unknown>;
-  const title = asText(data.title).trim();
-  if (!title) return null;
+  if (!DETAIL_KEYS.some((key) => key in data)) return null;
   const items = Array.isArray(data.items)
     ? data.items.flatMap((item) => {
         if (typeof item !== "object" || item === null) return [];
@@ -24,7 +27,7 @@ export function parseTaskDetail(payload: unknown): PluginTaskDetail | null {
         return title ? [{ id: asText(entry.id), title, status: entry.status === 1 ? 1 : 0 }] : [];
       })
     : [];
-  return { title, kind: asText(data.kind), content: asText(data.content), desc: asText(data.desc), items };
+  return { title: asText(data.title).trim(), kind: asText(data.kind), content: asText(data.content), desc: asText(data.desc), items };
 }
 
 /** A checklist task describes itself in `desc`; TEXT and NOTE tasks keep their body in `content`. */

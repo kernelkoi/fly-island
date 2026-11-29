@@ -155,7 +155,12 @@ pub(crate) fn parse_repeat_flag(task: &Value) -> bool {
 }
 
 pub(crate) fn pretty_task_title(task: &Value) -> String {
-    task["title"].as_str().or_else(|| task["content"].as_str()).unwrap_or("Untitled task").to_owned()
+    // A blank string still counts as `Some`, so the fallback must skip it: a task whose title
+    // lives in its body shows that body, and after the body is cleared nothing invents a name.
+    task["title"].as_str().filter(|title| !title.trim().is_empty())
+        .or_else(|| task["content"].as_str())
+        .unwrap_or("Untitled task")
+        .to_owned()
 }
 
 /// The list a row shows, if it has one. The inbox is a pseudo list the UI names in the user's

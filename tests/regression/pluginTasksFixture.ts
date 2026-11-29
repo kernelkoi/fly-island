@@ -100,7 +100,15 @@ mockIPC((command, payload) => {
     if (action === "detail.p3.life.fetch") throw "TickTick detail lookup failed with status 401";
     // One failing save, so the popup's error path can be verified.
     if (action.startsWith("save.p2.study.")) throw "TickTick detail save failed with status 500";
-    if (action.startsWith("save.")) return true;
+    if (action.startsWith("save.")) {
+      // A successful save updates what the next fetch reads, like the plugin's own detail cache.
+      const rest = action.slice("save.".length);
+      const payload = detailPayloads[rest.split(".").slice(0, 2).join(":")] as
+        | { kind?: string; content?: string; desc?: string }
+        | undefined;
+      if (payload) payload[payload.kind === "CHECKLIST" ? "desc" : "content"] = rest.split(".").slice(2).join(".");
+      return true;
+    }
     if (action.startsWith("detail.") && action.endsWith(".fetch")) {
       const task = action.slice("detail.".length, -".fetch".length).replace(".", ":");
       return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };

@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { detailBody, isChecklistDetail, parseTaskDetail } from "../../src/features/plugins/pluginDetailPayload.ts";
 
-test("a payload without a usable title is not a task detail", () => {
+test("a payload that is not a detail answer is rejected, but an emptied task still parses", () => {
   assert.equal(parseTaskDetail(null), null);
   assert.equal(parseTaskDetail("nope"), null);
+  assert.equal(parseTaskDetail(true), null);
   assert.equal(parseTaskDetail({}), null);
-  assert.equal(parseTaskDetail({ title: "   " }), null);
+  // A task whose body was cleared — and whose title lived in that body — still opens: empty
+  // everywhere reads as an empty popup, never as a broken one.
+  const emptied = parseTaskDetail({ title: "", kind: "TEXT", content: "", desc: "", items: [] });
+  assert.deepEqual(emptied, { title: "", kind: "TEXT", content: "", desc: "", items: [] });
+  assert.equal(detailBody(emptied), "");
 });
 
 test("text fields default to empty strings and statuses collapse to checked or not", () => {

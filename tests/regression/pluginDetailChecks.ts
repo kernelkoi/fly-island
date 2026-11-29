@@ -96,6 +96,26 @@ export async function verifyTaskDetail(
   await wait();
   check(ran.includes("dida365/save.p1.late.回车保存的正文"), "Enter 把正文交给插件保存");
   check(!document.querySelector(".plugin-detail"), "Enter 保存后收起弹框");
+  // Reopening after a save must open every time: the mock cache mirrors each save, and a cleared
+  // body reads as an empty editor, never as a broken popup.
+  await act(async () => openOf("逾期的活").click());
+  await wait();
+  check(input().value === "回车保存的正文", "保存后重开详情框显示已保存的正文");
+  await typeDraft("");
+  await act(async () => saveButton().click());
+  await wait();
+  check(input().value === "", "清空保存后编辑框为空");
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
+  await wait();
+  await act(async () => openOf("逾期的活").click());
+  await wait();
+  check(document.querySelector(".plugin-detail") !== null && input().value === "", "清空正文保存后重开，详情框照常打开且为空");
+  // Put a body back, so the later detail-keyword search check has one to find.
+  await typeDraft("逾期任务的正文");
+  await act(async () => saveButton().click());
+  await wait();
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
+  await wait();
   // A failed save keeps the draft and says why, like every write on this page.
   await act(async () => openOf("学习清单的活").click());
   await wait();

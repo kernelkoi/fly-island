@@ -270,6 +270,12 @@ fn detail_actions_end_in_fetch_and_the_payload_splits_body_by_kind() {
         {"id": "i1", "title": "买牛奶", "status": 0},
         {"id": "i3", "title": "取快递", "status": 1},
     ]));
+    // A task whose title lives in its body: the body names the row, and after the body is
+    // cleared the payload's title reads empty rather than falling back to nothing.
+    let titled_by_body = json!({"id": "t3", "title": "", "kind": "TEXT", "content": "正文当标题"});
+    assert_eq!(detail_payload(&titled_by_body)["title"], json!("正文当标题"));
+    let cleared = json!({"id": "t3", "title": "", "kind": "TEXT", "content": ""});
+    assert_eq!(detail_payload(&cleared)["title"], json!(""));
 }
 
 #[test]
