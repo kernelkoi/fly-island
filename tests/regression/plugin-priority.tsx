@@ -90,6 +90,9 @@ try {
       .find((button) => button.textContent === label)!;
     check(chip(t.priorities.none) !== undefined && chip(t.priorities.high) !== undefined
       && chip(t.priorities.medium) !== undefined && chip(t.priorities.low) !== undefined, "优先级窗口有无、低、中、高四档");
+    check(document.querySelectorAll(".plugin-tasks__windows").length === 1
+      && document.querySelectorAll(".plugin-tasks__windows .plugin-tasks__dates").length === 2,
+      "优先级标签与日期标签共用同一行容器");
     await act(async () => chip(t.priorities.high).click()); await wait();
     check(chip(t.priorities.high).getAttribute("aria-pressed") === "true"
       && titles().join("|") === "高优先级", "只勾高优先级时其余行被筛掉");

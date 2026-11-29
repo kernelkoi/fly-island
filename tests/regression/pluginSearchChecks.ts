@@ -37,10 +37,10 @@ export async function verifyTaskSearch(
   await wait();
   check(toggle().getAttribute("aria-pressed") === "true" && input().getAttribute("aria-label") === t.searchTasks,
     "点图标后出现搜索框");
-  // The box rides the todo form's look and sits between the toolbar and the date chips.
+  // The box rides the todo form's look and sits between the toolbar and the filter chips row.
   check(document.querySelector(".plugin-tasks__toolbar")?.nextElementSibling?.classList.contains("plugin-tasks__search")
-    && document.querySelector(".plugin-tasks__search")?.nextElementSibling?.classList.contains("plugin-tasks__dates"),
-    "搜索框在工具栏下方、日期标签上方");
+    && document.querySelector(".plugin-tasks__search")?.nextElementSibling?.classList.contains("plugin-tasks__windows"),
+    "搜索框在工具栏下方、筛选标签上方");
   // A title keyword keeps only the matching rows, answered through the search namespace.
   await typeQuery("逾期");
   await wait();

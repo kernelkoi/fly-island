@@ -226,9 +226,14 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                 </div>
               )}
               {/* Right above the add box: the windows narrow the rows below it, "and" with the
-                  list filter in the toolbar. */}
-              {hasDateFilter && <PluginDateChips value={dateFilter} onChange={setDateFilter} allButtonRef={allDatesButton} />}
-              {priorityShown && <PluginPriorityChips selected={priorityFilter} onChange={setPriorityFilter} />}
+                  list filter in the toolbar. The priority chips ride the same row as the date
+                  chips, wrapping below them as a whole on the island's narrowest width. */}
+              {(hasDateFilter || priorityShown) && (
+                <div className="plugin-tasks__windows">
+                  {hasDateFilter && <PluginDateChips value={dateFilter} onChange={setDateFilter} allButtonRef={allDatesButton} />}
+                  {priorityShown && <PluginPriorityChips selected={priorityFilter} onChange={setPriorityFilter} />}
+                </div>
+              )}
               {/* Right under the view switch, in the page's flow: pinned to the bottom it covered
                   the last rows' text, and the list scrolls under it. */}
               {composer && (

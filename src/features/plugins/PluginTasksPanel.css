@@ -438,14 +438,16 @@
   font-size: calc(11px * var(--island-font-scale, 1));
 }
 
-/* The date windows above the add box: one row of chips, so the choice is visible without opening
-   a menu and still fits the island's narrowest width. */
-.plugin-tasks__dates {
+/* The date and priority windows above the add box: the priority chips sit to the right of the
+   date chips, wrapping below them as a whole group on the island's narrowest width. */
+.plugin-tasks__windows {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 2px 12px;
   padding-top: 2px;
 }
+.plugin-tasks__windows .plugin-tasks__dates { flex: none; display: flex; flex-wrap: wrap; gap: 4px; }
 
 .plugin-tasks__date {
   height: 22px;
@@ -464,11 +466,7 @@
 
 .plugin-tasks__date:hover { color: var(--text-1); background: var(--color-white-a10); }
 
-.plugin-tasks__date--active {
-  color: var(--text-1);
-  background: var(--color-white-a16);
-  font-weight: 600;
-}
+.plugin-tasks__date--active { color: var(--text-1); background: var(--color-white-a16); font-weight: 600; }
 
 .plugin-tasks__date:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
 
