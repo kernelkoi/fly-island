@@ -166,10 +166,12 @@ pub(crate) fn parse_repeat_flag(task: &Value) -> bool {
 }
 
 /// The recurrence rule a row's editor shows and modifies, exactly as the provider holds it.
-/// An empty or `"0"` flag means no rule — the same reading `parse_repeat_flag` gives a string.
+/// Only the shapes the host accepts go out (`RRULE:`/`ERULE:` prefix): the host rejects a whole
+/// publish over one invalid field, so a legacy or nonstandard flag value must publish as absent
+/// instead of taking every row of the page down with it.
 pub(crate) fn parse_repeat_rule(task: &Value) -> Option<String> {
     let rule = task["repeatFlag"].as_str()?.trim();
-    (!rule.is_empty() && rule != "0").then(|| rule.to_owned())
+    (rule.starts_with("RRULE:") || rule.starts_with("ERULE:")).then(|| rule.to_owned())
 }
 
 /// The rule's anchor, normalized to the three values the write path accepts; anything else

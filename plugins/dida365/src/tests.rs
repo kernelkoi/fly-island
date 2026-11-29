@@ -285,6 +285,12 @@ fn rows_publish_the_recurrence_rule_and_anchor_the_provider_holds() {
     let odd = json!({"id": "t2", "title": "奇怪的锚点", "repeatFlag": "RRULE:FREQ=DAILY", "repeatFrom": "9"});
     let session = &build_sessions(&[crate::model::entry_from_task(&odd, "p1", "计划").unwrap()], ROW_CAP)[0];
     assert_eq!(session["repeatFrom"], json!(null));
+    // A legacy or nonstandard flag string never reaches the wire: the host rejects a whole
+    // publish over one invalid repeatRule, so anything without the rule prefix stays absent.
+    let legacy = json!({"id": "t4", "title": "老格式", "repeatFlag": "every day", "repeatFrom": "0"});
+    let session = &build_sessions(&[crate::model::entry_from_task(&legacy, "p1", "计划").unwrap()], ROW_CAP)[0];
+    assert_eq!(session["repeatRule"], json!(null));
+    assert_eq!(session["repeatFrom"], json!(null));
     let plain = &build_sessions(&[open_task("t3", "普通任务", None, 3)], ROW_CAP)[0];
     assert_eq!(plain["repeatRule"], json!(null));
     assert_eq!(plain["repeatFrom"], json!(null));

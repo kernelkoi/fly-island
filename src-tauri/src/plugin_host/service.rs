@@ -99,9 +99,20 @@ impl Host {
         let p = self.installed_for_runtime(id)?;
         let actual = Manifest::read(&p.directory.join("fly-island-plugin.json"))?;
         if !p.development && p.directory != self.root.join("plugins").join(id) { return Err("Unsafe plugin directory".into()); }
-        if actual.id != id || serde_json::to_value(&actual).map_err(|e| e.to_string())? != serde_json::to_value(&p.manifest).map_err(|e| e.to_string())? {
-            return Err("Plugin manifest changed; reload or reinstall it".into());
-        }
+        let unchanged = actual.id == id
+            && serde_json::to_value(&actual).map_err(|e| e.to_string())? == serde_json::to_value(&p.manifest).map_err(|e| e.to_string())?;
+        let p = if unchanged { p } else {
+            if !p.development || actual.id != id { return Err("Plugin manifest changed; reload or reinstall it".into()); }
+            // A development plugin owns its manifest: the directory is the source of truth, so a
+            // rebuilt plugin adopts what is on disk instead of demanding an uninstall (which would
+            // wipe its credentials). Kept settings survive; new ones fall back to their defaults.
+            let updated = storage::Installed { manifest: actual.clone(), settings: storage::upgrade_settings(Some(&p), &actual), ..p.clone() };
+            let mut next = self.snapshot().registry;
+            let entry = next.installed.get_mut(id).ok_or("Plugin not installed")?;
+            *entry = updated.clone();
+            self.persist(next)?;
+            updated
+        };
         if id == "device-battery" && !p.development {
             let package = crate::device_battery::DevicePackage::new(self.device_battery_directory(&p)?)?;
             *self.device_battery.lock().map_err(|error| error.to_string())? = Some(Arc::new(package));

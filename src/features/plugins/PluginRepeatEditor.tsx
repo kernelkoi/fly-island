@@ -34,7 +34,7 @@ function parseRule(rule: string | null | undefined): { kind: RuleKind | null; in
     }
     case "MONTHLY": {
       const day = Number(parts.get("BYMONTHDAY"));
-      return day >= 1 && day <= 31 ? { ...blank, kind: "monthly", day } : { ...blank, custom: rule };
+      return day >= 1 && day <= 31 ? { ...blank, kind: "monthly", day, interval } : { ...blank, custom: rule };
     }
     default:
       return { ...blank, custom: rule };
@@ -51,7 +51,7 @@ function buildRule(kind: RuleKind, interval: number, day: number, days: Weekday[
     const byday = WEEKDAYS.filter((day) => days.includes(day)).join(",");
     return `RRULE:FREQ=WEEKLY${interval > 1 ? `;INTERVAL=${interval}` : ""};BYDAY=${byday}`;
   }
-  return day >= 1 && day <= 31 ? `RRULE:FREQ=MONTHLY;BYMONTHDAY=${day}` : null;
+  return day >= 1 && day <= 31 ? `RRULE:FREQ=MONTHLY${interval > 1 ? `;INTERVAL=${interval}` : ""};BYMONTHDAY=${day}` : null;
 }
 
 /**
@@ -82,7 +82,6 @@ export function PluginRepeatEditor({ pluginId, session, onPendingChange, onError
   // Seeded from the row each time the popover opens, so an edit abandoned mid-way is not
   // remembered for the next task the user opens this editor on.
   const openEditor = () => {
-    const current = parseRule(session.repeatRule);
     setKind(current.kind ?? "daily");
     setInterval(current.interval);
     setDay(current.day);
@@ -108,6 +107,7 @@ export function PluginRepeatEditor({ pluginId, session, onPendingChange, onError
   };
 
   if (!prefix) return null;
+  const current = parseRule(session.repeatRule);
   const rule = buildRule(kind, interval, day, days);
   return (
     <span className="plugin-repeat-edit">
@@ -201,8 +201,10 @@ export function PluginRepeatEditor({ pluginId, session, onPendingChange, onError
               </button>
             ))}
           </div>
-          {session.repeatRule?.startsWith("ERULE:") && (
-            <p className="plugin-repeat-edit__custom" title={session.repeatRule}>{t.repeatCustom}</p>
+          {/* A rule the presets cannot spell (ERULE, YEARLY, …) shows its raw text so the user
+              can see the editor is not describing the current rule before saving over it. */}
+          {current.custom !== null && (
+            <p className="plugin-repeat-edit__custom" title={current.custom ?? undefined}>{t.repeatCustom}</p>
           )}
           <div className="plugin-repeat-edit__actions">
             {session.repeatRule && (

@@ -280,6 +280,48 @@ fn development_directory_survives_pasted_quotes_and_whitespace() {
 }
 
 #[test]
+fn development_start_adopts_a_changed_manifest_but_market_installs_do_not() {
+    let root = temporary("dev-adopt");
+    let directory = root.join("plugin");
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::copy(fixture(), directory.join("example-hello.exe")).unwrap();
+    let mut changed = manifest();
+    changed.version = "9.9.9".into();
+    std::fs::write(directory.join("fly-island-plugin.json"), serde_json::to_vec(&changed).unwrap()).unwrap();
+    // A rebuilt development plugin starts as-is: the directory is the source of truth, so the
+    // host adopts the manifest on disk (and keeps the plugin enabled) instead of demanding an
+    // uninstall, which would also wipe its saved credentials.
+    let host = Host::new(root.join("data"), None, true).unwrap();
+    let mut registry = host.snapshot().registry;
+    registry.developer_mode = true;
+    registry.installed.insert("example-hello".into(), super::storage::Installed {
+        manifest: manifest(), enabled: true, directory, development: true, settings: Default::default(),
+    });
+    host.persist(registry).unwrap();
+    host.start("example-hello").unwrap();
+    assert_eq!(host.snapshot().registry.installed["example-hello"].manifest.version, "9.9.9");
+    let until = Instant::now() + Duration::from_secs(8);
+    while !host.snapshot().live.get("example-hello").is_some_and(|l| !l.data.quota.is_empty()) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(host.snapshot().live["example-hello"].data.quota.len(), 1);
+    host.shutdown();
+    // A market install stays strict: a changed manifest must go through reinstall.
+    let market = root.join("market").join("plugins/example-hello");
+    std::fs::create_dir_all(&market).unwrap();
+    std::fs::write(market.join("fly-island-plugin.json"), serde_json::to_vec(&changed).unwrap()).unwrap();
+    let host = Host::new(root.join("market"), None, true).unwrap();
+    let mut registry = host.snapshot().registry;
+    registry.installed.insert("example-hello".into(), super::storage::Installed {
+        manifest: manifest(), enabled: true, directory: market, development: false, settings: Default::default(),
+    });
+    host.persist(registry).unwrap();
+    assert_eq!(host.start("example-hello").unwrap_err(), "Plugin manifest changed; reload or reinstall it");
+    drop(host);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn stderr_does_not_leak_split_or_multiline_credentials() {
     let root = temporary("redaction");
     let secret = "sensitive-token".to_owned();
