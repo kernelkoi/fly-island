@@ -44,10 +44,12 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
         // instead of every day keeps the snapshot small and stable between polls.
         let due_prefix = format!("due.{}.{}.", task.project_id, task.id);
         // The detail popup fetches and saves the body through these namespaces; a fetch appends
-        // `fetch`, a save appends the new body itself. A done row keeps only the read one.
+        // `fetch`, a save appends the new body itself. `search.` is the page's filter namespace:
+        // the query itself is the suffix. A done row keeps the read and the search one.
         let detail_prefix = format!("detail.{}.{}.", task.project_id, task.id);
         let save_prefix = format!("save.{}.{}.", task.project_id, task.id);
-        let prefixes = vec![due_prefix, detail_prefix, save_prefix];
+        let search_prefix = "search.".to_owned();
+        let prefixes = vec![due_prefix, detail_prefix, save_prefix, search_prefix];
         sessions.push(task_row(
             &format!("{}:{}", task.project_id, task.id),
             &task.title,
@@ -72,6 +74,7 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
 pub(crate) fn done_row(entry: &DoneEntry) -> Value {
     let action_id = format!("reopen.{}.{}", entry.project_id, entry.task_id);
     let detail_prefix = format!("detail.{}.{}.", entry.project_id, entry.task_id);
+    let search_prefix = "search.".to_owned();
     task_row(
         &entry.key,
         &entry.title,
@@ -85,7 +88,7 @@ pub(crate) fn done_row(entry: &DoneEntry) -> Value {
         entry.repeat_flag,
         Some(entry.priority),
         None,
-        std::slice::from_ref(&detail_prefix),
+        &[detail_prefix, search_prefix],
     )
 }
 

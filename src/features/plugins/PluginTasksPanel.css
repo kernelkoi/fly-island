@@ -476,3 +476,24 @@
 .plugin-tasks__add {
   padding-top: 2px;
 }
+
+/* The search rides the todo form's look; the clear button joins as the grid's third column. */
+.plugin-tasks__search {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  padding-top: 2px;
+}
+.plugin-tasks__search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.plugin-tasks__search-clear:hover { color: var(--text-1); background: var(--color-white-a08); }
+

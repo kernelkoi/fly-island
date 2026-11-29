@@ -84,6 +84,57 @@ pub(crate) fn parse_save_action(action_id: &str) -> Option<(&str, &str, Option<&
     Some((project_id, task_id, body))
 }
 
+/// `search.<query>`: everything after the prefix is the query, dots included. The page filters
+/// its rows on the answer, so a long query only costs memory here. An empty query matches nothing
+/// and is rejected: the page never sends one.
+pub(crate) const SEARCH_MAX_CHARS: usize = 200;
+
+pub(crate) fn parse_search_action(action_id: &str) -> Option<&str> {
+    let query = action_id.strip_prefix("search.")?;
+    let query = query.trim();
+    (!query.is_empty() && query.chars().count() <= SEARCH_MAX_CHARS).then_some(query)
+}
+
+/// Lowercased substring match, so mixed-case keywords find their rows; CJK text is unaffected.
+fn contains_ignore_case(text: &str, needle: &str) -> bool {
+    text.to_lowercase().contains(needle)
+}
+
+/// A cached detail matches when any text it shows does: the body (whichever field the task's kind
+/// uses) or a step's title. Details the popup never fetched simply cannot match — that is the
+/// boundary of searching without a network round trip per task.
+fn detail_matches(detail: &DetailCache, needle: &str) -> bool {
+    ["content", "desc"].iter().any(|field| {
+        detail.payload[field].as_str().is_some_and(|text| contains_ignore_case(text, needle))
+    }) || detail.payload["items"].as_array().is_some_and(|items| {
+        items.iter().any(|item| item["title"].as_str().is_some_and(|text| contains_ignore_case(text, needle)))
+    })
+}
+
+/// The ids ("project:task") whose title or cached detail matches the query. Memory only: no
+/// request is made, so a keystroke's worth of filtering never waits on the provider.
+fn search_memory(state: &PluginState, query: &str) -> Value {
+    let needle = query.to_lowercase();
+    let mut keys: Vec<String> = Vec::new();
+    for (key, entry) in &state.last_open {
+        if contains_ignore_case(&entry.title, &needle) {
+            keys.push(key.clone());
+        }
+    }
+    for entry in &state.done {
+        if contains_ignore_case(&entry.title, &needle) && !keys.contains(&entry.key) {
+            keys.push(entry.key.clone());
+        }
+    }
+    for (key, detail) in &state.detail {
+        if detail_matches(detail, &needle) && !keys.contains(key) {
+            keys.push(key.clone());
+        }
+    }
+    keys.sort();
+    json!(keys)
+}
+
 /// The payload a row's popup shows, straight from the provider's one-task GET. Which field is the
 /// body depends on the task's kind: a CHECKLIST task describes itself in `desc` and lists its
 /// steps in `items`, while TEXT and NOTE tasks keep their body in `content`.
@@ -122,6 +173,9 @@ pub(crate) fn handle(
         return Ok(json!(true));
     }
     let mut state = state.borrow_mut();
+    if let Some(query) = parse_search_action(action_id) {
+        return Ok(search_memory(&state, query));
+    }
     if let Some((project_id, task_id)) = parse_detail_action(action_id) {
         let key = format!("{project_id}:{task_id}");
         // An unchanged task opens instantly from the cache instead of waiting on the wire: the

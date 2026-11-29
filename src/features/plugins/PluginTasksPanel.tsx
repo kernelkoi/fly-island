@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, Search, X } from "lucide-react";
 import { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 import { TodoViewSwitch, type TodoView } from "../todos/TodoViewSwitch";
 import { PluginCalendar } from "./PluginCalendar";
@@ -155,6 +155,25 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const [list, setList] = useState<PluginTaskList | null>(null);
   const [dateFilter, setDateFilter] = useState<PluginDateFilter>("all");
   const [sort, setSort] = useState<PluginSortMode>("due");
+  // The keyword narrowing the rows below. The plugin answers which ids match — titles, plus the
+  // bodies of tasks opened before — without touching the provider; until its answer lands (and
+  // for a plugin without a search namespace) the typed text still narrows the rows by title.
+  const [query, setQuery] = useState("");
+  const [matched, setMatched] = useState<{ q: string; keys: Set<string> } | null>(null);
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) { setMatched(null); return; }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      runPluginAction(id, `search.${q}`)
+        .then((payload) => {
+          if (alive) setMatched(Array.isArray(payload) && payload.every((key) => typeof key === "string")
+            ? { q, keys: new Set(payload as string[]) } : null);
+        })
+        .catch(() => { if (alive) setMatched(null); });
+    }, 300);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [id, query]);
   // The task whose detail popup is open, if any; one popup per page at a time.
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
   const allDatesButton = useRef<HTMLButtonElement>(null);
@@ -172,6 +191,13 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const openTotal = sessions.filter((session) => session.status !== "completed").length;
   const inList = activeList ? sessions.filter((session) => listKey(session) === activeList.key) : sessions;
   const visible = dateFilter === "all" ? inList : inList.filter((session) => matchesDateFilter(session, dateFilter, today));
+  // The keyword narrows what the list and date filters left: by the plugin's id answer when it
+  // has arrived for this exact query, by title alone until then.
+  const keyword = query.trim().toLowerCase();
+  const searching = keyword !== "";
+  const shown = matched && matched.q === query.trim()
+    ? visible.filter((session) => matched.keys.has(session.id))
+    : searching ? visible.filter((session) => session.title.toLowerCase().includes(keyword)) : visible;
   const hasDateFilter = dateFilter !== "all" || sessions.some((session) => session.due);
   // Grouping by list only reorders rows while several lists are on screen; with one list picked it
   // would do nothing, so the menu leaves it out and a stale pick falls back to the default order.
@@ -181,17 +207,18 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   // name on every row is noise next to the filter button that already says it.
   const showList = activeList === null && lists.length > 1;
   const emptyDateFilter = dateFilter !== "all" && visible.length === 0;
-  const done = visible.filter((session) => session.status === "completed").length;
+  const emptySearch = searching && shown.length === 0;
+  const done = shown.filter((session) => session.status === "completed").length;
   // Finished rows leave the open list but stay visible in a group of their own at the bottom, so a
   // mis-tap is one click away from being undone instead of a task silently vanishing.
   const openRows = sortOpenSessions(
-    visible.filter((session) => session.status !== "completed"),
+    shown.filter((session) => session.status !== "completed"),
     activeSort,
     today,
     (session) => listLabel(session, t.plugins.inbox) ?? "",
     locale,
   );
-  const doneRows = visible.filter((session) => session.status === "completed").sort((a, b) => b.updatedAt - a.updatedAt);
+  const doneRows = shown.filter((session) => session.status === "completed").sort((a, b) => b.updatedAt - a.updatedAt);
   const isCalendar = view === "calendar";
   return (
     <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[locale]}>
@@ -215,8 +242,8 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           )}
           {!isCalendar && done > 0 && (
             <span className="plugin-tasks__progress">
-              <progress value={done} max={visible.length} aria-label={t.notebook.doneOf(done, visible.length)} />
-              <span aria-hidden="true">{done}/{visible.length}</span>
+              <progress value={done} max={shown.length} aria-label={t.notebook.doneOf(done, shown.length)} />
+              <span aria-hidden="true">{done}/{shown.length}</span>
             </span>
           )}
         </div>
@@ -236,6 +263,25 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
             <PluginCalendar pluginId={id} sessions={inList} composer={composer} addTarget={addTarget} available={available} />
           ) : (
             <>
+              {/* The search narrows the rows below it like the date chips do, and composes with
+                  them; the box rides the todo form's look. */}
+              {sessions.length > 0 && (
+                <div className="todo-form plugin-tasks__search">
+                  <Search size={16} strokeWidth={2.2} aria-hidden="true" />
+                  <input
+                    value={query}
+                    placeholder={t.plugins.searchTasks}
+                    aria-label={t.plugins.searchTasks}
+                    spellCheck={false}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                  {query && (
+                    <button className="plugin-tasks__search-clear" type="button" aria-label={t.plugins.clearTaskSearch} onClick={() => setQuery("")}>
+                      <X size={12} strokeWidth={2.2} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
               {/* Right above the add box: the window narrows the rows below it, "and" with the
                   list filter in the toolbar. */}
               {hasDateFilter && <PluginDateChips value={dateFilter} onChange={setDateFilter} allButtonRef={allDatesButton} />}
@@ -254,7 +300,14 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
               {openRows.map((session) => (
                 <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
               ))}
-              {emptyDateFilter ? (
+              {emptySearch ? (
+                <div className="plugin-tasks__filter-empty">
+                  <p role="status">{t.plugins.noTaskMatch}</p>
+                  <button className="plugin-tasks__clear-date" type="button" onClick={() => setQuery("")}>
+                    {t.plugins.clearTaskSearch}
+                  </button>
+                </div>
+              ) : emptyDateFilter ? (
                 <div className="plugin-tasks__filter-empty">
                   <p role="status">{t.plugins.noTasksForDate(t.plugins.dateFilters[dateFilter], activeListName)}</p>
                   <button className="plugin-tasks__clear-date" type="button" onClick={() => {

@@ -102,9 +102,10 @@ try {
       && document.querySelector(".plugin-tasks__dates")?.getAttribute("aria-label") === t.filterDates, "日期标签组有无障碍名");
     check(chipOf(t.dateFilters.all).getAttribute("aria-pressed") === "true"
       && chips().filter((chip) => chip.getAttribute("aria-pressed") === "true").length === 1, "默认选中全部，且只选中一个");
-    check(document.querySelector(".plugin-tasks__toolbar")?.nextElementSibling?.classList.contains("plugin-tasks__dates")
+    check(document.querySelector(".plugin-tasks__toolbar")?.nextElementSibling?.classList.contains("plugin-tasks__search")
+      && document.querySelector(".plugin-tasks__search")?.nextElementSibling?.classList.contains("plugin-tasks__dates")
       && document.querySelector(".plugin-tasks__dates")?.nextElementSibling?.classList.contains("plugin-tasks__add"),
-      "日期标签在视图按钮下方、添加框上方");
+      "搜索框在视图按钮下方，日期标签在它与添加框之间");
 
     await pickDate(t.dateFilters.today);
     check(titles().join("|") === "重复的活|今天要做的活|已完成的活|快捷方式",

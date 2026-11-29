@@ -25,7 +25,7 @@ export const dayFromNow = (offset: number) => {
 const session = (id: string, title: string, detail: string | null, status: string, updatedAt: number, action: string | null, cwd: string | null = "工作", due: string | null = null, repeat = false) => {
   const ids = id.replace(":", ".");
   return ({ id, title, detail, kind: "task", cwd, listId: id.split(":")[0] || null, due, repeat, status, updatedAt, action,
-    actionPrefixes: status === "completed" ? [`detail.${ids}.`] : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`],
+    actionPrefixes: status === "completed" ? [`detail.${ids}.`, "search."] : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search."],
     bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
 };
 // What the mock plugin answers for a row's `detail.fetch`. A CHECKLIST task describes itself in
@@ -78,6 +78,13 @@ export async function setDidaStatus(status: string, stale: boolean) {
   live.dida365.stale = stale;
   await refreshPlugins();
 }
+export // The page's search mirrors the plugin's memory search: a row matches by title, or by any text
+// of a detail payload (the bodies of tasks opened before).
+const payloadMatches = (payload: unknown, query: string) => {
+  const p = (payload ?? {}) as { content?: string; desc?: string; items?: { title: string }[] };
+  return [p.content ?? "", p.desc ?? "", ...(p.items ?? []).map((item) => item.title)]
+    .some((text) => text.toLowerCase().includes(query));
+};
 export const ran: string[] = [];
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
@@ -99,6 +106,12 @@ mockIPC((command, payload) => {
       return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };
     }
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";
+    if (action.startsWith("search.")) {
+      const query = action.slice("search.".length).trim().toLowerCase();
+      return live.dida365.sessions
+        .filter((s) => s.title.toLowerCase().includes(query) || payloadMatches(detailPayloads[s.id], query))
+        .map((s) => s.id);
+    }
     if (action.includes("失败")) throw "TickTick create failed with status 500";
     if (action.endsWith(".未确认")) throw "plugin_action_unconfirmed";
     if (action.endsWith(".排队过期")) throw "plugin_action_expired";

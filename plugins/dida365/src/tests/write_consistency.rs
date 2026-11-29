@@ -1,5 +1,5 @@
 use super::{done_entry, open_task};
-use crate::{actions, api::Api, model::{now_millis, PluginState}, poll};
+use crate::{actions, api::Api, model::{now_millis, DetailCache, PluginState}, poll};
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -142,6 +142,27 @@ fn detail_fetch_serves_the_cache_until_the_task_changes() {
     // The clear must reach the wire as an empty string: an explicit `null` reads as "no change"
     // on the endpoint, and the old body would resurface on the next poll (实测 2026-11-29).
     assert!(server.bodies().iter().any(|body| body.contains(r#""content":""#)), "清空正文发空字符串而不是 null");
+}
+
+#[test]
+fn search_matches_titles_and_cached_details_without_any_request() {
+    let server = Server::new(|_| Some(("204 No Content", "")));
+    let mut state = PluginState::default();
+    state.last_open.insert("p1:t1".into(), open_task("t1", "Buy Milk", None, 1));
+    state.last_open.insert("p1:t2".into(), open_task("t2", "无正文任务", None, 2));
+    state.detail.insert("p1:t2".into(), DetailCache {
+        payload: json!({"title": "无正文任务", "kind": "TEXT", "content": "藏在正文里的钥匙词", "desc": "", "items": []}),
+        read_at: 2,
+    });
+    state.done.push(done_entry("p1:t3", "Finished 钥匙词 task", now_millis()));
+    let state = RefCell::new(state);
+    // Titles match case-insensitively; a keyword found only in a cached body matches that task;
+    // a done row's title matches too; a miss leaves the page an empty answer.
+    assert_eq!(run_action("search.milk", &server, &state), (Ok(json!(["p1:t1"])), None));
+    assert_eq!(run_action("search.钥匙词", &server, &state), (Ok(json!(["p1:t2", "p1:t3"])), None));
+    assert_eq!(run_action("search.不存在的词", &server, &state), (Ok(json!([])), None));
+    // A search is pure memory: not one request reaches the provider.
+    assert!(server.requests().is_empty());
 }
 
 #[test]

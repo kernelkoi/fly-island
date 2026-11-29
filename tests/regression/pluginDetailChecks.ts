@@ -1,6 +1,8 @@
 // Task-detail popup checks (R25), split out of plugin-tasks.tsx to keep that page under the
-// 400-line cap. The mock answers live in pluginTasksFixture.ts.
+// 400-line cap. The mock answers live in pluginTasksFixture.ts. This module also runs the
+// todo-view search checks (R27) for the same reason.
 import type { PluginPageText } from "../../src/i18n/sections/plugins";
+import { verifyTaskSearch } from "./pluginSearchChecks";
 
 type Check = (condition: unknown, label: string) => void;
 
@@ -112,4 +114,5 @@ export async function verifyTaskDetail(
     "已完成行的详情只读，没有编辑框");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
   await wait();
+  await verifyTaskSearch(check, t, ran, rowOf, act, wait);
 }

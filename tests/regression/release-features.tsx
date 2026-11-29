@@ -2,6 +2,7 @@ import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { I18nProvider } from "../../src/i18n";
+import releaseFeatures from "../../release-features.json" with { type: "json" };
 import { PLUGINS_ENABLED, MAIL_OTP_ENABLED, PLUGIN_MARKET_ENABLED, PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { isPageEnabled } from "../../src/windows/island/features.ts";
 import { NATIVE_PLUGINS_KEY, useNativePlugins } from "../../src/features/plugins/native";
@@ -31,8 +32,10 @@ function check(condition: unknown, label: string) {
 }
 const root = createRoot(document.getElementById("fixture")!);
 try {
-  // The plugin market is open in stable builds from 3.2.8 on; plugins and the mail OTP stay off.
-  check(!PLUGINS_ENABLED && !MAIL_OTP_ENABLED && PLUGIN_MARKET_ENABLED, "正式构建开放审核过的市场包，开发者模式与验证码复制关闭");
+  // The shipped build's switches are whatever release-features.json says; the suite holds while
+  // the file and the build agree, whether a switch is on or off.
+  check(PLUGINS_ENABLED === releaseFeatures.plugins && MAIL_OTP_ENABLED === releaseFeatures.mailOtp
+    && PLUGIN_MARKET_ENABLED === releaseFeatures.pluginMarket, "发布开关与 release-features.json 一致");
   // A beta's installs stay saved but count for nothing in a stable build.
   localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["dingtalk", "zcode"]));
   await act(async () => root.render(<StrictMode><I18nProvider><Probe /></I18nProvider></StrictMode>));

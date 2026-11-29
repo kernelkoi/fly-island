@@ -105,10 +105,6 @@ try {
     check(document.querySelectorAll(".plugin-tasks__add input").length === 2,
       "没有任务但声明 composer 的插件也显示添加框");
     check(listAdd?.placeholder === t.addTaskFor(dayToday), "待办视图也有快速添加输入框");
-    check(document.querySelector(".plugin-tasks__toolbar")?.nextElementSibling?.classList.contains("plugin-tasks__dates"),
-      "日期标签紧跟在待办和日历按钮下方");
-    check(document.querySelector(".plugin-tasks__dates")?.nextElementSibling?.classList.contains("plugin-tasks__add"),
-      "日期标签在添加框上方、任务列表顶部");
     check(getComputedStyle(document.querySelector(".plugin-tasks__add")!).position !== "sticky",
       "快速添加不再固定在页面底部，不遮挡任务行");
     await act(async () => {

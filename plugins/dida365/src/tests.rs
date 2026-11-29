@@ -1,6 +1,6 @@
 mod write_consistency;
 
-use crate::actions::{detail_payload, parse_create_action, parse_detail_action, parse_due_action, parse_id_action, parse_save_action};
+use crate::actions::{detail_payload, parse_create_action, parse_detail_action, parse_due_action, parse_id_action, parse_save_action, parse_search_action, SEARCH_MAX_CHARS};
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_priority,
@@ -240,9 +240,9 @@ fn due_actions_carry_a_day_or_a_clear_and_rows_declare_only_the_namespace() {
     }
     // The snapshot declares one namespace per editable field, not one id per possible day.
     let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP)[0];
-    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1."]));
-    // A done row only reads its detail; there is nothing on it left to edit.
-    assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9."]));
+    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search."]));
+    // A done row only reads its detail and takes part in the page's search.
+    assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9.", "search."]));
 }
 
 #[test]
@@ -286,6 +286,18 @@ fn save_actions_carry_the_whole_body_and_an_empty_one_clears_it() {
     assert_eq!(parse_save_action(&format!("save.p1.t9.{}", "测".repeat(20_001))), None);
     for bad in ["save.p1", "save.p1.t9", "detail.p1.t9.fetch", "save..t9.x"] {
         assert_eq!(parse_save_action(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn search_actions_carry_the_whole_query_and_an_empty_one_is_rejected() {
+    // Everything after the prefix is the query: dots, spaces and CJK stay as written.
+    assert_eq!(parse_search_action("search.买 牛奶"), Some("买 牛奶"));
+    assert_eq!(parse_search_action("search.正文.第二段"), Some("正文.第二段"));
+    assert_eq!(parse_search_action("search.  mixed CASE  "), Some("mixed CASE"));
+    assert_eq!(parse_search_action(&format!("search.{}", "测".repeat(SEARCH_MAX_CHARS))), Some("测".repeat(SEARCH_MAX_CHARS).as_str()));
+    for bad in ["search.", "search.   ", &format!("search.{}", "测".repeat(SEARCH_MAX_CHARS + 1)), "due.p1.t1"] {
+        assert_eq!(parse_search_action(bad), None, "{bad}");
     }
 }
 
