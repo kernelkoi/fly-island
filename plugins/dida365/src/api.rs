@@ -138,6 +138,40 @@ pub(crate) fn update_task_body(api: &Api<'_>, project_id: &str, task_id: &str, f
     Ok(())
 }
 
+/// Set the task's due day together with a wall-clock time, or as all-day when `time` is `None`.
+/// The timestamp carries the machine's own offset like `all_day_due`, so the time the user
+/// picked survives the provider's UTC storage; `startDate` is cleared as in `update_due_date`.
+pub(crate) fn update_task_time(api: &Api<'_>, project_id: &str, task_id: &str, date: NaiveDate, time: Option<NaiveTime>) -> Result<(), String> {
+    let due_date = match time {
+        Some(time) => format!("{date}T{time}{}", local_offset(date)),
+        None => all_day_due(date),
+    };
+    let body = json!({"id": task_id, "projectId": project_id, "isAllDay": time.is_none(), "dueDate": due_date, "startDate": Value::Null});
+    post_write(api, &format!("/task/{task_id}"), &body, "time update")?;
+    Ok(())
+}
+
+/// Set or clear the recurrence rule. `rule` is the raw RRULE / ERULE string, `from` the anchor
+/// (`"0"` due date, `"1"` completion time, `"2"` provider default — `repeatFrom` is missing from
+/// the provider's own docs but works, 实测 2026-11-29). Clearing sends `""`: the endpoint ignores
+/// a `null` outright — answers 200 but changes nothing, even in a full-object update (实测
+/// 2026-11-29) — while `""` is stored and the provider reads it as "no repeat": completing such a
+/// task closes it without spawning the next occurrence, like any non-repeating task (实测
+/// 2026-11-29). (`content` is the opposite: its `""` would be stored as text; see `update_task_body`.)
+pub(crate) fn update_repeat(api: &Api<'_>, project_id: &str, task_id: &str, rule: Option<&str>, from: Option<&str>) -> Result<(), String> {
+    let mut body = json!({"id": task_id, "projectId": project_id});
+    match rule {
+        Some(rule) => {
+            body["repeatFlag"] = json!(rule);
+            body["repeatFrom"] = json!(from);
+        }
+        // An empty string is the only value the endpoint stores; a `null` is dropped on the floor.
+        None => body["repeatFlag"] = json!(""),
+    }
+    post_write(api, &format!("/task/{task_id}"), &body, "repeat update")?;
+    Ok(())
+}
+
 /// The `+HHMM` offset at `date`'s local midnight, so an all-day task keeps its calendar day on
 /// either side of UTC. A hard-coded `+0000` would write 00:00 UTC, which is the previous day west
 /// of UTC once the provider turns the instant back into local time.

@@ -130,6 +130,8 @@ Concentric rings show balance first when nonnull, otherwise outer remaining perc
 | `due` | string? | 仅 `task` 行；本地日历日 `YYYY-MM-DD` / `task` rows only; local calendar day `YYYY-MM-DD` |
 | `listId` | string? | 仅 `task` 行；任务所属清单的服务方 id / `task` rows only; provider id of the owning list |
 | `repeat` | bool? | 仅 `task` 行；重复任务，`due` 是锚定日 / `task` rows only; repeating task, `due` is the anchor day |
+| `repeatRule` | string? | 仅 `task` 行；服务方原始重复规则（`RRULE:…` / `ERULE:…` 开头，≤4096 字符），供行编辑器展示与修改 / `task` rows only; the provider's raw recurrence rule (`RRULE:…` / `ERULE:…`, ≤4096 chars) for the row's repeat editor |
+| `repeatFrom` | string? | 仅 `task` 行；重复起点 `0` 到期日 / `1` 完成时间 / `2` 默认，只在 `repeatRule` 存在时发布 / `task` rows only; repeat basis `0` due date, `1` completion time, `2` default, published only alongside a `repeatRule` |
 | `priority` | number? | 仅 `task` 行；服务方重要程度，0–5（0 = 无）/ `task` rows only; provider priority 0–5 (0 = none) |
 | `bucket` | string? | 仅 `task` 行；日历分组 `overdue`、`today`、`future`（无到期日也是 `future`）/ `task` rows only; calendar group `overdue`, `today`, `future` (an undated row is `future`) |
 | `cwd` | string? | 项目目录，未知 null / Project directory or null |

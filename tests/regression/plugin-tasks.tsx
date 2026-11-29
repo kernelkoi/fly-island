@@ -6,6 +6,7 @@ import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusConte
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { dayFromNow, dayToday, locale, name, ran, setDidaStatus, t, todoText } from "./pluginTasksFixture.ts";
 import { verifyTaskDetail } from "./pluginDetailChecks.ts";
+import { verifyTaskEdit } from "./pluginEditChecks.ts";
 import { verifyListMenu } from "./pluginListChecks.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
@@ -275,6 +276,8 @@ try {
       "失败后按钮回到原日期");
     // The detail popup: the row's text opens it, the plugin's own fetch answers it.
     await verifyTaskDetail(check, t, ran, rowOf, act, wait);
+    // The time and repeat editors write through their own row namespaces (R29 / R30).
+    await verifyTaskEdit(check, t, ran, rowOf, act, wait, dayFromNow);
     // The sort picker names the mode in force, and each option says what it does to the order.
     const sortButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__aside .plugin-tasks__sort");
     check(sortButton?.getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.due.label}` && sortButton?.querySelector(".plugin-tasks__sort-name")?.textContent === t.sortModes.due.label, "排序按钮显示当前规则名，无障碍名里也带着它");

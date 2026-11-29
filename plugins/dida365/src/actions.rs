@@ -1,9 +1,9 @@
 // Action ids the host sends back, and what each one does.
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
-use crate::api::{complete_task, create_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_task_body, Api};
+use crate::api::{complete_task, create_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_task_body, update_task_time, Api};
 use crate::model::{entry_from_task, now_millis, pretty_task_title, DetailCache, DoneEntry, PluginState, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
@@ -60,6 +60,56 @@ pub(crate) fn parse_detail_action(action_id: &str) -> Option<(&str, &str)> {
     let (project_id, task_id) = parse_id_action(action_id, "detail.")?;
     let (task_id, suffix) = task_id.split_once('.')?;
     (suffix == "fetch").then_some((project_id, task_id))
+}
+
+/// `time.<projectId>.<taskId>.<YYYY-MM-DD>.<HH:mm|allday>`: set the due day, with a wall-clock
+/// time or as all-day. Removing the day stays with the `due.` action, so the day here is always
+/// a real date.
+pub(crate) fn parse_time_action(action_id: &str) -> Option<(&str, &str, NaiveDate, Option<NaiveTime>)> {
+    let (project_id, task_id) = parse_id_action(action_id, "time.")?;
+    let (task_id, rest) = task_id.split_once('.')?;
+    let (day, tail) = rest.split_once('.')?;
+    let date = NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
+    let time = match tail {
+        "allday" => None,
+        // Exactly two digits around a colon: `%H` alone would take "9:30", a shape the
+        // editors never send.
+        _ if tail.len() == 5 && tail.as_bytes()[2] == b':' => {
+            Some(NaiveTime::parse_from_str(tail, "%H:%M").ok()?)
+        }
+        _ => return None,
+    };
+    Some((project_id, task_id, date, time))
+}
+
+/// The rule string's cap, counting characters like the other text fields: provider rules are far
+/// shorter, so a longer id is a bug, not a legitimate custom rule.
+pub(crate) const RULE_MAX_CHARS: usize = 256;
+
+/// A parsed repeat action: the ids, and `Some((anchor, rule))` when a rule is being set —
+/// `None` as the third part means the rule is being removed.
+pub(crate) type RepeatAction<'a> = (&'a str, &'a str, Option<(&'a str, &'a str)>);
+
+/// `repeat.<projectId>.<taskId>.<rule>`: set the recurrence, or `…clear` to remove it. The rule
+/// is `<0|1|2>:<RRULE|ERULE …>` — the leading digit is the anchor (due date / completion time /
+/// default) and the rest is the provider's own string, its colons and semicolons kept as-is.
+/// `None` as the third part means the rule is being removed.
+pub(crate) fn parse_repeat_action(action_id: &str) -> Option<RepeatAction<'_>> {
+    let (project_id, task_id) = parse_id_action(action_id, "repeat.")?;
+    let (task_id, rest) = task_id.split_once('.')?;
+    if rest == "clear" {
+        return Some((project_id, task_id, None));
+    }
+    let (from, rule) = rest.split_once(':')?;
+    if !matches!(from, "0" | "1" | "2") {
+        return None;
+    }
+    let rule = rule.trim();
+    let body = rule.strip_prefix("RRULE:").or_else(|| rule.strip_prefix("ERULE:"))?;
+    if body.is_empty() || rule.contains('\0') || rule.chars().count() > RULE_MAX_CHARS {
+        return None;
+    }
+    Some((project_id, task_id, Some((from, rule))))
 }
 
 /// How many characters the popup's body may hold, matching the frontend's textarea cap. Bytes
@@ -243,6 +293,40 @@ pub(crate) fn handle(
     if action_id.starts_with("due.") {
         return Err("Invalid TickTick due date action".to_owned());
     }
+    if let Some((project_id, task_id, date, time)) = parse_time_action(action_id) {
+        update_task_time(api, project_id, task_id, date, time)?;
+        let key = format!("{project_id}:{task_id}");
+        if let Some(entry) = state.last_open.get_mut(&key) {
+            entry.due_date = Some(date);
+            entry.modified_at = now_millis();
+            state.verify_misses.remove(&key);
+            publish(snapshot_from_memory(&state));
+        }
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("time.") {
+        return Err("Invalid TickTick time action".to_owned());
+    }
+    if let Some((project_id, task_id, rule)) = parse_repeat_action(action_id) {
+        let (flag, from) = match rule {
+            Some((from, flag)) => (Some(flag), Some(from)),
+            None => (None, None),
+        };
+        update_repeat(api, project_id, task_id, flag, from)?;
+        let key = format!("{project_id}:{task_id}");
+        if let Some(entry) = state.last_open.get_mut(&key) {
+            entry.repeat_flag = rule.is_some();
+            entry.repeat_rule = rule.map(|(_, flag)| flag.to_owned());
+            entry.repeat_from = rule.map(|(from, _)| from.to_owned());
+            entry.modified_at = now_millis();
+            state.verify_misses.remove(&key);
+            publish(snapshot_from_memory(&state));
+        }
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("repeat.") {
+        return Err("Invalid TickTick repeat action".to_owned());
+    }
     if let Some((date, project_id, title)) = parse_create_action(action_id) {
         if let Some(response) = create_task(api, date, title, project_id)? {
             let task = response.get("data").unwrap_or(&response);
@@ -282,6 +366,8 @@ pub(crate) fn handle(
                 due_date: entry.due_date,
                 modified_at,
                 repeat_flag: entry.repeat_flag,
+                repeat_rule: entry.repeat_rule,
+                repeat_from: entry.repeat_from,
                 priority: entry.priority,
                 completed_at: None,
             });

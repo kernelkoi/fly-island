@@ -1,6 +1,6 @@
 mod write_consistency;
 
-use crate::actions::{detail_payload, parse_create_action, parse_detail_action, parse_due_action, parse_id_action, parse_save_action, parse_search_action, SEARCH_MAX_CHARS};
+use crate::actions::{detail_payload, parse_create_action, parse_detail_action, parse_due_action, parse_id_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_priority,
@@ -20,6 +20,8 @@ fn open_task(id: &str, title: &str, due: Option<NaiveDate>, modified_at: i64) ->
         due_date: due,
         modified_at,
         repeat_flag: false,
+        repeat_rule: None,
+        repeat_from: None,
         completed_at: None,
         priority: 0,
     }
@@ -34,6 +36,8 @@ fn done_entry(key: &str, title: &str, completed_at: i64) -> DoneEntry {
         title: title.into(),
         due_date: None,
         repeat_flag: false,
+        repeat_rule: None,
+        repeat_from: None,
         completed_at,
         priority: 0,
     }
@@ -73,7 +77,7 @@ fn task_rows_carry_the_calendar_day_and_repeat_anchors_move_to_today() {
     let overdue = sessions.iter().find(|session| session["title"] == "逾期任务").unwrap();
     assert_eq!(repeated["due"], today.to_string());
     assert_eq!(overdue["due"], yesterday.to_string());
-    // 到期措辞归前端所有：插件只发 repeat 标志，不发 detail 文案。
+    // 到期措辞归前端所有：插件只发 repeat 标志与原始规则，不发 detail 文案。
     assert_eq!(repeated["repeat"], json!(true));
     assert_eq!(overdue["repeat"], json!(false));
     assert_eq!(repeated["detail"], json!(null));
@@ -240,9 +244,50 @@ fn due_actions_carry_a_day_or_a_clear_and_rows_declare_only_the_namespace() {
     }
     // The snapshot declares one namespace per editable field, not one id per possible day.
     let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP)[0];
-    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search."]));
+    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search.", "repeat.p1.t1.", "time.p1.t1."]));
     // A done row only reads its detail and takes part in the page's search.
     assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9.", "search."]));
+}
+
+#[test]
+fn repeat_and_time_actions_parse_the_rule_the_day_and_the_rejections() {
+    // The rule keeps its colons and semicolons; the leading digit is the anchor.
+    assert_eq!(parse_repeat_action("repeat.p1.t9.1:RRULE:FREQ=DAILY"), Some(("p1", "t9", Some(("1", "RRULE:FREQ=DAILY")))));
+    assert_eq!(parse_repeat_action("repeat.p1.t9.0:ERULE:NAME=CUSTOM;BYDATE=20260325,20260330"), Some(("p1", "t9", Some(("0", "ERULE:NAME=CUSTOM;BYDATE=20260325,20260330")))));
+    assert_eq!(parse_repeat_action("repeat.p1.t9.clear"), Some(("p1", "t9", None)));
+    for bad in [
+        "repeat.p1.t9.3:RRULE:FREQ=DAILY",
+        "repeat.p1.t9.RRULE:FREQ=DAILY",
+        "repeat.p1.t9.0:FREQ=DAILY",
+        "repeat.p1.t9.0:RRULE:",
+        "repeat.p1.t9.other",
+        &format!("repeat.p1.t9.0:RRULE:{}", "A".repeat(300)),
+    ] {
+        assert_eq!(parse_repeat_action(bad), None, "{bad}");
+    }
+    let day = NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
+    assert_eq!(parse_time_action("time.p1.t9.2026-11-20.09:30"), Some(("p1", "t9", day, Some(chrono::NaiveTime::from_hms_opt(9, 30, 0).unwrap()))));
+    assert_eq!(parse_time_action("time.p1.t9.2026-11-20.allday"), Some(("p1", "t9", day, None)));
+    for bad in ["time.p1.t9.2026-11-20", "time.p1.t9.2026-11-20.9:30", "time.p1.t9.2026-13-20.09:30", "time.p1.t9.2026-11-20.25:00", "time.p1.t9.clear"] {
+        assert_eq!(parse_time_action(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn rows_publish_the_recurrence_rule_and_anchor_the_provider_holds() {
+    let task = json!({"id": "t1", "title": "每天重复", "repeatFlag": "RRULE:FREQ=DAILY", "repeatFrom": "1"});
+    let session = &build_sessions(&[crate::model::entry_from_task(&task, "p1", "计划").unwrap()], ROW_CAP)[0];
+    assert_eq!(session["repeat"], json!(true));
+    assert_eq!(session["repeatRule"], json!("RRULE:FREQ=DAILY"));
+    assert_eq!(session["repeatFrom"], json!("1"));
+    // An anchor the plugin cannot write back publishes as absent, not as a value the editor
+    // would echo into a write; a plain task carries neither field.
+    let odd = json!({"id": "t2", "title": "奇怪的锚点", "repeatFlag": "RRULE:FREQ=DAILY", "repeatFrom": "9"});
+    let session = &build_sessions(&[crate::model::entry_from_task(&odd, "p1", "计划").unwrap()], ROW_CAP)[0];
+    assert_eq!(session["repeatFrom"], json!(null));
+    let plain = &build_sessions(&[open_task("t3", "普通任务", None, 3)], ROW_CAP)[0];
+    assert_eq!(plain["repeatRule"], json!(null));
+    assert_eq!(plain["repeatFrom"], json!(null));
 }
 
 #[test]

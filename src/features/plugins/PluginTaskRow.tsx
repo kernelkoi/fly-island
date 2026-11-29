@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { PluginDueDateEditor } from "./PluginDueDateEditor";
 import { PluginFocusButton } from "./PluginFocusButton";
+import { PluginRepeatEditor } from "./PluginRepeatEditor";
+import { PluginTimeEditor } from "./PluginTimeEditor";
 import { detailPrefix } from "./PluginTaskDetail";
 import { pluginPriority } from "./pluginPriority";
 import { listLabel } from "./pluginTaskLists";
@@ -112,6 +114,20 @@ export function TaskRow({ pluginId, session, locale, showList, focus, onOpenDeta
       {!completed && (
         <span className="plugin-tasks__actions">
           <PluginDueDateEditor
+            pluginId={pluginId}
+            session={session}
+            onPendingChange={setEditingDate}
+            onError={setError}
+          />
+          {/* The time and repeat editors write through their own row namespaces; a row without
+              them (an older plugin build) simply does not draw the buttons. */}
+          <PluginTimeEditor
+            pluginId={pluginId}
+            session={session}
+            onPendingChange={setEditingDate}
+            onError={setError}
+          />
+          <PluginRepeatEditor
             pluginId={pluginId}
             session={session}
             onPendingChange={setEditingDate}

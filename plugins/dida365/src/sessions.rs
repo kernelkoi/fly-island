@@ -45,11 +45,15 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
         let due_prefix = format!("due.{}.{}.", task.project_id, task.id);
         // The detail popup fetches and saves the body through these namespaces; a fetch appends
         // `fetch`, a save appends the new body itself. `search.` is the page's filter namespace:
-        // the query itself is the suffix. A done row keeps the read and the search one.
+        // the query itself is the suffix. `repeat.` and `time.` are the recurrence and time
+        // editors; the rule and the moment itself are the suffixes. A done row keeps only the
+        // read and the search one.
         let detail_prefix = format!("detail.{}.{}.", task.project_id, task.id);
         let save_prefix = format!("save.{}.{}.", task.project_id, task.id);
         let search_prefix = "search.".to_owned();
-        let prefixes = vec![due_prefix, detail_prefix, save_prefix, search_prefix];
+        let repeat_prefix = format!("repeat.{}.{}.", task.project_id, task.id);
+        let time_prefix = format!("time.{}.{}.", task.project_id, task.id);
+        let prefixes = vec![due_prefix, detail_prefix, save_prefix, search_prefix, repeat_prefix, time_prefix];
         sessions.push(task_row(
             &format!("{}:{}", task.project_id, task.id),
             &task.title,
@@ -61,6 +65,10 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
             calendar_due.map(|due| due.to_string()).as_deref(),
             Some(task.project_id.as_str()),
             task.repeat_flag,
+            task.repeat_rule.as_deref(),
+            // The anchor only means something with a rule; without one a leftover repeatFrom
+            // would show the editor a stale toggle (实测: a cleared rule keeps its old anchor).
+            task.repeat_rule.as_deref().and(task.repeat_from.as_deref()),
             Some(task.priority),
             Some(bucket),
             &prefixes,
@@ -86,6 +94,8 @@ pub(crate) fn done_row(entry: &DoneEntry) -> Value {
         entry.due_date.map(|due| due.to_string()).as_deref(),
         Some(entry.project_id.as_str()),
         entry.repeat_flag,
+        entry.repeat_rule.as_deref(),
+        entry.repeat_rule.as_deref().and(entry.repeat_from.as_deref()),
         Some(entry.priority),
         None,
         &[detail_prefix, search_prefix],

@@ -24,8 +24,11 @@ export const dayFromNow = (offset: number) => {
 };
 const session = (id: string, title: string, detail: string | null, status: string, updatedAt: number, action: string | null, cwd: string | null = "工作", due: string | null = null, repeat = false) => {
   const ids = id.replace(":", ".");
-  return ({ id, title, detail, kind: "task", cwd, listId: id.split(":")[0] || null, due, repeat, status, updatedAt, action,
-    actionPrefixes: status === "completed" ? [`detail.${ids}.`, "search."] : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search."],
+  return ({ id, title, detail, kind: "task", cwd, listId: id.split(":")[0] || null, due, repeat,
+    repeatRule: repeat ? "RRULE:FREQ=DAILY" : null,
+    repeatFrom: repeat ? "0" : null,
+    status, updatedAt, action,
+    actionPrefixes: status === "completed" ? [`detail.${ids}.`, "search."] : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`],
     bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
 };
 // What the mock plugin answers for a row's `detail.fetch`. A CHECKLIST task describes itself in
@@ -114,6 +117,9 @@ mockIPC((command, payload) => {
       return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };
     }
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";
+    // One failing time and one failing repeat write, so those editors' error paths are covered.
+    if (action.startsWith("time.p1.today.")) throw "TickTick time update failed with status 500";
+    if (action.startsWith("repeat.p1.today.")) throw "TickTick repeat update failed with status 500";
     if (action.startsWith("search.")) {
       const query = action.slice("search.".length).trim().toLowerCase();
       return live.dida365.sessions

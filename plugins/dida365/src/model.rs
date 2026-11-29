@@ -14,6 +14,12 @@ pub(crate) struct TaskEntry {
     pub(crate) due_date: Option<NaiveDate>,
     pub(crate) modified_at: i64,
     pub(crate) repeat_flag: bool,
+    /// The provider's own recurrence rule string ("RRULE:…"/"ERULE:…"); `None` when the task
+    /// does not repeat. The row publishes it raw — the wording stays with the frontend.
+    pub(crate) repeat_rule: Option<String>,
+    /// What the repetition counts from: "0" due date, "1" completion time, "2" default. `None`
+    /// keeps the row from claiming an anchor the provider did not name.
+    pub(crate) repeat_from: Option<String>,
     /// The provider's own importance: 0 none, 1 low, 3 medium, 5 high.
     pub(crate) priority: i64,
     /// Set when the provider itself reports the task as done (the list endpoint normally hides
@@ -33,6 +39,9 @@ pub(crate) struct DoneEntry {
     pub(crate) title: String,
     pub(crate) due_date: Option<NaiveDate>,
     pub(crate) repeat_flag: bool,
+    /// Kept so undoing the completion restores a row the repeat editor already understands.
+    pub(crate) repeat_rule: Option<String>,
+    pub(crate) repeat_from: Option<String>,
     pub(crate) priority: i64,
     pub(crate) completed_at: i64,
 }
@@ -47,6 +56,8 @@ impl DoneEntry {
             title: task.title.clone(),
             due_date: task.due_date,
             repeat_flag: task.repeat_flag,
+            repeat_rule: task.repeat_rule.clone(),
+            repeat_from: task.repeat_from.clone(),
             priority: task.priority,
             completed_at,
         }
@@ -154,6 +165,20 @@ pub(crate) fn parse_repeat_flag(task: &Value) -> bool {
         || task["repeatFlag"].as_str().is_some_and(|v| !v.trim().is_empty() && v != "0")
 }
 
+/// The recurrence rule a row's editor shows and modifies, exactly as the provider holds it.
+/// An empty or `"0"` flag means no rule — the same reading `parse_repeat_flag` gives a string.
+pub(crate) fn parse_repeat_rule(task: &Value) -> Option<String> {
+    let rule = task["repeatFlag"].as_str()?.trim();
+    (!rule.is_empty() && rule != "0").then(|| rule.to_owned())
+}
+
+/// The rule's anchor, normalized to the three values the write path accepts; anything else
+/// publishes as absent rather than as a value the editor would put back verbatim.
+pub(crate) fn parse_repeat_from(task: &Value) -> Option<String> {
+    let from = task["repeatFrom"].as_str()?.trim();
+    matches!(from, "0" | "1" | "2").then(|| from.to_owned())
+}
+
 pub(crate) fn pretty_task_title(task: &Value) -> String {
     // A blank string still counts as `Some`, so the fallback must skip it: a task whose title
     // lives in its body shows that body, and after the body is cleared nothing invents a name.
@@ -205,6 +230,8 @@ pub(crate) fn entry_from_task(task: &Value, project_id: &str, project_name: &str
         due_date,
         modified_at,
         repeat_flag: parse_repeat_flag(task),
+        repeat_rule: parse_repeat_rule(task),
+        repeat_from: parse_repeat_from(task),
         priority: parse_priority(task),
         completed_at,
     })

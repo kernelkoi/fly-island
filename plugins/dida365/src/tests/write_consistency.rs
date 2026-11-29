@@ -145,6 +145,35 @@ fn detail_fetch_serves_the_cache_until_the_task_changes() {
 }
 
 #[test]
+fn time_and_repeat_writes_reach_the_wire_with_the_agreed_bodies() {
+    let server = Server::new(|_| Some(("204 No Content", "")));
+    let mut state = PluginState::default();
+    state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
+    state.published.insert("p1:t1".into());
+    let state = RefCell::new(state);
+    for action in ["time.p1.t1.2026-11-20.09:30", "time.p1.t1.2026-11-20.allday", "repeat.p1.t1.1:RRULE:FREQ=DAILY", "repeat.p1.t1.clear"] {
+        assert_eq!(run_action(action, &server, &state).0, Ok(json!(true)));
+    }
+    assert_eq!(server.requests(), ["POST /task/t1"; 4]);
+    let bodies = server.bodies();
+    // The timed write carries the picked wall-clock time with isAllDay=false; the all-day write
+    // is local midnight, both with the machine's own offset (same shape as a due-date write).
+    assert!(bodies[0].contains(r#""dueDate":"2026-11-20T09:30:00"#) && bodies[0].contains(r#""isAllDay":false"#), "{}", bodies[0]);
+    assert!(bodies[1].contains(r#""dueDate":"2026-11-20T00:00:00"#) && bodies[1].contains(r#""isAllDay":true"#), "{}", bodies[1]);
+    // Setting a rule names the anchor alongside it; clearing must send an empty string:
+    // the endpoint ignores a `null` outright (200 but no change) and stores `""`, which the
+    // provider reads as "no repeat" — completion stops the recurrence (实测 2026-11-29, real
+    // account: `null` left the rule standing through a partial and a full-object write).
+    assert!(bodies[2].contains(r#""repeatFlag":"RRULE:FREQ=DAILY""#) && bodies[2].contains(r#""repeatFrom":"1""#), "{}", bodies[2]);
+    assert!(bodies[3].contains(r#""repeatFlag":""#), "清除重复必须发空串，实测 null 被端点忽略: {}", bodies[3]);
+    // The memory rows follow, so the republished snapshot shows the new rule at once.
+    let (_, published) = run_action("repeat.p1.t1.0:RRULE:FREQ=WEEKLY;BYDAY=MO,WE", &server, &state);
+    let row = &published.expect("published snapshot")["sessions"][0];
+    assert_eq!(row["repeatRule"], json!("RRULE:FREQ=WEEKLY;BYDAY=MO,WE"));
+    assert_eq!(row["repeatFrom"], json!("0"));
+}
+
+#[test]
 fn search_matches_titles_and_cached_details_without_any_request() {
     let server = Server::new(|_| Some(("204 No Content", "")));
     let mut state = PluginState::default();

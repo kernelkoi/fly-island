@@ -145,6 +145,17 @@ fn validates_manifest_and_protocol() {
     for bad in [json!(["due.p1.t1"]), json!([""]), json!(["due.\0."]), json!(["x", "x", "x", "x", "x", "x", "x", "x", "x"])] {
         assert!(protocol::parse_publish(&publish(with_prefixes(bad)), &m).is_err());
     }
+    // A repeating row may name its raw recurrence rule and anchor; the anchor only takes the
+    // values a repeat editor can echo back into a write, anything else is rejected.
+    let with_repeat = |rule: serde_json::Value, from: serde_json::Value| json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"repeatRule":rule,"repeatFrom":from}]});
+    let parsed = protocol::parse_publish(&publish(with_repeat(json!("RRULE:FREQ=DAILY"), json!("1"))), &m).unwrap().unwrap();
+    assert_eq!(parsed.sessions[0].repeat_rule.as_deref(), Some("RRULE:FREQ=DAILY"));
+    assert_eq!(parsed.sessions[0].repeat_from.as_deref(), Some("1"));
+    assert!(protocol::parse_publish(&publish(with_repeat(json!(null), json!(null))), &m).unwrap().is_some());
+    for bad in ["not a rule", "x\0"] {
+        assert!(protocol::parse_publish(&publish(with_repeat(json!(bad), json!(null))), &m).is_err(), "{bad}");
+    }
+    assert!(protocol::parse_publish(&publish(with_repeat(json!("RRULE:FREQ=DAILY"), json!("9"))), &m).is_err(), "unknown anchor");
     let mut restricted = m.clone(); restricted.contributes.clear();
     let n = json!({"notifications":[{"id":"n","sourceId":"test","appName":"test","icon":"plugin","title":"test","body":"test","receivedAt":1,"action":null}]});
     assert!(protocol::parse_publish(&publish(n), &restricted).is_err());
