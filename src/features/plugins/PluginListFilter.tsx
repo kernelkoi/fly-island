@@ -9,16 +9,18 @@ const GAP = 6;
 const EDGE = 6;
 
 /**
- * The todo view's list filter: one toolbar button naming the list in view and how much is still
- * open in it, with every other list one click away. The menu is drawn into the page for the same
- * reason as the sort picker: the plugin list scrolls and would clip an absolutely placed menu.
+ * The todo view's list filter: one toolbar button naming what is in view — every list, one list,
+ * or several — with the lists one click away. Several lists can be on screen at once: each pick
+ * toggles, the menu stays open so more can be chosen, and 全部清单 resets to every list. The menu
+ * is drawn into the page for the same reason as the sort picker: the plugin list scrolls and would
+ * clip an absolutely placed menu.
  */
-export function PluginListFilter({ lists, listName, total, value, onChange }: {
+export function PluginListFilter({ lists, listName, total, selected, onChange }: {
   lists: PluginTaskList[];
   listName: (list: PluginTaskList) => string;
   total: number;
-  value: PluginTaskList | null;
-  onChange: (list: PluginTaskList | null) => void;
+  selected: string[];
+  onChange: (keys: string[]) => void;
 }) {
   const t = useTranslation().plugins;
   const [open, setOpen] = useState(false);
@@ -26,7 +28,11 @@ export function PluginListFilter({ lists, listName, total, value, onChange }: {
   const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
-  const currentName = value ? listName(value) : t.allLists;
+  const picked = lists.filter((list) => selected.includes(list.key));
+  const label = picked.length === 0 ? t.allLists
+    : picked.length === 1 ? listName(picked[0])
+    : t.listsSelected(picked.length);
+  const count = picked.length === 0 ? total : picked.reduce((sum, list) => sum + list.count, 0);
 
   // Placed under the button, above it when the page bottom is close, and kept inside the window.
   useLayoutEffect(() => {
@@ -82,8 +88,8 @@ export function PluginListFilter({ lists, listName, total, value, onChange }: {
         ref={buttonRef}
         className="plugin-tasks__list"
         type="button"
-        aria-label={`${t.filterLists} · ${currentName}`}
-        title={currentName}
+        aria-label={`${t.filterLists} · ${label}`}
+        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -95,8 +101,8 @@ export function PluginListFilter({ lists, listName, total, value, onChange }: {
           }
         }}
       >
-        <span className="plugin-tasks__list-name">{currentName}</span>
-        <b>{value?.count ?? total}</b>
+        <span className="plugin-tasks__list-name">{label}</span>
+        <b>{count}</b>
         <ChevronDown size={12} strokeWidth={2.4} aria-hidden="true" />
       </button>
       {open && createPortal(
@@ -114,25 +120,42 @@ export function PluginListFilter({ lists, listName, total, value, onChange }: {
             }
           }}
         >
-          {[null, ...lists].map((entry) => (
-            <button
-              key={entry?.key ?? "all"}
-              className="plugin-sort-menu__item plugin-list-menu__item"
-              type="button"
-              role="menuitemradio"
-              aria-checked={entry?.key === value?.key}
-              onClick={() => {
-                onChange(entry);
-                close(true);
-              }}
-            >
-              <span className="plugin-sort-menu__check" aria-hidden="true">
-                {entry?.key === value?.key && <Check size={12} strokeWidth={3} />}
-              </span>
-              <span className="plugin-list-menu__name">{entry ? listName(entry) : t.allLists}</span>
-              <b className="plugin-list-menu__count">{entry?.count ?? total}</b>
-            </button>
-          ))}
+          <button
+            className="plugin-sort-menu__item plugin-list-menu__item"
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={picked.length === 0}
+            onClick={() => {
+              // Back to every list: a reset, not another toggle, so it reads as leaving the filter.
+              onChange([]);
+              close(true);
+            }}
+          >
+            <span className="plugin-sort-menu__check" aria-hidden="true">
+              {picked.length === 0 && <Check size={12} strokeWidth={3} />}
+            </span>
+            <span className="plugin-list-menu__name">{t.allLists}</span>
+            <b className="plugin-list-menu__count">{total}</b>
+          </button>
+          {lists.map((list) => {
+            const active = selected.includes(list.key);
+            return (
+              <button
+                key={list.key}
+                className="plugin-sort-menu__item plugin-list-menu__item"
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={active}
+                onClick={() => onChange(active ? selected.filter((key) => key !== list.key) : [...selected, list.key])}
+              >
+                <span className="plugin-sort-menu__check" aria-hidden="true">
+                  {active && <Check size={12} strokeWidth={3} />}
+                </span>
+                <span className="plugin-list-menu__name">{listName(list)}</span>
+                <b className="plugin-list-menu__count">{list.count}</b>
+              </button>
+            );
+          })}
         </div>,
         document.body,
       )}

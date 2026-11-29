@@ -488,12 +488,12 @@
   background: transparent; color: var(--text-3); cursor: pointer;
 }
 .plugin-tasks__search-clear:hover { color: var(--text-1); background: var(--color-white-a08); }
-/* The toolbar's search toggle shares the list and sort buttons' shape; on means highlighted. */
-.plugin-tasks__search-toggle {
-  width: 24px; height: 24px; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 0; border: 0; border-radius: var(--corner-sm);
-  color: var(--text-2); background: transparent; cursor: pointer;
+/* The toolbar's icon toggles (search, saved default) share the list and sort buttons' shape; on
+   means highlighted. */
+.plugin-tasks__search-toggle, .plugin-tasks__view-default {
+  width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; border-radius: var(--corner-sm); color: var(--text-2); background: transparent; cursor: pointer;
 }
-.plugin-tasks__search-toggle:hover, .plugin-tasks__search-toggle[aria-pressed="true"] { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-tasks__search-toggle:hover, .plugin-tasks__search-toggle[aria-pressed="true"],
+.plugin-tasks__view-default:hover, .plugin-tasks__view-default[aria-pressed="true"] { color: var(--text-1); background: var(--color-white-a08); }
 

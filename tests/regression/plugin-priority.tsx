@@ -84,6 +84,23 @@ try {
       .find((item) => item.querySelector(".plugin-sort-menu__label")?.textContent === t.sortModes.priority.label)!;
     await act(async () => priorityOption.click()); await wait();
     check(titles().join("|") === "逾期无优先级|高优先级|中优先级|低优先级|无优先级", "按优先级排序：高在前，无在后，逾期仍置顶");
+    // The priority chips: each toggles a level, a row stays when its level is one of the picked,
+    // and "none" is a level of its own — the rows without any badge.
+    const chip = (label: string) => [...document.querySelectorAll<HTMLButtonElement>(".plugin-tasks__date")]
+      .find((button) => button.textContent === label)!;
+    check(chip(t.priorities.none) !== undefined && chip(t.priorities.high) !== undefined
+      && chip(t.priorities.medium) !== undefined && chip(t.priorities.low) !== undefined, "优先级窗口有无、低、中、高四档");
+    await act(async () => chip(t.priorities.high).click()); await wait();
+    check(chip(t.priorities.high).getAttribute("aria-pressed") === "true"
+      && titles().join("|") === "高优先级", "只勾高优先级时其余行被筛掉");
+    await act(async () => chip(t.priorities.medium).click()); await wait();
+    check(titles().join("|") === "高优先级|中优先级", "再勾中优先级，两档的行都在");
+    await act(async () => chip(t.priorities.none).click()); await wait();
+    check(titles().join("|") === "逾期无优先级|高优先级|中优先级|无优先级", "「无」也是一档，逾期的无优先级行回到列表");
+    await act(async () => chip(t.priorities.high).click()); await wait();
+    await act(async () => chip(t.priorities.medium).click()); await wait();
+    await act(async () => chip(t.priorities.none).click()); await wait();
+    check(document.querySelectorAll(".plugin-tasks__row").length === 5, "全部取消后五行恢复");
   }
   results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`;
   results.dataset.result = "passed";

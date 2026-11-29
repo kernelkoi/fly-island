@@ -27,3 +27,11 @@ export function priorityRank(session: PluginSession) {
 
 /** The levels that are worth drawing; "none" is the absence of a level, not a level. */
 export const PLUGIN_PRIORITIES: Exclude<PluginPriority, "none">[] = ["high", "medium", "low"];
+
+/** Every level, "none" included: the priority filter chips offer all four. */
+export const PLUGIN_PRIORITY_FILTERS: PluginPriority[] = ["high", "medium", "low", "none"];
+
+/** A session passes an empty filter unfiltered; otherwise its level must be one of the picked. */
+export function matchesPriorityFilter(session: PluginSession, levels: PluginPriority[]): boolean {
+  return levels.length === 0 || levels.includes(pluginPriority(session));
+}

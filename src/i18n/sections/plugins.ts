@@ -30,6 +30,13 @@ export type PluginPageText = {
   /** The date chips above a plugin's task list: the group's accessible name and each window. */
   filterDates: string;
   dateFilters: Record<"all" | "today" | "tomorrow" | "week" | "overdue", string>;
+  /** The priority chips beside them, and the toolbar's word for several lists in view at once. */
+  filterPriorities: string;
+  listsSelected: (count: number) => string;
+  /** The toolbar's bookmark: saving the filters on screen as this page's default, and the wording
+   *  once saved — clicking it again clears the default and returns to the factory view. */
+  saveViewDefault: string;
+  savedViewDefault: string;
   /** The calendar's day count and the legend below the month grid. */
   taskCount: (total: number) => string;
   legendOverdue: string;
@@ -49,8 +56,8 @@ export type PluginPageText = {
    *  what that mode does to the order, so the menu never asks the reader to guess. */
   sortMode: string;
   sortModes: Record<"due" | "updated" | "list" | "priority", { label: string; hint: string }>;
-  /** The task's own importance, as a short word on the row. "none" is not drawn at all. */
-  priorities: Record<"low" | "medium" | "high", string>;
+  /** The task's own importance, as a short word on the row. The chips also offer "none". */
+  priorities: Record<"none" | "low" | "medium" | "high", string>;
   /** The priority mark on a row, named for anyone who cannot see the colour. */
   priorityLabel: (level: string, title: string) => string;
   /** The row's due-day editor: its button label, and an undated row's button text. */
@@ -112,6 +119,10 @@ export const zhCN: PluginPageText = {
   filterLists: "按清单筛选",
   filterDates: "按日期筛选",
   dateFilters: { all: "不限日期", today: "今天", tomorrow: "明天", week: "未来7天", overdue: "逾期" },
+  filterPriorities: "按优先级筛选",
+  listsSelected: (count) => `已选 ${count} 个清单`,
+  saveViewDefault: "把当前视图存为默认",
+  savedViewDefault: "已存为默认视图，点击清除",
   taskCount: (total) => `${total} 条待办`,
   legendOverdue: "逾期",
   legendToday: "今天",
@@ -128,7 +139,7 @@ export const zhCN: PluginPageText = {
     list: { label: "按清单", hint: "同一清单挨在一起，组内按到期日" },
     priority: { label: "优先级", hint: "重要的在前，组内按到期日" },
   },
-  priorities: { low: "低", medium: "中", high: "高" },
+  priorities: { none: "无", low: "低", medium: "中", high: "高" },
   priorityLabel: (level, title) => `${title} · 优先级${level}`,
   changeDueDate: (title, date) => `修改到期日：${title} · ${date}`,
   noDueDate: "无到期日",
@@ -174,6 +185,10 @@ export const en: PluginPageText = {
   filterLists: "Filter by list",
   filterDates: "Filter by date",
   dateFilters: { all: "Any date", today: "Today", tomorrow: "Tomorrow", week: "Next 7 days", overdue: "Overdue" },
+  filterPriorities: "Filter by priority",
+  listsSelected: (count) => `${count} lists`,
+  saveViewDefault: "Save current view as default",
+  savedViewDefault: "Saved as default — click to clear",
   taskCount: (total) => `${total} tasks`,
   legendOverdue: "Overdue",
   legendToday: "Today",
@@ -190,7 +205,7 @@ export const en: PluginPageText = {
     list: { label: "List", hint: "Same list together, due date inside" },
     priority: { label: "Priority", hint: "Most important first, due date inside" },
   },
-  priorities: { low: "Low", medium: "Med", high: "High" },
+  priorities: { none: "None", low: "Low", medium: "Med", high: "High" },
   priorityLabel: (level, title) => `${title} · Priority ${level}`,
   changeDueDate: (title, date) => `Change due date: ${title} · ${date}`,
   noDueDate: "No due date",

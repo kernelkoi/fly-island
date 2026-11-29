@@ -89,11 +89,18 @@ try {
       await act(async () => chipOf(label).click()); await wait();
     };
     const listButton = () => document.querySelector<HTMLButtonElement>(".plugin-tasks__list")!;
+    // A list pick toggles and keeps the menu open (multi-select); 全部清单 resets and closes by
+    // itself. Escape closes without touching the picks.
     const pickList = async (label: string) => {
       await act(async () => listButton().click()); await wait();
       const item = [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
         .find((entry) => entry.querySelector(".plugin-list-menu__name")?.textContent === label)!;
       await act(async () => item.click()); await wait();
+      if (label !== t.allLists) {
+        await act(async () => document.querySelector(".plugin-list-menu")!
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+        await wait();
+      }
     };
     const labels = [t.dateFilters.all, t.dateFilters.today, t.dateFilters.tomorrow, t.dateFilters.week, t.dateFilters.overdue];
     check(document.querySelectorAll(".plugin-tasks__dates").length === 1, "发布到期日的插件块才有一排日期标签");
@@ -126,6 +133,8 @@ try {
     await pickList("工作");
     await pickDate(t.dateFilters.today);
     check(titles().join("|") === "今天要做的活|已完成的活|快捷方式", "清单和日期同时生效，两个条件都要满足");
+    // Filters are multi-select now: reset to every list before viewing 生活 alone.
+    await pickList(t.allLists);
     await pickList("生活");
     await pickDate(t.dateFilters.today);
     check(!document.querySelector(".plugin-tasks__row .todo-title")?.textContent?.includes("生活清单的活"),
@@ -166,6 +175,10 @@ try {
       "同名清单有两个可区分的选项");
     const duplicate = duplicateItems.find((entry) => entry.textContent?.includes("other"));
     await act(async () => duplicate!.click()); await wait();
+    // Escape closes the menu without touching the picks, like everywhere else on this page.
+    await act(async () => document.querySelector(".plugin-list-menu")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await wait();
     const calendarInput = document.querySelector<HTMLInputElement>(".plugin-calendar input")!;
     await act(async () => {
       setter.call(calendarInput, "同名清单添加");

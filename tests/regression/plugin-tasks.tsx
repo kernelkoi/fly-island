@@ -6,6 +6,7 @@ import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusConte
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { dayFromNow, dayToday, locale, name, ran, setDidaStatus, t, todoText } from "./pluginTasksFixture.ts";
 import { verifyTaskDetail } from "./pluginDetailChecks.ts";
+import { verifyListMenu } from "./pluginListChecks.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import "../../src/features/plugins/PluginTasksPanel.css";
@@ -118,74 +119,16 @@ try {
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.写周报`), "待办页回车把标题和今天交给插件");
     check(listAdd?.value === "", "待办页添加成功后清空输入框");
-    // The list filter is one toolbar button: the list in view and its open count, others in a menu.
-    // Re-queried each time: the button unmounts while the calendar view is showing.
-    const listButton = () => document.querySelector<HTMLButtonElement>(".plugin-tasks__list")!;
-    check(listButton()?.getAttribute("aria-haspopup") === "menu", "清单筛选收进工具栏的一个菜单按钮");
-    check(listButton().querySelector(".plugin-tasks__list-name")?.textContent === t.allLists
-      && listButton().querySelector("b")?.textContent === "6", "按钮显示当前清单和未完成数");
-    check(!document.querySelector(".plugin-tasks__filters") && !document.querySelector(".plugin-tasks__filter"),
-      "不再有单独的清单胶囊行");
-    const openListMenu = async () => {
-      await act(async () => listButton().click()); await wait();
-      return document.querySelector<HTMLDivElement>(".plugin-list-menu")!;
-    };
-    const listItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
-      .find((item) => item.querySelector(".plugin-list-menu__name")?.textContent === label)!;
-    const itemCount = (label: string) => listItem(label).querySelector(".plugin-list-menu__count")?.textContent;
-    const pickList = async (label: string) => {
-      await openListMenu();
-      await act(async () => listItem(label).click()); await wait();
-    };
-    const menu = await openListMenu();
-    check(menu.getAttribute("role") === "menu" && menu.getAttribute("aria-label") === t.filterLists,
-      "清单菜单有无障碍名");
-    const items = [...menu.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")];
-    check(items.length === 6 && items[0].querySelector(".plugin-list-menu__name")?.textContent === t.allLists, "菜单列出全部和五个清单");
-    check(items[0].getAttribute("aria-checked") === "true" && items.filter((item) => item.getAttribute("aria-checked") === "true").length === 1, "当前清单打勾且只打一个");
-    check(itemCount(t.allLists) === "6" && itemCount("工作") === "2" && itemCount("学习") === "1"
-      && itemCount("生活") === "1" && itemCount("重复") === "1" && itemCount(t.inbox) === "1",
-      "每个清单显示自己的未完成数（已完成的不计入）");
-    await act(async () => listItem("工作").click());
-    await wait();
-    check(titles().join("|") === "逾期的活|今天要做的活|已完成的活|上次拉到的活", "筛选工作后仍按状态和时间排序");
-    check(!document.querySelector(".plugin-list-menu"), "选完清单后菜单关闭");
-    check(listButton().querySelector(".plugin-tasks__list-name")?.textContent === "工作"
-      && listButton().querySelector("b")?.textContent === "2", "按钮换成选中的清单和它的未完成数");
-    check(document.querySelector(".plugin-tasks__row .plugin-tasks__detail")?.textContent === t.overdueDays(1), "选中清单后行内不再重复清单名");
-    await openListMenu();
-    check(itemCount(t.allLists) === "6" && itemCount("学习") === "1", "选中某个清单后，各清单计数不变");
-    await act(async () => listItem("工作").click());
-    await wait();
-    const filterAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
-    await act(async () => {
-      setter.call(filterAdd, "整理周报");
-      filterAdd!.dispatchEvent(new Event("input", { bubbles: true }));
+    // The list filter's button and multi-select menu: the checks (and the pickList helper the
+    // sort section reuses) live in pluginListChecks.ts to keep this page under the line cap.
+    const pickList = await verifyListMenu(check, t, ran, act, wait, {
+      titles,
+      type: (input, text) => {
+        setter.call(input, text);
+        input!.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+      dayFromNow,
     });
-    await wait();
-    await act(async () => {
-      filterAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    });
-    await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.list:p1.整理周报`), "筛选清单后添加目标跟随该清单");
-    // The calendar's quick add follows the same list filter as the rows.
-    await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="calendar"]')!.click()); await wait();
-    const calendarAdd = document.querySelector<HTMLInputElement>(".plugin-quick-add--calendar input");
-    await act(async () => {
-      setter.call(calendarAdd, "整理日历项");
-      calendarAdd!.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await wait();
-    await act(async () => {
-      calendarAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    });
-    await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.list:p1.整理日历项`), "日历右栏快速添加也跟随清单筛选");
-    await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
-    await pickList("学习");
-    check(titles().join("|") === "学习清单的活|刚完成的活|上次拉到的活", "筛选学习只留该清单的行，已完成的也在其中");
-    await pickList(t.allLists);
-    check(titles().length === 9, "回到全部后恢复所有行");
     // The inbox and repeat rows get their wording from the UI's own language, not the plugin.
     const inboxRow = [...document.querySelectorAll(".plugin-tasks__row")]
       .find((row) => row.querySelector(".todo-title")?.textContent === "收件箱的活")!;

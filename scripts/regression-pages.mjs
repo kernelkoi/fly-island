@@ -134,6 +134,8 @@ export const PAGES = [
   "plugin-focus.html",
   "plugin-priority.html",
   "plugin-priority.html?lang=en",
+  "plugin-view.html",
+  "plugin-view.html?lang=en",
   "plugin-tasks.html",
   "plugin-tasks.html?lang=en",
 ];
