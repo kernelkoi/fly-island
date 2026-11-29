@@ -30,8 +30,9 @@ const BODY_MAX_CHARS = 20_000;
  * follows. A failed save keeps the text for a retry, like every other write on this page.
  *
  * The card closes on Escape, the close button, a click outside it, or the island collapsing,
- * like the page's other floating panels. Opening a task again answers from the plugin's cache
- * when the task is unchanged, so a reopen does not wait on the provider.
+ * like the page's other floating panels. In the editor, Enter saves and closes (Shift+Enter
+ * keeps a newline; an IME-composing Enter never saves). Opening a task again answers from the
+ * plugin's cache when the task is unchanged, so a reopen does not wait on the provider.
  */
 export function PluginTaskDetail({ pluginId, session, onClose }: {
   pluginId: string;
@@ -109,8 +110,9 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const save = async () => {
-    if (!savePrefix || !detail || saving) return;
+  // Resolves true only when the write reached the plugin; the popup's fate follows it.
+  const save = async (): Promise<boolean> => {
+    if (!savePrefix || !detail || saving) return false;
     setSaving(true);
     setSaveError(null);
     try {
@@ -120,8 +122,10 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
       const field = isChecklistDetail(detail) ? "desc" : "content";
       setDetail({ ...detail, [field]: draft });
       setSaved(true);
+      return true;
     } catch (error) {
       setSaveError(pluginFailureDetail(error, t) ?? t.detailUnavailable);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -154,6 +158,14 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
                 onChange={(event) => {
                   setDraft(event.target.value);
                   setSaved(false);
+                }}
+                onKeyDown={(event) => {
+                  // Enter saves and closes; Shift+Enter keeps a newline. The IME's own Enter
+                  // picks a candidate, so composing keys never save.
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (!dirty) { onClose(); return; }
+                  void save().then((saved) => { if (saved) onClose(); });
                 }}
               />
             ) : (

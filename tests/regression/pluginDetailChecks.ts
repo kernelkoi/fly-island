@@ -80,8 +80,20 @@ export async function verifyTaskDetail(
   await wait();
   check(ran.includes("dida365/save.p1.late."), "清空正文保存把清除交给插件");
   check(input().value === "", "清除后弹框仍是空的");
-  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
+  // Enter saves and closes; Shift+Enter and an IME-composing Enter stay in the editor.
+  const pressEnter = (init: KeyboardEventInit) =>
+    act(async () => input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...init })));
+  await typeDraft("回车保存的正文");
+  await pressEnter({ isComposing: true });
   await wait();
+  check(!ran.includes("dida365/save.p1.late.回车保存的正文"), "输入法组合中的回车不保存");
+  await pressEnter({ shiftKey: true });
+  await wait();
+  check(document.querySelector(".plugin-detail") !== null, "Shift+Enter 留在弹框里");
+  await pressEnter({});
+  await wait();
+  check(ran.includes("dida365/save.p1.late.回车保存的正文"), "Enter 把正文交给插件保存");
+  check(!document.querySelector(".plugin-detail"), "Enter 保存后收起弹框");
   // A failed save keeps the draft and says why, like every write on this page.
   await act(async () => openOf("学习清单的活").click());
   await wait();
