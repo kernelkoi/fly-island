@@ -1,149 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 import { TodoViewSwitch, type TodoView } from "../todos/TodoViewSwitch";
 import { PluginCalendar } from "./PluginCalendar";
 import { PluginDateChips } from "./PluginDateChips";
-import { PluginDueDateEditor } from "./PluginDueDateEditor";
-import { PluginFocusButton } from "./PluginFocusButton";
+import { PluginTaskDetail } from "./PluginTaskDetail";
 import { PluginListFilter } from "./PluginListFilter";
 import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
-import { detailPrefix, PluginTaskDetail } from "./PluginTaskDetail";
+import { TaskRow } from "./PluginTaskRow";
 import { matchesDateFilter, type PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
-import { pluginPriority } from "./pluginPriority";
 import { listKey, listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
-import type { PluginFocusController } from "./pluginFocus";
 import { useLocale, useTranslation } from "../../i18n";
-import type { PluginPageText } from "../../i18n/sections/plugins";
 import { getLocalDateString } from "../../utils/date";
 import { runPluginAction, type PluginQuota, type PluginSession, type Localized } from "./api";
-import { pluginFailureDetail } from "./errors";
 import { usePlugins } from "./usePlugins";
-import "../todos/TodoListItem.css";
 import "./PluginTasksPanel.css";
-
-/** The due wording of a task row. The plugin sends only the day and a repeat flag; saying them in
- *  the user's language is this side's job, so a plugin never ships localized detail text. */
-function dueDetail(session: PluginSession, t: PluginPageText) {
-  const { due, repeat } = session;
-  if (!due) return null;
-  const days = Math.round((Date.parse(due) - Date.parse(getLocalDateString())) / 86_400_000);
-  // A repeat task's due date is only the anchor: a past one means it is due today, not overdue.
-  if (repeat) return days <= 0 ? t.repeatsToday : t.repeatsSince(due);
-  if (days < 0) return t.overdueDays(-days);
-  if (days === 0) return t.dueToday;
-  return t.dueOn(due);
-}
-
-/**
- * The line under a title. A task row says when it is due, and which list only while every list is
- * in view — the filter button already names the list once one is picked. An agent session keeps its
- * status word, which a to-do has no use for.
- */
-function rowDetail(session: PluginSession, statusLabel: string, t: PluginPageText, showList: boolean) {
-  const parts = session.kind === "task"
-    ? [showList ? listLabel(session, t.inbox) : null, dueDetail(session, t)]
-    : [statusLabel, session.detail, session.cwd];
-  return parts.filter(Boolean).join(" · ");
-}
-
-/** One task row in the todo page's own item shape: a check on the left, title and detail. */
-function TaskRow({ pluginId, session, locale, showList, focus, onOpenDetail }: {
-  pluginId: string;
-  session: PluginSession;
-  locale: "zh-CN" | "en";
-  showList: boolean;
-  focus: PluginFocusController;
-  onOpenDetail: () => void;
-}) {
-  const t = useTranslation().plugins;
-  const [pending, setPending] = useState(false);
-  const [editingDate, setEditingDate] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const completed = session.status === "completed";
-  const statusLabel = session.status === "waiting" ? t.waiting : session.status === "running" ? t.running : t.completed;
-  const detail = rowDetail(session, statusLabel, t, showList);
-  // The row being worked on; only one task can be the focus at a time.
-  const isFocused = focus.focus?.pluginId === pluginId && focus.focus.taskId === session.id;
-  // The provider's own importance; "none" is not drawn at all.
-  const priority = pluginPriority(session);
-  // Clicking the row's text opens its detail popup, but only when the row declares the
-  // namespace for it: an older plugin build keeps plain, non-clickable rows.
-  const hasDetail = Boolean(detailPrefix(session));
-  const title = (
-    <>
-      {priority !== "none" && (
-        <span
-          className={`plugin-tasks__priority plugin-tasks__priority--${priority}`}
-          aria-label={t.priorityLabel(t.priorities[priority], session.title)}
-        >
-          {t.priorities[priority]}
-        </span>
-      )}
-      {session.title}
-    </>
-  );
-  return (
-    <div className={`todo-item todo-item--readonly plugin-tasks__row plugin-tasks__row--focusable${completed ? " todo-item--done" : ""}${isFocused ? " todo-item--active" : ""}`} role="listitem">
-      <button
-        className="todo-check"
-        type="button"
-        aria-pressed={completed}
-        disabled={pending || editingDate || !session.action}
-        aria-label={completed ? t.reopenTask(session.title) : t.markComplete(session.title)}
-        onClick={() => {
-          if (!session.action || pending) return;
-          setPending(true);
-          setError(null);
-          // Completing moves the row into the done group, undoing moves it back out. Either way
-          // the plugin republishes; on failure the row stays here and says why.
-          void runPluginAction(pluginId, session.action)
-            .catch((actionError) => setError(pluginFailureDetail(actionError, t) ?? String(actionError)))
-            .finally(() => setPending(false));
-        }}
-      >
-        {completed && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
-      </button>
-      <div className="plugin-tasks__text">
-        {hasDetail ? (
-          <button className="plugin-tasks__open" type="button" aria-label={t.taskDetail(session.title)} onClick={onOpenDetail}>
-            <span className="todo-title" lang={locale}>{title}</span>
-            {detail && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
-          </button>
-        ) : (
-          <>
-            <span className="todo-title" lang={locale}>{title}</span>
-            {detail && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
-          </>
-        )}
-        {error && <span className="plugin-tasks__error" role="alert">{error}</span>}
-      </div>
-      {!completed && (
-        <span className="plugin-tasks__actions">
-          <PluginDueDateEditor
-            pluginId={pluginId}
-            session={session}
-            onPendingChange={setEditingDate}
-            onError={setError}
-          />
-          {/* Starting a task is this side's own act: the provider's task is not written to. */}
-          <PluginFocusButton
-            title={session.title}
-            active={isFocused}
-            timer={isFocused ? focus.timer : null}
-            minutes={focus.minutesFor(pluginId, session.id)}
-            onToggle={() => focus.toggle(pluginId, session.id, session.title)}
-            onMinutesChange={(minutes) => focus.chooseMinutes(pluginId, session.id, minutes)}
-            onStartRound={(minutes) => focus.startRound(pluginId, session.id, session.title, minutes)}
-          />
-        </span>
-      )}
-    </div>
-  );
-}
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
 function PluginBlock({ id, name, quota, composer, sessions, stale, configured, available }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean }) {
