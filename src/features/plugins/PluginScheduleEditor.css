@@ -27,9 +27,13 @@
   position: fixed;
   z-index: 40;
   width: 248px;
-  padding: 10px;
-  display: grid;
-  gap: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  /* The island's own height is the ceiling: a taller panel scrolls its fields instead of the
+     footer running past the window and being clipped. */
+  max-height: calc(100vh - 12px);
   color: var(--text-1);
   background: var(--color-popover);
   border: 1px solid var(--color-white-a10);
@@ -38,6 +42,21 @@
   font-family: var(--font-ui);
   font-size: calc(12px * var(--island-font-scale, 1));
 }
+
+.plugin-schedule-edit__body {
+  display: grid;
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The month inside the panel is drawn denser than the todo page's own picker, so the week view
+   (the tallest section) still fits the island's height. */
+.plugin-schedule-edit__popover .todo-date-popover__nav { height: 26px; }
+.plugin-schedule-edit__popover .todo-date-popover__nav button { width: 26px; height: 26px; }
+.plugin-schedule-edit__popover .todo-date-popover__grid { margin: 2px 0; }
+.plugin-schedule-edit__popover .todo-date-popover__day { width: 24px; height: 24px; }
+.plugin-schedule-edit__popover .todo-date-popover__week > span { line-height: 18px; }
 
 .plugin-schedule-edit__row {
   display: flex;
@@ -53,7 +72,7 @@
 .plugin-schedule-edit__row input[type="number"] {
   flex: 1;
   min-width: 0;
-  padding: 2px 4px;
+  padding: 1px 4px;
   color: var(--text-1);
   background: var(--color-white-a08);
   border: 1px solid var(--color-white-a10);
@@ -72,7 +91,7 @@
 }
 
 .plugin-schedule-edit__kind {
-  padding: 3px 0;
+  padding: 2px 0;
   color: var(--text-2);
   background: transparent;
   border: 0;
@@ -93,7 +112,7 @@
 }
 
 .plugin-schedule-edit__day {
-  padding: 3px 0;
+  padding: 2px 0;
   color: var(--text-2);
   background: transparent;
   border: 1px solid var(--color-white-a10);
@@ -119,6 +138,7 @@
 }
 
 .plugin-schedule-edit__actions {
+  flex: none;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;

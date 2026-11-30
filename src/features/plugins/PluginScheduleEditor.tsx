@@ -129,6 +129,9 @@ export function PluginScheduleEditor({ pluginId, session, onPendingChange, onErr
           aria-label={t.plugins.scheduleEdit(session.title)}
           style={{ top: place?.top ?? 0, left: place?.left ?? 0, visibility: place ? undefined : "hidden" }}
         >
+          {/* The fields scroll when the week view makes the panel taller than the island; the
+              actions below stay in place so Save is always reachable. */}
+          <div className="plugin-schedule-edit__body">
           {(prefixes.due || prefixes.time) && (
             <TodoMonthGrid value={date} today={getLocalDateString()} allowPast onPick={setDate} />
           )}
@@ -243,6 +246,7 @@ export function PluginScheduleEditor({ pluginId, session, onPendingChange, onErr
               )}
             </>
           )}
+          </div>
           <div className="plugin-schedule-edit__actions">
             {prefixes.due && session.due && (
               <button type="button" className="plugin-schedule-edit__clear" disabled={pending}

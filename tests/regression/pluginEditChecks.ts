@@ -113,6 +113,8 @@ export async function verifyTaskEdit(
   check(anchors.length === 2 && anchors[0].getAttribute("aria-checked") === "true", "默认重复起点是按到期日");
   await act(async () => kinds[1].click());
   await wait();
+  check(popover().getBoundingClientRect().bottom <= window.innerHeight,
+    "最高的每周视图也在窗口内，底部按钮不被裁掉");
   const dayButtons = () => [...popover().querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__day")];
   check(dayButtons().length === 7 && dayButtons()[0].getAttribute("aria-pressed") === "true", "每周预设给出七个星期按钮，默认周一");
   await act(async () => dayButtons()[2].click());
