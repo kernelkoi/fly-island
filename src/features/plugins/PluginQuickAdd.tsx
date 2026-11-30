@@ -66,7 +66,7 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
 
   return (
     <div className={className || undefined}>
-      <p className="plugin-quick-add__target" id={targetId} title={targetLabel}>{targetLabel}</p>
+      <p className="plugin-quick-add__target" id={targetId} data-tip={targetLabel}>{targetLabel}</p>
       <form
         className={`todo-form${picksDate ? " todo-form--dated" : ""}`}
         onSubmit={(event) => {

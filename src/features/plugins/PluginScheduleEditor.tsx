@@ -114,7 +114,7 @@ export function PluginScheduleEditor({ pluginId, session, onPendingChange, onErr
         ref={buttonRef}
         className="plugin-schedule-edit__button"
         type="button"
-        title={t.plugins.scheduleHint}
+        data-tip={t.plugins.scheduleHint}
         aria-label={t.plugins.scheduleEdit(session.title)}
         aria-expanded={open}
         aria-controls={open ? id : undefined}

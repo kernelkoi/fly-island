@@ -89,7 +89,7 @@ export function PluginListFilter({ lists, listName, total, selected, onChange }:
         className="plugin-tasks__list"
         type="button"
         aria-label={`${t.filterLists} · ${label}`}
-        title={label}
+        data-tip={t.filterLists}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}

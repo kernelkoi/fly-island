@@ -6,6 +6,7 @@ import { PluginCalendar } from "./PluginCalendar";
 import { PluginDateChips } from "./PluginDateChips";
 import { PluginPriorityChips } from "./PluginPriorityChips";
 import { PluginTaskDetail } from "./PluginTaskDetail";
+import { PluginTooltips } from "./PluginTooltips";
 import { PluginListFilter } from "./PluginListFilter";
 import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
@@ -130,7 +131,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
               type="button"
               aria-pressed={isDefault}
               aria-label={isDefault ? t.plugins.savedViewDefault : t.plugins.saveViewDefault}
-              title={isDefault ? t.plugins.savedViewDefault : t.plugins.saveViewDefault}
+              data-tip={isDefault ? t.plugins.savedViewDefault : t.plugins.saveViewDefault}
               onClick={() => {
                 const next = isDefault ? null : currentView;
                 writeViewDefault(id, next);
@@ -148,6 +149,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
               type="button"
               aria-pressed={searchOpen}
               aria-label={t.plugins.searchToggle}
+              data-tip={t.plugins.searchToggle}
               onClick={toggleSearch}
             >
               <Search size={14} strokeWidth={2.2} aria-hidden="true" />
@@ -201,7 +203,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                     onChange={(event) => setQuery(event.target.value)}
                   />
                   {query && (
-                    <button className="plugin-tasks__search-clear" type="button" aria-label={t.plugins.clearTaskSearch} onClick={() => setQuery("")}>
+                    <button className="plugin-tasks__search-clear" type="button" aria-label={t.plugins.clearTaskSearch} data-tip={t.plugins.clearTaskSearch} onClick={() => setQuery("")}>
                       <X size={12} strokeWidth={2.2} aria-hidden="true" />
                     </button>
                   )}
@@ -314,10 +316,12 @@ export function PluginTasksPanel(): ReactNode {
       return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running" }];
     });
   return (
-    <div className="plugin-tasks">
-      {plugins.length === 0
-        ? <p className="plugin-tasks__empty">{t.empty}</p>
-        : plugins.map((p) => <PluginBlock key={p.id} id={p.id} name={p.name} quota={p.quota} composer={p.composer} sessions={p.sessions} stale={p.stale} configured={p.configured} available={p.available} />)}
-    </div>
+    <PluginTooltips>
+      <div className="plugin-tasks">
+        {plugins.length === 0
+          ? <p className="plugin-tasks__empty">{t.empty}</p>
+          : plugins.map((p) => <PluginBlock key={p.id} id={p.id} name={p.name} quota={p.quota} composer={p.composer} sessions={p.sessions} stale={p.stale} configured={p.configured} available={p.available} />)}
+      </div>
+    </PluginTooltips>
   );
 }

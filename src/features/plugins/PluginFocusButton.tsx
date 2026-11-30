@@ -46,6 +46,7 @@ export function PluginFocusButton({
       className={active ? "todo-start plugin-tasks__focus plugin-tasks__focus--active" : "todo-start plugin-tasks__focus"}
       type="button"
       aria-label={t.actionOnTask(label, title)}
+      data-tip={t.actionOnTask(label, title)}
       aria-pressed={active}
       onClick={onToggle}
     >
@@ -62,7 +63,7 @@ export function PluginFocusButton({
         type="button"
         aria-expanded={choosing}
         aria-label={t.changeDuration(minutes)}
-        title={t.changeDuration(minutes)}
+        data-tip={t.changeDuration(minutes)}
         onClick={() => setChoosing((current) => !current)}
       >
         <Timer size={14} strokeWidth={2.2} aria-hidden="true" />

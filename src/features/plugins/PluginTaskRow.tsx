@@ -82,6 +82,7 @@ export function TaskRow({ pluginId, session, locale, showList, focus, onOpenDeta
         aria-pressed={completed}
         disabled={pending || editingDate || !session.action}
         aria-label={completed ? t.reopenTask(session.title) : t.markComplete(session.title)}
+        data-tip={completed ? t.reopenTask(session.title) : t.markComplete(session.title)}
         onClick={() => {
           if (!session.action || pending) return;
           setPending(true);

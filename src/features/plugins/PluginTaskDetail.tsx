@@ -6,6 +6,7 @@ import { holdIslandPicker } from "../../lib/islandPicker";
 import { runPluginAction, type PluginSession } from "./api";
 import { pluginFailureDetail } from "./errors";
 import { detailBody, isChecklistDetail, parseTaskDetail, type PluginTaskDetail } from "./pluginDetailPayload";
+import { PluginTooltips } from "./PluginTooltips";
 import "./PluginTaskDetail.css";
 
 /** The namespaces a row declared for its detail popup; a fetch is `<prefix>fetch`, a save is
@@ -139,9 +140,11 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
       <div className="plugin-detail" role="dialog" aria-modal="true" aria-label={t.detailTitle} aria-describedby={id}>
         <div className="plugin-detail__head">
           <span className="plugin-detail__title">{session.title}</span>
-          <button ref={closeRef} className="plugin-detail__close" type="button" aria-label={t.detailClose} onClick={onClose}>
-            <X size={14} strokeWidth={2.2} aria-hidden="true" />
-          </button>
+          <PluginTooltips>
+            <button ref={closeRef} className="plugin-detail__close" type="button" aria-label={t.detailClose} data-tip={t.detailClose} onClick={onClose}>
+              <X size={14} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </PluginTooltips>
         </div>
         {failed ? (
           <p className="plugin-detail__failed" role="alert">{failed}</p>

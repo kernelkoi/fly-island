@@ -71,11 +71,11 @@ export function PluginCalendar({ pluginId, sessions, composer, addTarget, availa
     <div className="todo-date-overview todo-calendar plugin-calendar">
       <nav className="todo-date-overview__sidebar" aria-label={t.notebook.pickDate}>
         <div className="todo-calendar__nav">
-          <button type="button" aria-label={t.notebook.previousMonth} onClick={() => setMonth(shiftMonth(month, -1))}>
+          <button type="button" aria-label={t.notebook.previousMonth} data-tip={t.notebook.previousMonth} onClick={() => setMonth(shiftMonth(month, -1))}>
             <ChevronLeft size={15} strokeWidth={2.2} aria-hidden="true" />
           </button>
           <span className="todo-calendar__title" aria-live="polite">{formats.month.format(toDate(`${month}-01`))}</span>
-          <button type="button" aria-label={t.notebook.nextMonth} onClick={() => setMonth(shiftMonth(month, 1))}>
+          <button type="button" aria-label={t.notebook.nextMonth} data-tip={t.notebook.nextMonth} onClick={() => setMonth(shiftMonth(month, 1))}>
             <ChevronRight size={15} strokeWidth={2.2} aria-hidden="true" />
           </button>
           <button

@@ -35,7 +35,19 @@ export async function verifyTaskEdit(
   check(document.querySelectorAll(".plugin-schedule-edit").length === 7, "每个未完成行都有一个日程编辑按钮");
   check(!rowOf("已完成的活").querySelector(".plugin-schedule-edit"), "已完成行不提供日程编辑");
   check(scheduleButtonOf("逾期的活").getAttribute("aria-label") === t.scheduleEdit("逾期的活")
-    && scheduleButtonOf("逾期的活").title === t.scheduleHint, "日程按钮有无障碍名称和悬停说明");
+    && scheduleButtonOf("逾期的活").dataset.tip === t.scheduleHint, "日程按钮有无障碍名称和悬停说明");
+  // Hints are the page's own (`data-tip` drawn at once), not the browser's delayed title bubble.
+  await act(async () => {
+    scheduleButtonOf("逾期的活").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+  const hint = document.querySelector<HTMLElement>(".plugin-tooltip");
+  check(hint !== null && hint.textContent === t.scheduleHint && getComputedStyle(hint).visibility === "visible",
+    "悬停日程按钮立即显示说明");
+  await act(async () => {
+    scheduleButtonOf("逾期的活").dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
+  });
+  check(!document.querySelector(".plugin-tooltip"), "鼠标移开后提示收起");
   // The month opens on the row's day; a past day stays pickable, and a pick is only local until
   // the save — unlike the day's own editor before, nothing is written on the click itself.
   await act(async () => scheduleButtonOf("逾期的活").click());
