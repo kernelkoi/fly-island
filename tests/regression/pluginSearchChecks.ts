@@ -67,4 +67,62 @@ export async function verifyTaskSearch(
   await wait();
   check(!document.querySelector(".plugin-tasks__search") && toggle().getAttribute("aria-pressed") === "false",
     "再点图标收起搜索框");
+  // The scope switch (R31): "current filters" is the default, and "all lists" widens the keyword
+  // past the list / date / priority chain on screen.
+  await act(async () => toggle().click());
+  await wait();
+  const scopes = () => [...document.querySelectorAll<HTMLButtonElement>(".plugin-tasks__scope-option")];
+  check(scopes().length === 2
+    && scopes()[0].textContent === t.searchScopeFiltered && scopes()[1].textContent === t.searchScopeAll,
+    "搜索框旁有当前筛选和全部清单两个作用域选项");
+  check(scopes()[0].getAttribute("aria-pressed") === "true" && scopes()[1].getAttribute("aria-pressed") === "false",
+    "默认作用域是当前筛选");
+  check(document.querySelector(".plugin-tasks__scope")?.getAttribute("aria-label") === t.searchScope,
+    "作用域组有无障碍名");
+  // Narrow to one list, then a keyword that only another list carries: "current filters" hides it.
+  const listButton = () => document.querySelector<HTMLButtonElement>(".plugin-tasks__list")!;
+  await act(async () => listButton().click());
+  await wait();
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
+    .find((item) => item.querySelector(".plugin-list-menu__name")?.textContent === "工作")!.click());
+  await wait();
+  await act(async () => document.querySelector(".plugin-list-menu")!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await wait();
+  check(titles().join("|") === "逾期的活|今天要做的活|已完成的活", "筛选到工作清单后只显示该清单的行");
+  await typeQuery("生活");
+  check(titles().join("|") === "", "当前筛选作用域下搜不到别的清单的任务");
+  // The empty state offers the widening instead of leaving "nothing" ambiguous.
+  const emptyButtons = [...document.querySelectorAll<HTMLButtonElement>(".plugin-tasks__filter-empty button")];
+  check(emptyButtons.length === 2 && emptyButtons[1].textContent === t.searchInAllLists,
+    "空结果时在清除搜索之外还有「在全部清单中搜索」");
+  await act(async () => emptyButtons[1].click());
+  await wait();
+  check(scopes()[1].getAttribute("aria-pressed") === "true", "点放宽按钮切到全部清单作用域");
+  check(input().value === "生活", "放宽时保留当前关键词");
+  check(titles().join("|") === "生活清单的活", "全部清单作用域能搜到当前清单之外的任务");
+  check(rowOf("生活清单的活").querySelector(".plugin-tasks__detail")?.textContent?.startsWith("生活"),
+    "全部清单作用域下行内强制显示清单名");
+  // Switching back narrows again, and the plain scope option does the same both ways.
+  await act(async () => scopes()[0].click());
+  await wait();
+  check(titles().join("|") === "" && scopes()[0].getAttribute("aria-pressed") === "true",
+    "切回当前筛选择按当前筛选收窄");
+  await act(async () => scopes()[1].click());
+  await wait();
+  check(titles().join("|") === "生活清单的活", "直接点作用域选项也能切换搜索范围");
+  // Closing the search resets the scope with the keyword, so reopening starts filtered.
+  await act(async () => toggle().click());
+  await wait();
+  await act(async () => toggle().click());
+  await wait();
+  check(scopes()[0].getAttribute("aria-pressed") === "true" && input().value === "",
+    "关闭再打开搜索后作用域重置回当前筛选");
+  // Back to all lists, so the checks that follow see the full row set.
+  await act(async () => listButton().click());
+  await wait();
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
+    .find((item) => item.querySelector(".plugin-list-menu__name")?.textContent === t.allLists)!.click());
+  await wait();
+  check(titles().length === 8, "回到全部清单后恢复全部行");
 }

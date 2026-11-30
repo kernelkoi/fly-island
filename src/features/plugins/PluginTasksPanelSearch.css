@@ -1,0 +1,40 @@
+/* The plugin page's search row: the input, its clear button, and the scope switch that decides
+   where the keyword runs. Shaped like the date chips so the row reads as one control group. */
+
+/* The search rides the todo form's look: the clear button joins as the grid's third column and
+   the scope switch as a fourth; the switch takes the row's leftover width and wraps below the
+   input on the island's narrowest width, so the input line itself never shrinks to a sliver. */
+.plugin-tasks__search {
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  row-gap: 4px;
+}
+
+.plugin-tasks__search-clear {
+  display: flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; border: none; border-radius: 50%;
+  background: transparent; color: var(--text-3); cursor: pointer;
+}
+
+.plugin-tasks__search-clear:hover { color: var(--text-1); background: var(--color-white-a08); }
+
+/* The two scope options, shaped like the date chips so the row reads as one control group. */
+.plugin-tasks__scope { grid-column: 4; display: inline-flex; gap: 4px; }
+
+.plugin-tasks__scope-option {
+  height: 20px;
+  flex: none;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-3);
+  background: var(--color-white-a06);
+  font-family: var(--font-ui);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.plugin-tasks__scope-option:hover { color: var(--text-1); background: var(--color-white-a10); }
+.plugin-tasks__scope-option--active { color: var(--text-1); background: var(--color-white-a16); font-weight: 600; }
+.plugin-tasks__scope-option:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }

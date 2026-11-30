@@ -100,6 +100,13 @@ export type PluginPageText = {
   searchTasks: string;
   clearTaskSearch: string;
   noTaskMatch: string;
+  /** The search scope switch beside the input: where the keyword runs. "Current filters" keeps the
+   *  on-screen filters in the chain; "All lists" searches every list the plugin holds. */
+  searchScope: string;
+  searchScopeFiltered: string;
+  searchScopeAll: string;
+  /** The empty-result offer to widen the scope: the filters on screen may be hiding matches. */
+  searchInAllLists: string;
   /** The detail popup's editable body: the textarea's accessible name, the save / cancel buttons,
    *  the saving status and the saved confirmation. */
   editDetail: (title: string) => string;
@@ -190,6 +197,10 @@ export const zhCN: PluginPageText = {
   searchTasks: "搜索标题或详情…",
   clearTaskSearch: "清除搜索",
   noTaskMatch: "没有匹配的任务",
+  searchScope: "搜索范围",
+  searchScopeFiltered: "当前筛选",
+  searchScopeAll: "全部清单",
+  searchInAllLists: "在全部清单中搜索",
   editDetail: (title) => `编辑任务内容：${title}`,
   saveDetail: "保存",
   detailSaving: "保存中…",
@@ -272,6 +283,10 @@ export const en: PluginPageText = {
   searchTasks: "Search titles or details…",
   clearTaskSearch: "Clear search",
   noTaskMatch: "No matching tasks",
+  searchScope: "Search scope",
+  searchScopeFiltered: "Current filters",
+  searchScopeAll: "All lists",
+  searchInAllLists: "Search all lists",
   editDetail: (title) => `Edit task content: ${title}`,
   saveDetail: "Save",
   detailSaving: "Saving…",

@@ -91,6 +91,7 @@
 | R28 | 插件页可保存默认视图：工具栏书签把当前视图 / 日期 / 清单（多选）/ 优先级组合存为该插件页的默认，下次打开自动应用；再点一次清除恢复出厂 | P1 | 存「今天 + 某清单」后重开页面自动套用；改筛选不清除存储；再点书签清除后重开回出厂 |
 | R29 | 未完成行可就地设置到期时刻：日期 + 具体时刻，或切回全天，写回滴答并立即生效 | P2 | 把一条全天任务改成「明天 09:30」，滴答里带时刻；再切回全天，滴答里也是全天 |
 | R30 | 未完成行可就地设置重复规则：每天 / 每 N 天 / 每周几 / 每月几号与重复起点（到期日 / 完成时间），可清除；自定义规则只读展示 | P2 | 给一条任务设「每周一、三」，滴答里同样规则；完成一次出现下一次；清除后不再循环 |
+| R31 | 搜索框旁可切换作用域：「当前筛选」（默认，保持现有叠加行为）或「全部清单」（跳过清单 / 日期 / 优先级筛选，行内强制显示清单名）；空结果时提供「在全部清单中搜索」放宽入口 | P1 | 筛到单一清单搜其他清单的任务，默认搜不到但可一键放宽找到；切换作用域来回行为正确 |
 
 ---
 
@@ -355,6 +356,13 @@
 - **边界**：只写插件能拼出的 RRULE 预设（`DAILY` / `WEEKLY;BYDAY` / `MONTHLY;BYMONTHDAY`），UNTIL / COUNT 暂不提供；清除必须发空字符串——端点对 repeatFlag 的 `null` 直接忽略（200 但不生效，整对象写入也一样），`""` 会被存储且读作「无重复」：完成后不再生成下一次循环（实测 2026-11-29 真实账号，与 content 的空串语义相反）；按完成时间重复的任务完成一次后同 id 轮转到完成日期 + 周期（实测同上）；每周至少选一天才能保存；已完成行没有按钮。
 - **验收**：设「每周一、三」→ 滴答里同样规则；完成一次 → 出现下一次；清除 → 滴答里不再循环；ERULE 任务打开浮层显示只读原文并可清除；失败行内显示插件错误原文；中英文案齐全。
 - **落点**：`plugins/dida365/src/actions.rs`（`parse_repeat_action` / `RULE_MAX_CHARS`）、`api.rs`（`update_repeat`）、`model.rs`（`parse_repeat_rule` / `parse_repeat_from`）、`sessions.rs`（`repeat.` 前缀与 `repeatRule` / `repeatFrom`）、`plugins/sdk/src/lib.rs`（`task()` 两个新参数）、`src-tauri/src/plugin_host/protocol.rs`（`repeat_rule` / `repeat_from` 字段与校验）、`src/features/plugins/PluginRepeatEditor.tsx` / `.css`、i18n `setRepeat` / `repeat*`、`src/features/plugins/api.ts`（`repeatRule` / `repeatFrom` 类型）、`tests/regression/pluginEditChecks.ts`。
+
+### R31 搜索作用域切换（2026-11-30）
+
+- **规则**：搜索输入行内有作用域切换，两个选项「当前筛选」（默认，行为与 R27 完全一致：关键词与清单 / 日期 / 优先级「与」叠加）和「全部清单」——后者让关键词直接对插件发布的全部会话过滤，跳过筛选链；防抖期间按标题的兜底过滤同样按作用域走。「全部清单」作用域下行内强制显示清单名（不受「单清单时隐藏」规则约束），否则分不清结果来自哪个清单。作用域为「当前筛选」且 0 结果时，空态在「清除搜索」之外多一个「在全部清单中搜索」按钮，点击切到全部清单作用域并沿用当前关键词。
+- **边界**：作用域是临时状态——不进书签（`pluginViewDefault.ts` 不动）、不进 `sameViewDefault` 比较；关闭搜索（点工具栏图标收起）时随关键词一起重置回「当前筛选」；日历视图无搜索框（沿用 R27 边界）。插件端 `search_memory` 本来就是全局匹配（遍历 `last_open` / `done` / `detail`，不分清单），本次零改动；`matched.keys` 可能含前端已不发布的行 id（复核中），前端按 sessions 过滤天然安全。未实现「切视图时清关键词」——切到日历再切回，关键词与作用域都保留（与 R27 现状一致）。
+- **验收**：作用域切换默认「当前筛选」，两个选项可来回切换；筛到单一清单后搜其他清单的关键词在「当前筛选」下 0 结果、空态出现「在全部清单中搜索」按钮，点击后沿用关键词并显示其他清单的行且行内带清单名；关闭再打开搜索，作用域重置回「当前筛选」；中英文案齐全（组名、两个选项、放宽按钮）。
+- **落点**：`src/features/plugins/usePluginSearch.ts`（新 hook：query / matched / searchOpen / scope / toggleSearch）、`PluginTasksPanel.tsx`（作用域过滤链 / 空态按钮 / `showList` 放开）、`PluginTasksPanelSearch.css`（新文件，搜索行与作用域样式，从 Panel.css 拆出以守 500 行上限）、`src/i18n/sections/plugins.ts`（`searchScope` / `searchScopeFiltered` / `searchScopeAll` / `searchInAllLists`）、`tests/regression/pluginSearchChecks.ts`（作用域检查，fixture 的多清单数据已够用）。
 
 ---
 
@@ -702,6 +710,8 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | v2.22 | 2026-11-29 | 新增 R28 默认视图：工具栏书签把当前组合（视图 / 日期 / 清单 / 优先级）存为该插件页的默认（localStorage `fly-island-plugin-view-default`，按插件 id 一份），每次挂载应用一次，再点清除恢复出厂。清单筛选升级多选（菜单保持打开加选、全部清单复位）；新增优先级筛选 chips（无 / 低 / 中 / 高，任一命中，与清单 / 日期「与」叠加）。前端单测新增 pluginViewDefault 3 个；插件页回归 160 → 163，新增 plugin-view 回归页 14 检查，优先级回归 10 → 15。 |
 | v2.23 | 2026-11-29 | 新增 R29 行内设置到期时刻与 R30 行内设置重复规则：未完成行的动作区加时间与重复按钮。时间编辑（日期 + 时刻 / 全天开关，一个动作 `time.<pid>.<tid>.<日期>.<HH:mm|allday>` 写入）；重复编辑（每天 / 每 N 天 / 每周几 / 每月几号 + 重复起点按到期日 / 完成时间，可清除，ERULE 等自定义规则只读展示），动作 `repeat.<pid>.<tid>.<0|1>:<RRULE>` / `.clear`；行新增原始字段 `repeatRule` / `repeatFrom` 与 `repeat.` / `time.` 前缀（全行 6 个，上限 8 内），协议 Session 加两个可选字段。实测记录（真实账号 2026-11-29）：repeatFlag 清除必须发空串——`null` 被端点忽略（200 但不变，部分写和整对象写都一样），`""` 存储后读作「无重复」，完成后不再生成下一次循环；repeatFrom='1' 完成后同 id 轮转到完成日期 + 周期。插件 `0.2.5`；插件单测 32 → 35 个，宿主协议补测，插件页回归 163 → 186 检查（新检查在 `pluginEditChecks.ts`）。 |
 | v2.24 | 2026-11-29 | 优先级筛选与日期标签同排（用户拍板，实现层布局）：两排 chips 合并进同一容器 `.plugin-tasks__windows`，优先级紧跟日期标签右侧（列间距 12px），岛最窄宽度下优先级整组换行、不在组中间断开；类名避开旧设计遗留的 `__filters`。回归页断言同步：plugin-dates 与 pluginSearchChecks 的相邻结构检查改指向新容器，plugin-priority 新增「两排共用同一行容器」检查。 |
+| v2.25 | 2026-11-29 | R29 / R30 交互合并：日期、时刻、重复三个编辑器合并为一个日程按钮与浮层（`PluginScheduleEditor`），旧 `PluginDueDateEditor` / `PluginTimeEditor` / `PluginRepeatEditor` 删除。 |
+| v2.26 | 2026-11-30 | 新增 R31 搜索作用域切换：搜索行内「当前筛选 / 全部清单」两个选项（默认当前筛选，行为与 R27 一致），全部清单作用域跳过清单 / 日期 / 优先级筛选链、行内强制显示清单名；空结果时新增「在全部清单中搜索」放宽按钮；作用域为临时状态，不进书签，关闭搜索时随关键词重置。搜索状态抽成 `usePluginSearch` hook（面板组件守规模上限），搜索样式拆到 `PluginTasksPanelSearch.css`。插件端零改动。插件页回归 183 → 197 检查。 |
 
 ---
 

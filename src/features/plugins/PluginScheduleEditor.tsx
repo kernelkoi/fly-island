@@ -21,9 +21,11 @@ function declaredPrefixes(session: PluginSession) {
 
 /** The actions one save writes, in order: the day (with its time, once touched), then the
  *  rule. A day picked without touching the time controls goes through the day-only namespace,
- *  so the provider keeps the task's time of day, which the snapshot does not publish. An
- *  all-day box unticked without a time picked writes nothing: the user is mid-way through
- *  picking a moment, and a surprise day-only save would say the wrong thing. */
+ *  an all-day write (R24): a task that had a time of day becomes all-day, because the snapshot
+ *  does not publish the time and so cannot re-send it — keeping it means writing day and time
+ *  together through the time namespace. An all-day box unticked without a time picked writes
+ *  nothing: the user is mid-way through picking a moment, and a surprise day-only save would
+ *  say the wrong thing. */
 function collectActions(
   prefixes: ReturnType<typeof declaredPrefixes>,
   state: { date: string | null; allDay: boolean; time: string; timeTouched: boolean; repeatTouched: boolean; anchor: string; rule: string | null; due: string | null },
@@ -59,8 +61,9 @@ export function PluginScheduleEditor({ pluginId, session, onPendingChange, onErr
   const [date, setDate] = useState<string | null>(session.due ?? null);
   const [allDay, setAllDay] = useState(true);
   const [time, setTime] = useState("");
-  // The time controls only mean something once touched: a bare date change must not wipe the
-  // task's time of day, which the snapshot does not publish and so cannot be re-sent.
+  // The time controls only mean something once touched: a bare date change is a day-only write,
+  // which lands as all-day (R24) — the task's time of day is not published by the snapshot and
+  // so is not re-sent. A time picked goes out with the day as one time-namespace write.
   const [timeTouched, setTimeTouched] = useState(false);
   const [repeat, setRepeat] = useState<RepeatFields>({ kind: "daily", interval: 1, day: 1, days: ["MO"] });
   const [repeatTouched, setRepeatTouched] = useState(false);

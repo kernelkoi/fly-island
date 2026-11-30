@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Bookmark, Search, X } from "lucide-react";
 import { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 import { TodoViewSwitch, type TodoView } from "../todos/TodoViewSwitch";
@@ -16,11 +16,13 @@ import { matchesPriorityFilter, pluginPriority, type PluginPriority } from "./pl
 import { listKey, listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { readViewDefault, sameViewDefault, writeViewDefault, type PluginViewDefault } from "./pluginViewDefault";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
+import { usePluginSearch } from "./usePluginSearch";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
-import { runPluginAction, type PluginQuota, type PluginSession, type Localized } from "./api";
+import { type PluginQuota, type PluginSession, type Localized } from "./api";
 import { usePlugins } from "./usePlugins";
 import "./PluginTasksPanel.css";
+import "./PluginTasksPanelSearch.css";
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
 function PluginBlock({ id, name, quota, composer, sessions, stale, configured, available }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean }) {
@@ -43,28 +45,8 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
     return keys.map((key) => all.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry));
   });
   const [sort, setSort] = useState<PluginSortMode>("due");
-  // The keyword narrowing the rows below. The plugin answers which ids match — titles, plus the
-  // bodies of tasks opened before — without touching the provider; until its answer lands (and
-  // for a plugin without a search namespace) the typed text still narrows the rows by title.
-  const [query, setQuery] = useState("");
-  const [matched, setMatched] = useState<{ q: string; keys: Set<string> } | null>(null);
-  // Search is an occasional tool: the toolbar holds a toggle icon, and the input row appears
-  // only while it is on. Toggling off drops the keyword so closing never leaves a hidden filter.
-  const [searchOpen, setSearchOpen] = useState(false);
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) { setMatched(null); return; }
-    let alive = true;
-    const timer = window.setTimeout(() => {
-      runPluginAction(id, `search.${q}`)
-        .then((payload) => {
-          if (alive) setMatched(Array.isArray(payload) && payload.every((key) => typeof key === "string")
-            ? { q, keys: new Set(payload as string[]) } : null);
-        })
-        .catch(() => { if (alive) setMatched(null); });
-    }, 300);
-    return () => { alive = false; window.clearTimeout(timer); };
-  }, [id, query]);
+  // The keyword, its scope and the plugin's id answer, kept by their own hook.
+  const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id);
   // The task whose detail popup is open, if any; one popup per page at a time.
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
   const allDatesButton = useRef<HTMLButtonElement>(null);
@@ -94,20 +76,23 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   // The chips only carry weight when tasks have priorities; a plugin without any keeps them out.
   const priorityShown = sessions.some((session) => pluginPriority(session) !== "none") || priorityFilter.length > 0;
   // The keyword narrows what the list, date and priority filters left: by the plugin's id answer
-  // when it has arrived for this exact query, by title alone until then.
+  // when it has arrived for this exact query, by title alone until then. The "all lists" scope
+  // drops the filters from the chain instead, so a match outside the picked lists stays on screen.
   const keyword = query.trim().toLowerCase();
   const searching = keyword !== "";
+  const searchBase = scope === "all" ? sessions : inPriority;
   const shown = matched && matched.q === query.trim()
-    ? inPriority.filter((session) => matched.keys.has(session.id))
-    : searching ? inPriority.filter((session) => session.title.toLowerCase().includes(keyword)) : inPriority;
+    ? searchBase.filter((session) => matched.keys.has(session.id))
+    : searching ? searchBase.filter((session) => session.title.toLowerCase().includes(keyword)) : searchBase;
   const hasDateFilter = dateFilter !== "all" || sessions.some((session) => session.due);
   // Grouping by list only reorders rows while several lists are on screen; with one list picked it
   // would do nothing, so the menu leaves it out and a stale pick falls back to the default order.
   const sortModes = sortModesFor(picked.length === 1 ? 1 : lists.length);
   const activeSort = sortModes.includes(sort) ? sort : "due";
   // Rows name their list only while more than one is in view: once exactly one list is picked,
-  // repeating its name on every row is noise next to the filter button that already says it.
-  const showList = picked.length !== 1 && lists.length > 1;
+  // repeating its name on every row is noise next to the filter button that already says it. An
+  // all-lists search is that case's opposite: every row must say where it came from.
+  const showList = scope === "all" && searching || picked.length !== 1 && lists.length > 1;
   const emptyDateFilter = dateFilter !== "all" && inPriority.length === 0;
   const emptySearch = searching && shown.length === 0;
   const done = shown.filter((session) => session.status === "completed").length;
@@ -163,10 +148,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
               type="button"
               aria-pressed={searchOpen}
               aria-label={t.plugins.searchToggle}
-              onClick={() => {
-                if (searchOpen) setQuery("");
-                setSearchOpen(!searchOpen);
-              }}
+              onClick={toggleSearch}
             >
               <Search size={14} strokeWidth={2.2} aria-hidden="true" />
             </button>
@@ -223,6 +205,21 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                       <X size={12} strokeWidth={2.2} aria-hidden="true" />
                     </button>
                   )}
+                  {/* The scope rides the same row as the input: where the keyword runs, when the
+                      filters on screen may be hiding matches from other lists. */}
+                  <div className="plugin-tasks__scope" role="group" aria-label={t.plugins.searchScope}>
+                    {(["filtered", "all"] as const).map((option) => (
+                      <button
+                        key={option}
+                        className={`plugin-tasks__scope-option${scope === option ? " plugin-tasks__scope-option--active" : ""}`}
+                        type="button"
+                        aria-pressed={scope === option}
+                        onClick={() => setScope(option)}
+                      >
+                        {option === "filtered" ? t.plugins.searchScopeFiltered : t.plugins.searchScopeAll}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               {/* Right above the add box: the windows narrow the rows below it, "and" with the
@@ -255,6 +252,14 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                   <button className="plugin-tasks__clear-date" type="button" onClick={() => setQuery("")}>
                     {t.plugins.clearTaskSearch}
                   </button>
+                  {/* Zero rows under "current filters" is ambiguous: nothing matches, or the filters
+                      are hiding it. The second button widens the scope instead of clearing, so the
+                      user can tell which one it was. */}
+                  {scope === "filtered" && (
+                    <button className="plugin-tasks__clear-date" type="button" onClick={() => setScope("all")}>
+                      {t.plugins.searchInAllLists}
+                    </button>
+                  )}
                 </div>
               ) : emptyDateFilter ? (
                 <div className="plugin-tasks__filter-empty">
