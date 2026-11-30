@@ -37,7 +37,13 @@ function run(label, command, args, env = process.env) {
   });
 }
 
-const runPnpm = (label, args, env) => run(label, process.execPath, [pnpm, ...args], env);
+const runPnpm = (label, args, env) => {
+  // npm_execpath is a JS entrypoint under Corepack, but pnpm.exe (or a .cmd shim) when pnpm
+  // is installed globally; only the JS file can be handed to node.
+  if (/\.(c|m)?js$/i.test(pnpm)) return run(label, process.execPath, [pnpm, ...args], env);
+  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(pnpm)) return run(label, process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", pnpm, ...args], env);
+  return run(label, pnpm, args, env);
+};
 const runCargo = (label, args) => run(label, "cargo", args, testsEnv);
 
 async function nativeTests() {
