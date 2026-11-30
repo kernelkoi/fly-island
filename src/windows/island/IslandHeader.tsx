@@ -15,6 +15,7 @@ import { useLocale, useTranslation } from "../../i18n";
 import { PluginIcon, usePlugins } from "../../features/plugins";
 import { isPageEnabled, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
+import { IslandPinButton } from "./IslandPinButton";
 import "./IslandHeader.css";
 import "./IslandUpdateDot.css";
 
@@ -45,6 +46,8 @@ type IslandHeaderProps = {
   /** False when minimizing tucks the island to the top edge instead. */
   minimizesToTray: boolean;
   onMinimize: () => void;
+  pinned: boolean;
+  onTogglePin: () => void;
 };
 
 function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen }: {
@@ -121,6 +124,8 @@ export function IslandHeader({
   onResetPosition,
   minimizesToTray,
   onMinimize,
+  pinned,
+  onTogglePin,
 }: IslandHeaderProps) {
   const t = useTranslation();
   const { locale } = useLocale();
@@ -138,7 +143,7 @@ export function IslandHeader({
   const published = Object.values(plugins.registry.installed).filter((p) => p.enabled && p.manifest.contributes.includes("sessions"));
   const pluginIcon = published.length === 1 ? published[0].manifest.icon : null;
   // A lone plugin's entry is that plugin's page, so it says the plugin's name rather than "Plugins".
-  const pluginName = published.length === 1 ? published[0].manifest.name[locale] : null;
+  const pluginName = published.length === 1 ? published[0].manifest.name[locale === "zh-CN" ? "zh-CN" : "en"] : null;
   // The page dots, in the order the user dragged them into; a dot can be dragged sideways.
   // Translation has one while it is on, also when it opens in its own window. Plugin pages, the
   // plugins page and the messages entry sit in the same row and drag just like the built-in ones;
@@ -164,6 +169,8 @@ export function IslandHeader({
     shelf: t.island.shelf,
     translation: t.translator.title,
     battery: t.island.pageNames.battery,
+    offWorkCountdown: t.island.pageNames.offWorkCountdown,
+    history: t.island.pageNames.history,
   };
   const reorderDots = useCallback(
     (next: HeaderPage[]) => onPageOrderChange([...next, ...pageOrder.filter((dot) => !next.includes(dot))]),
@@ -310,7 +317,7 @@ export function IslandHeader({
           const info = pluginPages.find((entry) => entry.page === dot);
           if (!info) return null;
           const Icon = PLUGIN_PANEL_ICONS[info.icon];
-          const label = info.name[locale];
+          const label = info.name[locale === "zh-CN" ? "zh-CN" : "en"];
           return (
             <button
               key={info.page}
@@ -343,6 +350,7 @@ export function IslandHeader({
       {!labeled && collapseTarget}
 
       <div className="window-actions">
+        <IslandPinButton pinned={pinned} onTogglePin={onTogglePin} />
         <button
           className={`icon-button island-settings-button${page === "settings" ? " island-settings-button--active" : ""}`}
           type="button"

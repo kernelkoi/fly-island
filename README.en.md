@@ -100,7 +100,7 @@ Drop files on the island, switch windows, then drag them out where you need them
 
 ## Quick translation
 
-Press `Ctrl+Shift+F` to translate between Chinese and English automatically. Works out of the box, no sign-up or API key needed.
+Open the translator with your configured global shortcut. It detects Chinese or English automatically, and you can select Spanish, Japanese, or Korean for two-way translation with English. Keyless services are available. Change the interface language in Settings → General.
 
 <p align="center"><img src="docs/assets/screenshots/translation.webp" alt="Quick translation on the island" width="620"></p>
 
@@ -148,7 +148,7 @@ Scan the QR code with WeChat to join the user group (mostly Chinese-speaking). Y
 
 <p align="center"><img src="docs/assets/wechat-community.jpg" alt="fly-island WeChat community QR code" width="280"></p>
 
-<p align="center"><sub>The QR code is valid until November 30. If it has expired, please let us know in an <a href="https://github.com/flyl1u/fly-island/issues">Issue</a>.</sub></p>
+<p align="center"><sub>The QR code is valid until December 7. If it has expired, please let us know in an <a href="https://github.com/flyl1u/fly-island/issues">Issue</a>.</sub></p>
 
 <details>
 <summary><b>Contributing</b></summary>

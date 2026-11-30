@@ -7,6 +7,7 @@ import { PluginIcon } from "../../features/plugins/PluginIcon";
 import { PluginSettingRow } from "../../features/plugins/PluginSettingRow";
 import { runPluginAction, setPluginSetting, type InstalledPlugin, type PluginManifest } from "../../features/plugins/api";
 import { pluginFailureCode, pluginFailureDetail } from "../../features/plugins/errors";
+import { visiblePluginSettings } from "../../features/plugins/pluginSettings";
 import type { NativePluginId } from "../../features/plugins/native/catalog";
 import { pluginsOnPage, type PlacedPlugin, type PluginPageCategory } from "../../features/plugins/placement.ts";
 import { refreshPlugins, usePlugins } from "../../features/plugins/usePlugins";
@@ -21,11 +22,12 @@ type Feedback = { scope: "settings" | "actions"; error: boolean; text: string };
 function PluginIntro({ manifest, name, status, anchor }: { manifest: PluginManifest; name: string; status: string; anchor: string }) {
   const t = useTranslation().settings.plugins;
   const { locale } = useLocale();
+  const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   return <section className="plugin-group__intro" data-plugin-group={anchor}>
     <span className="plugin-group__intro-icon" aria-hidden="true"><PluginIcon id={manifest.id} icon={manifest.icon} size={30} /></span>
     <div className="plugin-group__intro-text">
       <span className="plugin-group__intro-name">{name}</span>
-      <p className="plugin-group__intro-description">{manifest.description[locale]}</p>
+      <p className="plugin-group__intro-description">{manifest.description[pluginLocale]}</p>
     </div>
     <div className="plugin-group__intro-meta">
       <span className={`plugin-group__status plugin-group__status--${status}`}>
@@ -54,6 +56,7 @@ function PluginPermissions({ permissions }: { permissions: string[] }) {
 export function ExternalPluginGroup({ plugin, external, page }: { plugin: PlacedPlugin; external: InstalledPlugin; page: PluginPageCategory }) {
   const t = useTranslation().settings.plugins;
   const { locale } = useLocale();
+  const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const { live } = usePlugins();
   const name = usePluginName()(plugin);
   const [busy, setBusy] = useState(false);
@@ -62,7 +65,7 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
   const home = plugin.category === page;
   // A plugin with its own island page offers its actions there.
   const actions = plugin.actionsCategory === page && !manifest.contributes.includes("panel") ? manifest.actions : [];
-  const settings = home ? manifest.settings : [];
+  const settings = home ? visiblePluginSettings(manifest.settings, external.settings) : [];
   // A group that would only repeat the version belongs to the plugin's main page.
   if (!home && actions.length === 0) return null;
   const status = live[plugin.id]?.status ?? "stopped";
@@ -84,8 +87,8 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
     setting={setting} value={external.settings[setting.key] ?? setting.default}
     configured={live[plugin.id]?.settingsConfigured === true} disabled={busy}
     onSave={(value) => { void perform(() => setPluginSetting(plugin.id, setting.key, value), setting.type !== "number", "settings"); }} />);
-  const actionRows = actions.map((action) => <SettingsRow key={action.id} title={action.label[locale]} control={
-    <SettingsLinkButton disabled={busy} ariaLabel={action.label[locale]}
+  const actionRows = actions.map((action) => <SettingsRow key={action.id} title={action.label[pluginLocale]} control={
+    <SettingsLinkButton disabled={busy} ariaLabel={action.label[pluginLocale]}
       onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true, "actions", t.actionDone); }}>{t.runAction}</SettingsLinkButton>} />);
   // The page title already names a standalone plugin, so it opens with the plugin's identity
   // instead of repeating the name, and its actions sit in a card of their own.

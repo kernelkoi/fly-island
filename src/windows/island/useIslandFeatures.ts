@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IslandSettings } from "../../features/appearance/types";
 import type { MessageView } from "../../features/messages/Messages";
 import type { MailController } from "../../features/messages/mail/MailPanel";
 import { useOfficeSources } from "../../features/messages/office-im/useOfficeIm";
-import { usePlugins } from "../../features/plugins";
+import { getCaptureConfig, listenCaptureChanged } from "../../features/notification-capture/api";
+import { useNativePlugins, usePlugins } from "../../features/plugins";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
 import { islandPageFor, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
@@ -46,7 +47,20 @@ export function useIslandFeatures({
   openIslandPage,
 }: IslandFeatureOptions) {
   const plugins = usePlugins();
+  const nativePlugins = useNativePlugins();
   const office = useOfficeSources();
+  const [captureEnabled, setCaptureEnabled] = useState(false);
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    const load = () => { void getCaptureConfig().then((c) => setCaptureEnabled(c.enabled)).catch(() => {}); };
+    load();
+    let cancelled = false;
+    void listenCaptureChanged(load).then((unlisten) => {
+      if (cancelled) unlisten();
+      else off = unlisten;
+    }).catch(() => {});
+    return () => { cancelled = true; off?.(); };
+  }, []);
   const hasPluginMessages = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("notifications"));
   const pluginPages = useMemo(
     () => (PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),
@@ -54,6 +68,7 @@ export function useIslandFeatures({
   );
   const hasPluginTasks = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("sessions"));
   const features = useMemo<IslandFeatures>(() => ({
+    history: captureEnabled,
     plugin: hasPluginMessages,
     dingtalk: office.dingtalk,
     feishu: office.feishu,
@@ -71,7 +86,8 @@ export function useIslandFeatures({
     translation: settings.translationEnabled && settings.translationTarget === "island",
     pluginPages,
     battery: hasBattery,
-  }), [clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, hasPluginTasks, pluginPages, office.dingtalk, office.feishu, office.wecom]);
+    offWorkCountdown: nativePlugins.offWorkCountdown,
+  }), [clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, hasPluginTasks, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, captureEnabled]);
 
   useEffect(() => {
     const next = islandPageFor(page, features, settings.clipboardDetached);

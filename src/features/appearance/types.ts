@@ -56,7 +56,7 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  */
 export type CollapsedSlot = "pulse" | "text" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery";
+export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history";
 /** A header dot of the expanded island: a built-in page, the messages entry, the shared plugin tasks page, or a plugin's own page. */
 export type HeaderPage = PageDot | "qq" | "plugins" | `plugin:${string}`;
 
@@ -182,12 +182,15 @@ export type IslandSettings = BatteryPreferences & {
   autoTuck: boolean;
   /** Only the minus button or a right click tucks the island: no automatic tucking of any kind. */
   neverAutoTuck: boolean;
+  islandPinned: boolean;
   /** Tuck to the edge while a browser is foregrounded on the island's monitor. */
   browserAutoTuck: boolean;
   /** Seconds the pointer must stay on the tucked island while a browser is foregrounded. */
   browserAutoTuckDelaySeconds: number;
   /** While a browser is foregrounded, click the tucked island to open it instead of hovering. */
   browserAutoTuckClickToOpen: boolean;
+  /** When expanded over a foreground browser, tuck again as soon as the pointer leaves. */
+  browserAutoTuckCollapseOnLeave: boolean;
   tuckStyle: TuckStyle;
   /** Px of the island left on screen by the "edge" tuck (TUCK_EDGE_HEIGHT). */
   tuckEdgeHeight: number;
@@ -249,6 +252,8 @@ export type IslandSettings = BatteryPreferences & {
   lyricWordFill: boolean;
   /** With online lyrics, also ask Apple Music for its own word-timed lyrics. */
   lyricsAppleMusic: boolean;
+  /** The port of LX Music's local open-api, asked when that player is the media source. */
+  lyricsLxPort: number;
   /** Lyrics shown this many ms later (positive) or earlier than the position Windows reports. */
   lyricsOffsetMs: number;
   mailEnabled: boolean;

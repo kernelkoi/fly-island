@@ -12,6 +12,7 @@ pub(crate) mod desktop_duplication;
 pub(crate) mod folder_dialog;
 pub(crate) mod file_dialog;
 pub(crate) mod fonts;
+pub(crate) mod gdi_capture;
 pub(crate) mod hotkey;
 pub(crate) mod icon;
 pub(crate) mod ipv4_listeners;
@@ -40,6 +41,7 @@ pub(crate) mod uia_list;
 pub(crate) mod uia_tabs;
 pub(crate) mod window;
 pub(crate) mod window_rects;
+pub(crate) mod webview_memory;
 
 pub(crate) mod media_plugin_registry;
 pub(crate) mod media_plugin_elevation;

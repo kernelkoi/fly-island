@@ -16,6 +16,7 @@ import * as todo from "../sections/todo.ts";
 import * as clipboard from "../sections/clipboard.ts";
 import * as fileShelf from "../sections/fileShelf.ts";
 import * as eyeCare from "../sections/eyeCare.ts";
+import * as offWorkCountdown from "../sections/offWorkCountdown.ts";
 import * as pluginPanel from "../sections/pluginPanel.ts";
 import * as plugins from "../sections/plugins.ts";
 import * as screenshot from "../sections/screenshot.ts";
@@ -56,6 +57,7 @@ const zhCN: Translations = {
   eyeCare: eyeCare.zhCN,
   deviceBattery,
   plugins: plugins.zhCN,
+  offWorkCountdown: offWorkCountdown.zhCN,
 
   screenshot: screenshot.zhCN,
 

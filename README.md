@@ -97,7 +97,7 @@ AI 要执行命令、改文件时，直接在岛上点「允许」或「拒绝�
 
 ## 随手翻译
 
-按 `Ctrl+Shift+F` 呼出，中英文自动互译。不用注册、不用填密钥就能用。
+用设置里的全局快捷键呼出翻译，支持中英自动互译，也可选西班牙语、日语或韩语与英语互译。免密钥服务开箱即用。界面语言在「设置 → 通用」切换。
 
 <p align="center"><img src="docs/assets/screenshots/translation.webp" alt="岛上的快捷翻译" width="620"></p>
 
@@ -143,7 +143,7 @@ AI 要执行命令、改文件时，直接在岛上点「允许」或「拒绝�
 
 <p align="center"><img src="docs/assets/wechat-community.jpg" alt="fly-island 微信交流群二维码" width="280"></p>
 
-<p align="center"><sub>二维码 11 月 30 日前有效，失效了请在 <a href="https://github.com/flyl1u/fly-island/issues">Issue</a> 里说一声。</sub></p>
+<p align="center"><sub>二维码 12 月 7 日前有效，失效了请在 <a href="https://github.com/flyl1u/fly-island/issues">Issue</a> 里说一声。</sub></p>
 
 <details>
 <summary><b>参与开发</b></summary>

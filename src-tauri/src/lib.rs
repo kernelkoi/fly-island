@@ -6,6 +6,7 @@ mod clipboard_window;
 mod config_transfer;
 mod file_icons;
 mod file_shelf;
+mod holidays;
 mod island;
 mod lyrics;
 mod media_control;
@@ -19,6 +20,7 @@ mod messenger_activation;
 mod notification_diagnostics;
 mod mail;
 mod qq_notifications;
+mod notification_capture;
 mod telegram_notifications;
 mod settings_window;
 mod system;
@@ -108,6 +110,7 @@ pub fn run() {
             if let Err(error) = mail::init(app.handle()) {
                 eprintln!("failed to initialize QQ mail: {error}");
             }
+            notification_capture::init(app.handle());
             if let Err(error) = qq_notifications::init(app.handle()) {
                 eprintln!("failed to initialize QQ notifications: {error}");
             }
@@ -180,6 +183,8 @@ pub fn run() {
             ; config_transfer
             ; weather
             ; screenshot
+            ; holidays
+            ; notification_capture
         ))
         .build(context)
         .map(|app| {

@@ -49,7 +49,9 @@ import { useMessageView } from "./useMessageView";
 import { usePluginFocusState } from "../../features/plugins/PluginFocusContext";
 import { onIslandCollapseRequest, takeIslandCollapseRequest } from "../../lib/islandCollapseRequest";
 import { useSettingsPageHeight } from "./useSettingsPageHeight";
+import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
+import { usePluginAlerts } from "./usePluginAlerts";
 import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
 import "./IslandApp.css";
@@ -67,6 +69,7 @@ export function IslandApp() {
   const t = useTranslation();
   const navigation = useIslandNavigation();
   const { mode, isTucked, page, setPage, collapseIsland, tuckIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
+  useIslandMemoryPressure(mode);
   const [settings, setSettings] = useIslandSettings();
   const detachedSettings = useSettingsPresentation();
   const { openSettings, changePresentation } = useSettingsNavigation(openIslandPage, setPage);
@@ -123,6 +126,8 @@ export function IslandApp() {
     features.pluginPages?.some((entry) => entry.id === "device-battery") ?? false,
     mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && quotaAlert === null,
   );
+  // Eye Care's break time opens the island when the screen time is up and keeps it open.
+  usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   const collapsed = mode === "collapsed" && !isTucked;
   const { collapsedTaskTitle, collapsedTodoCount, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer, pluginFocusTimer } =
     useCollapsedTodo(
@@ -311,6 +316,8 @@ export function IslandApp() {
         onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
         onOpenTranslator={settings.translationEnabled ? openTranslator : null}
         onOpenSettings={openSettings}
+        pinned={settings.islandPinned}
+        onTogglePin={() => setSettings({ ...settings, islandPinned: !settings.islandPinned })}
         onTuck={tuckIsland}
         onContextTuck={minimizeToEdge}
         onReveal={tuckedHover.hoverTucked}

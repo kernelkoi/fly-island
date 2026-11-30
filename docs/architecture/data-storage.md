@@ -6,7 +6,7 @@
 
 新增 `fly-island-first-launch-defaults-v1`：`pending` 表示前端偏好已种入、等待主窗口，`complete` 表示已由主窗口领取原生初始化。所有窗口在读取设置前通过共享 Web Lock 串行初始化，防止常驻翻译窗口先写迁移标记误判；主窗口保留首次启动欢迎内容，并通过现有命令设置剪贴板（75 项、Alt+C、捕获图片开启）及日志（开启）。领取先于异步命令，避免下次启动重复覆盖用户选择；原生命令失败记录错误，不反复重置。标记不参与配置导出与恢复。
 
-快照包含外观、交互、模块开关、快捷键、Agent 审批与声音、内置插件安装/禁用状态、时间天气偏好（隐藏时钟，不含城市位置）、中文界面；微信“显示消息内容”固定关闭。待办、邮箱账号、凭据、历史、缓存、窗口坐标、文件路径与开发用插件索引不进入默认值；没有修改本机现存配置。老版本的兼容回退与重置动作继续使用原默认值。
+快照包含外观、交互、模块开关、快捷键、Agent 审批与声音、内置插件安装/禁用状态、时间天气偏好（隐藏时钟，不含城市位置）；界面语言按系统首选项检测。微信“显示消息内容”固定关闭。待办、邮箱账号、凭据、历史、缓存、窗口坐标、文件路径与开发用插件索引不进入默认值；没有修改本机现存配置。老版本的兼容回退与重置动作继续使用原默认值。
 
 ## 更名迁移
 
@@ -25,6 +25,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | 数据 | 位置 | 负责方 |
 |---|---|---|
 | 待办行为设置 | 现有 `fly-island-settings`：`todoTimerEnabled` 默认 false；`enableTodoReorder` 默认 true，`todoReorderVersion: 1` 表示已迁移；无标记的旧数据开启拖拽，有标记才读取保存的布尔值。关闭番茄钟清除本轮计时，保留进行中 ID | `features/appearance/settingsDefaults.ts`、`normalizeBehaviorSettings.ts`；沿用跨窗口 storage 同步 |
+| Windows 通知捕获 | `notification-capture.json` 保存开关和各应用的过滤规则，`notification-history.json` 保存最近 200 条已选择应用的通知，自定义提示音保存为 `capture-sound.*`。文件位于本机应用数据目录 | `notification_capture/` |
 | 设置、预设、各功能开关、语言 | WebView2 的 `localStorage` | 前端各 feature 的 `storage.ts` |
 | 音乐全局快捷键 | 同一 localStorage：`fly-island-music-shortcuts` 保存 `{ playPause, previous, next }`，默认均为空；主窗口启动和修改后同步到 Rust，注册结果仅在原生内存保存 | `features/media/storage.ts`、`useMusicShortcuts.ts`；原生 `media_control/hotkeys.rs` |
 | 托盘图标可见性 | 同一 localStorage：`fly-island-tray-visible`，默认显示；主窗口启动时同步到 Rust，托盘菜单隐藏时由事件回写 | `windows/settings/storage.ts`、`windows/island/useTrayIntegration.ts`；原生 `tray.rs` |
@@ -98,6 +99,10 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 仓库内 `artifacts/plugins/` 为忽略的 zip 与 plugins-index.json 构建产物；本地测试数据在 node_modules/.cache/plugin-tests/。插件 crate 的 target 不入库。
 
 索引下载/解析诊断写入同样约 1 MiB 上限的 `plugin-logs/catalog.log`；不记录 URL 认证信息。索引失败统一返回 `plugin_index_unavailable`，设置页按当前语言显示简短状态和重试，不回显底层错误。
+
+## 下班倒计时插件（2026-11-27）
+
+`features/off-work-countdown/storage.ts` 用安全读写保存 WebView2 localStorage：`fly-island-off-work-countdown` 存上下班时间、工作日模式（`double` / `single` / `alternate`）、大小周的 `bigWeekAnchor`、发薪日与休息日调整方式（`none` / `previous` / `next`）、倒计时显示开关、薪资开关与月薪、节假日开关和手动补充的假期 / 补班日。节假日主表直接复用 `features/todos/calendar-marks/holidays.ts` 的国务院放假通知数据（2025–2027，维护流程见 `docs/holidays.md`），默认离线、不写应用数据目录；读取时过滤非法日期与字段并回退默认值。用户可在设置里点「从网络更新节假日」：Rust 用系统 `curl.exe` 拉取 `NateScarlet/holiday-cn` 年度 JSON，前端解析后按年份写入 WebView2 localStorage `fly-island-holiday-overrides`（`{ [年份]: { breaks, workdays } }`，年份 2020–2100、日期 YYYY-MM-DD，非法字段丢弃），并通过 `storage` 事件同步到所有窗口；启动时在入口注入覆盖表，覆盖同年份内置数据，清空对象即恢复内置数据。此举同时作用于下班倒计时与待办日历标记；失败时保留现有数据，不在后台自动联网。安装 / 启用状态沿用 `fly-island-native-plugins` 的 `offWorkCountdown` id 和 `fly-island-native-plugins-disabled`，没有自己的开关字段。岛页为 `offWorkCountdown`，设置页为 `plugin:offWorkCountdown`。
 
 ## 时间与天气（2026-11-19）
 

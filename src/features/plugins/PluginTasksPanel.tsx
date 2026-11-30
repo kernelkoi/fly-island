@@ -29,6 +29,7 @@ import "./PluginTasksPanelSearch.css";
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
 function PluginBlock({ id, name, quota, composer, sessions, stale, configured, available }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean }) {
   const { locale } = useLocale();
+  const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const t = useTranslation();
   // The task being worked on, shared with the collapsed island.
   const focus = usePluginFocusOrNone();
@@ -131,7 +132,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   };
   const isDefault = savedView !== null && sameViewDefault(currentView, savedView);
   return (
-    <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[locale]}>
+    <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[pluginLocale]}>
       <div className="plugin-tasks__toolbar">
         <TodoViewSwitch pageMode={view} onSelect={setView} views={["today", "calendar"]} />
         <div className="plugin-tasks__aside">
@@ -274,7 +275,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                 </div>
               )}
               {openRows.map((session) => (
-                <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
+                <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
               ))}
               {emptySearch ? (
                 <div className="plugin-tasks__filter-empty">
@@ -306,7 +307,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                 <div className="plugin-tasks__done" role="group" aria-label={t.plugins.completedGroup(doneRows.length)}>
                   <p className="plugin-tasks__done-head">{t.plugins.completedGroup(doneRows.length)}</p>
                   {doneRows.map((session) => (
-                    <TaskRow key={session.id} pluginId={id} session={session} locale={locale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
+                    <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
                   ))}
                 </div>
               )}
