@@ -38,3 +38,17 @@
 .plugin-tasks__scope-option:hover { color: var(--text-1); background: var(--color-white-a10); }
 .plugin-tasks__scope-option--active { color: var(--text-1); background: var(--color-white-a16); font-weight: 600; }
 .plugin-tasks__scope-option:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+
+/* The toolbar's manual-refresh button: the same shape as the icon toggles, disabled while its
+   full poll runs. Its spinner stops under reduced-motion. */
+.plugin-tasks__sync {
+  width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; border-radius: var(--corner-sm); color: var(--text-2); background: transparent; cursor: pointer;
+}
+.plugin-tasks__sync:hover:not(:disabled) { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-tasks__sync:disabled { color: var(--text-3); cursor: default; }
+.plugin-tasks__sync-icon--spin { animation: plugin-tasks-sync-spin 0.9s linear infinite; }
+@keyframes plugin-tasks-sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .plugin-tasks__sync-icon--spin { animation: none; }
+}

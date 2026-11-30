@@ -106,10 +106,16 @@
 
 .plugin-tasks__aside {
   margin-left: auto;
+  /* The row may be tighter than its controls: the completion bar at its end gives up width
+     instead of pushing the toolbar past the island's narrowest width. */
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
 }
+
+/* The quota ring keeps its shape: it is a picture, not text that can be squeezed. */
+.plugin-tasks__aside .agent-quota__agent { flex: none; }
 
 /* The sort picker sits in the toolbar, left of the progress line. It names the mode in force, so
    the order on screen never has to be guessed from an arrow icon. */
@@ -202,6 +208,8 @@
   line-height: 1.35;
 }
 
+/* The completion line at the toolbar's end: the count stays whole, the bar gives up width when
+   the row runs out of it (the island's narrowest width leaves room for every control). */
 .plugin-tasks__progress {
   display: inline-flex;
   align-items: center;
@@ -210,6 +218,7 @@
   font-size: calc(11px * var(--island-font-scale, 1));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .plugin-tasks__progress progress {
@@ -219,6 +228,7 @@
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-pill);
+  flex-shrink: 1;
 }
 
 .plugin-tasks__progress progress::-webkit-progress-bar {
@@ -478,7 +488,7 @@
 /* The search row and its scope switch live in PluginTasksPanelSearch.css. */
 
 /* The toolbar's icon toggles (search, saved default) share the list and sort buttons' shape; on
-   means highlighted. */
+   means highlighted. The sync button and its spinner live in PluginTasksPanelSearch.css. */
 .plugin-tasks__search-toggle, .plugin-tasks__view-default {
   width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   padding: 0; border: 0; border-radius: var(--corner-sm); color: var(--text-2); background: transparent; cursor: pointer;

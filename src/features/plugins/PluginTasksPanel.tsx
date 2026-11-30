@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Bookmark, Search, X } from "lucide-react";
+import { Bookmark, RefreshCw, Search, X } from "lucide-react";
 import { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 import { TodoViewSwitch, type TodoView } from "../todos/TodoViewSwitch";
 import { PluginCalendar } from "./PluginCalendar";
@@ -12,6 +12,7 @@ import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
 import { TaskRow } from "./PluginTaskRow";
 import { matchesDateFilter, type PluginDateFilter } from "./pluginDateFilter";
+import { runPluginAction } from "./api";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { matchesPriorityFilter, pluginPriority, type PluginPriority } from "./pluginPriority";
 import { listKey, listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
@@ -21,7 +22,7 @@ import { usePluginSearch } from "./usePluginSearch";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
 import { type PluginQuota, type PluginSession, type Localized } from "./api";
-import { usePlugins } from "./usePlugins";
+import { refreshPlugins, usePlugins } from "./usePlugins";
 import "./PluginTasksPanel.css";
 import "./PluginTasksPanelSearch.css";
 
@@ -50,6 +51,18 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id);
   // The task whose detail popup is open, if any; one popup per page at a time.
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
+  // A manual refresh in flight: the toolbar button spins and stays disabled until the plugin's
+  // fresh snapshot arrives, instead of firing overlapping full polls.
+  const [syncing, setSyncing] = useState(false);
+  const sync = async () => {
+    if (syncing || !available) return;
+    setSyncing(true);
+    try {
+      await runPluginAction(id, "sync");
+      await refreshPlugins();
+    } catch { /* The action's error reaches the row level; here a failed sync keeps the rows. */ }
+    finally { setSyncing(false); }
+  };
   const allDatesButton = useRef<HTMLButtonElement>(null);
   const today = getLocalDateString();
   const byList = pluginTaskLists(sessions, t.plugins.inbox);
@@ -123,6 +136,21 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
         <TodoViewSwitch pageMode={view} onSelect={setView} views={["today", "calendar"]} />
         <div className="plugin-tasks__aside">
           {quota.length > 0 && <PluginQuotaRings items={quota} />}
+          {/* A manual pull: the full refresh runs at once instead of waiting out the interval.
+              Edits made here already POST straight through, so this button is for bringing in
+              changes made on other devices. */}
+          {configured && (
+            <button
+              className="plugin-tasks__sync"
+              type="button"
+              disabled={!available || syncing}
+              aria-label={syncing ? t.plugins.syncingNow : t.plugins.syncNow}
+              data-tip={syncing ? t.plugins.syncingNow : t.plugins.syncNow}
+              onClick={() => { void sync(); }}
+            >
+              <RefreshCw size={14} strokeWidth={2.2} aria-hidden="true" className={syncing ? "plugin-tasks__sync-icon--spin" : undefined} />
+            </button>
+          )}
           {/* The bookmark turns the filters on screen — view, date, lists, priorities — into what
               this page opens with; clicking again clears it and restores the factory view. */}
           {configured && sessions.length > 0 && (

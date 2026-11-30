@@ -114,6 +114,10 @@ export type PluginPageText = {
   detailSaving: string;
   detailSaved: string;
   cancelDetailEdit: string;
+  /** The toolbar's manual refresh: pull the provider's latest right now, and the wording while
+   *  that full poll is in flight. */
+  syncNow: string;
+  syncingNow: string;
 };
 
 // "2026-11-20" → "11月20日"; string math so node tests and browsers agree.
@@ -206,6 +210,8 @@ export const zhCN: PluginPageText = {
   detailSaving: "保存中…",
   detailSaved: "已保存",
   cancelDetailEdit: "取消",
+  syncNow: "立即同步",
+  syncingNow: "同步中…",
 };
 
 export const en: PluginPageText = {
@@ -292,4 +298,6 @@ export const en: PluginPageText = {
   detailSaving: "Saving…",
   detailSaved: "Saved",
   cancelDetailEdit: "Cancel",
+  syncNow: "Sync now",
+  syncingNow: "Syncing…",
 };

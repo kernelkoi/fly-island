@@ -3,7 +3,7 @@
   "name": { "zh-CN": "滴答清单", "en": "TickTick" },
   "icon": "ticktick",
   "description": { "zh-CN": "待办任务列表、按清单添加、勾选完成、改期与时间 / 重复设置", "en": "Task list, per-list quick add, completion, due-date, time and repeat editing" },
-  "version": "0.2.5",
+  "version": "0.2.6",
   "apiVersion": 1,
   "runtime": { "command": "dida365.exe" },
   "permissions": ["network", "sessions"],
@@ -28,6 +28,7 @@
     }
   ],
   "actions": [
-    { "id": "test", "label": { "zh-CN": "测试连接", "en": "Test connection" } }
+    { "id": "test", "label": { "zh-CN": "测试连接", "en": "Test connection" } },
+    { "id": "sync", "label": { "zh-CN": "立即同步", "en": "Sync now" } }
   ]
 }

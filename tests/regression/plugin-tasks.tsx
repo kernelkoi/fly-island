@@ -244,6 +244,15 @@ try {
     await verifyTaskDetail(check, t, ran, rowOf, act, wait);
     // The schedule editor writes through the row's day / time / repeat namespaces (R29 / R30).
     await verifyTaskEdit(check, t, ran, rowOf, act, wait, dayFromNow);
+    // The toolbar's manual refresh: one click runs a full sync through the plugin's sync action.
+    const syncButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__aside .plugin-tasks__sync");
+    check(syncButton?.getAttribute("aria-label") === t.syncNow, "工具栏有立即同步按钮");
+    check(syncButton?.disabled !== true, "同步按钮在插件运行时可用");
+    check(document.querySelectorAll(".plugin-tasks__sync").length === 3,
+      "已配置的插件块都有同步按钮（未配置的块不显示）");
+    await act(async () => syncButton!.click());
+    await wait();
+    check(ran.includes("dida365/sync"), "点同步发出插件的 sync 动作");
     // The sort picker names the mode in force, and each option says what it does to the order.
     const sortButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__aside .plugin-tasks__sort");
     check(sortButton?.getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.due.label}` && sortButton?.querySelector(".plugin-tasks__sort-name")?.textContent === t.sortModes.due.label, "排序按钮显示当前规则名，无障碍名里也带着它");
