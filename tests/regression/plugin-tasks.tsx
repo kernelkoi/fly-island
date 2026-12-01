@@ -116,21 +116,26 @@ try {
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.买牛奶`), "回车把标题和选中日期交给插件");
     check(addInput?.value === "", "添加成功后清空输入框");
-    // R35: the priority chips next to the input. "High" is a single pick, rides the action as
-    // p:5 between the day and the title, and resets to "none" once the add succeeds.
-    const priorityGroup = document.querySelector<HTMLElement>(".plugin-quick-add--calendar .plugin-quick-add__priority")!;
-    const priorityChip = (label: string) =>
-      [...priorityGroup.querySelectorAll<HTMLButtonElement>(".plugin-tasks__date")]
-        .find((button) => button.textContent === label)!;
-    check(priorityGroup.getAttribute("aria-label") === t.pickPriority
-      && [...priorityGroup.querySelectorAll(".plugin-tasks__date")].length === 4
-      && priorityChip(t.priorities.none).getAttribute("aria-pressed") === "true"
-      && [...priorityGroup.querySelectorAll(".plugin-tasks__date")].filter((chip) => chip.getAttribute("aria-pressed") === "true").length === 1,
-      "快添优先级四档默认选「无」，组有无障碍名");
-    await act(async () => priorityChip(t.priorities.high).click()); await wait();
-    check(priorityChip(t.priorities.high).getAttribute("aria-pressed") === "true"
-      && priorityChip(t.priorities.low).getAttribute("aria-pressed") === "false",
-      "优先级档位单选：选高不再选低");
+    // R35: the priority picker inside the input row. One flag button opens a four-level menu;
+    // a pick rides the action as p:5 between the day and the title, and resets to "none" once
+    // the add succeeds.
+    const priorityButton = document.querySelector<HTMLButtonElement>(".plugin-quick-add--calendar .plugin-quick-add__priority-button")!;
+    const priorityMenu = () => document.querySelector<HTMLElement>(".plugin-quick-add__priority-menu")!;
+    const priorityItem = (label: string) =>
+      [...priorityMenu().querySelectorAll<HTMLButtonElement>(".plugin-sort-menu__item")]
+        .find((button) => button.querySelector(".plugin-sort-menu__label")?.textContent === label)!;
+    check(priorityButton.getAttribute("aria-label") === t.pickPriority(t.priorities.none)
+      && priorityButton.getAttribute("aria-expanded") === "false" && !priorityMenu(),
+      "快添优先级默认「无」，按钮带无障碍名，菜单收起");
+    await act(async () => priorityButton.click()); await wait();
+    check(priorityMenu()?.getAttribute("role") === "menu" && getComputedStyle(priorityMenu()).position === "fixed"
+      && priorityItem(t.priorities.none).getAttribute("aria-checked") === "true"
+      && priorityMenu().querySelectorAll(".plugin-sort-menu__item").length === 4,
+      "点旗帜打开四档优先级菜单，fixed 定位不被列表裁掉");
+    await act(async () => priorityItem(t.priorities.high).click()); await wait();
+    check(!priorityMenu() && priorityButton.getAttribute("aria-label") === t.pickPriority(t.priorities.high)
+      && priorityButton.classList.contains("plugin-quick-add__priority-button--set"),
+      "选高后菜单收起，按钮点亮并报当前档位");
     await act(async () => {
       setter.call(addInput, "带优先级的活");
       addInput!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -141,8 +146,13 @@ try {
     });
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.p:5.带优先级的活`), "选了高优先级后动作带 p:5 段");
-    check(priorityChip(t.priorities.none).getAttribute("aria-pressed") === "true"
-      && priorityChip(t.priorities.high).getAttribute("aria-pressed") === "false", "添加成功后档位复位为「无」");
+    check(priorityButton.getAttribute("aria-label") === t.pickPriority(t.priorities.none)
+      && !priorityButton.classList.contains("plugin-quick-add__priority-button--set"), "添加成功后档位复位为「无」");
+    // Escape closes the menu without changing the pick, and returns focus to the flag.
+    await act(async () => priorityButton.click()); await wait();
+    await act(async () => priorityMenu().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await wait();
+    check(!priorityMenu() && document.activeElement === priorityButton, "Escape 收起菜单并把焦点还给旗帜按钮");
     await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
     const listAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
     check(document.querySelectorAll(".plugin-tasks__add input").length === 2,
@@ -161,13 +171,13 @@ try {
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.写周报`), "待办页回车把标题和今天交给插件");
     check(listAdd?.value === "", "待办页添加成功后清空输入框");
-    // The list view's box has the same chips; a picked list and a picked level combine, the
-    // priority segment in front of the list one.
-    const listPriorityGroup = document.querySelector<HTMLElement>(".plugin-tasks__add .plugin-quick-add__priority")!;
-    const listPriorityChip = (label: string) =>
-      [...listPriorityGroup.querySelectorAll<HTMLButtonElement>(".plugin-tasks__date")]
-        .find((button) => button.textContent === label)!;
-    await act(async () => listPriorityChip(t.priorities.low).click()); await wait();
+    // The list view's box has the same picker; a picked level rides the action there too.
+    const listPriorityButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__add .plugin-quick-add__priority-button")!;
+    await act(async () => listPriorityButton.click()); await wait();
+    const listPriorityItem = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>(".plugin-quick-add__priority-menu .plugin-sort-menu__item")]
+        .find((button) => button.querySelector(".plugin-sort-menu__label")?.textContent === label)!;
+    await act(async () => listPriorityItem(t.priorities.low).click()); await wait();
     await act(async () => {
       setter.call(listAdd, "低优先级快添");
       listAdd!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -178,8 +188,8 @@ try {
     });
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.p:1.低优先级快添`), "待办页快添动作带选中的低优先级段");
-    check(listPriorityChip(t.priorities.none).getAttribute("aria-pressed") === "true"
-      && listPriorityChip(t.priorities.low).getAttribute("aria-pressed") === "false", "待办页添加成功后档位复位");
+    check(listPriorityButton.getAttribute("aria-label") === t.pickPriority(t.priorities.none)
+      && !listPriorityButton.classList.contains("plugin-quick-add__priority-button--set"), "待办页添加成功后档位复位");
     // The list filter's button and multi-select menu: the checks (and the pickList helper the
     // sort section reuses) live in pluginListChecks.ts to keep this page under the line cap.
     const pickList = await verifyListMenu(check, t, ran, act, wait, {

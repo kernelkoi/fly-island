@@ -46,8 +46,8 @@ export type PluginPageText = {
   addTaskFor: (day: string) => string;
   /** The quick-add rejection when the title is over the shared 200-character cap. */
   titleTooLong: string;
-  /** The quick-add priority chips' accessible group name: the level the next task will carry. */
-  pickPriority: string;
+  /** The quick-add's priority picker: the flag button's name, naming the level in force. */
+  pickPriority: (level: string) => string;
   /** The check button that runs a session's action. */
   markComplete: (title: string) => string;
   /** A row finished today: its check undoes the completion instead of redoing it. */
@@ -162,7 +162,7 @@ export const zhCN: PluginPageText = {
   legendUndated: (total) => `无日期 ${total} 不显示`,
   addTaskFor: (day) => `添加待办 · ${day}`,
   titleTooLong: "标题最多 200 字",
-  pickPriority: "选择优先级",
+  pickPriority: (level) => `新任务优先级：${level}`,
   markComplete: (title) => `完成：${title}`,
   reopenTask: (title) => `撤销完成：${title}`,
   completedGroup: (total) => `已完成 ${total}`,
@@ -251,7 +251,7 @@ export const en: PluginPageText = {
   legendUndated: (total) => `No date ${total} hidden`,
   addTaskFor: (day) => `Add task · ${day}`,
   titleTooLong: "Title can be at most 200 characters",
-  pickPriority: "Pick a priority",
+  pickPriority: (level) => `New task priority: ${level}`,
   markComplete: (title) => `Complete: ${title}`,
   reopenTask: (title) => `Undo complete: ${title}`,
   completedGroup: (total) => `Completed ${total}`,

@@ -8,19 +8,47 @@
   white-space: nowrap;
 }
 
-/* Failure text under the input; the text stays for retry, so the reason sits right below.
- * The form itself uses the todo page's `.todo-form` (todos/TodoNotebook.css). */
-/* The priority chips ride the input row, after the date picker: single-select, so the level
- * applies to the next submit and resets to "none" once it succeeds. The chips reuse the page's
- * own `.plugin-tasks__date` look (in PluginTasksPanel.css, imported by the panels). */
-.plugin-quick-add__priority {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding-right: 2px;
+/* The input row takes one more column for the priority button: the flag stays inside the form
+ * (the todo form's own grid), after the date picker when there is one. */
+.plugin-quick-add__form {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
 }
 
+.plugin-quick-add__form.todo-form--dated {
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+}
+
+/* The quick-add's priority toggle: one small flag button, dimmed while the level is "none" and
+ * lit (accent) once a level is picked, so the row never spends four chips of width on it. */
+.plugin-quick-add__priority-button {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-sm);
+  color: var(--text-3);
+  background: transparent;
+  cursor: pointer;
+}
+
+.plugin-quick-add__priority-button:hover,
+.plugin-quick-add__priority-button[aria-expanded="true"] { color: var(--text-1); background: var(--color-white-a08); }
+
+.plugin-quick-add__priority-button--set { color: var(--color-accent); }
+
+.plugin-quick-add__priority-button:disabled { cursor: default; color: var(--text-3); background: transparent; }
+
+.plugin-quick-add__priority-button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+/* The menu reuses the sort menu's popover shape; narrower, four short items. */
+.plugin-quick-add__priority-menu { width: 120px; }
+
+/* Failure text under the input; the text stays for retry, so the reason sits right below.
+ * The form itself uses the todo page's `.todo-form` (todos/TodoNotebook.css). */
 .plugin-quick-add__error {
   margin: 2px 10px 0;
   color: var(--color-error-text);

@@ -5,7 +5,8 @@ import { useTranslation } from "../../i18n";
 import { TodoDatePicker } from "../todos/TodoDatePicker";
 import { runPluginAction } from "./api";
 import { pluginFailureDetail } from "./errors";
-import { PLUGIN_PRIORITY_FILTERS, type PluginPriority } from "./pluginPriority";
+import { PluginQuickAddPriority } from "./PluginQuickAddPriority";
+import type { PluginPriority } from "./pluginPriority";
 import "../todos/TodoNotebook.css";
 import "./PluginQuickAdd.css";
 
@@ -28,8 +29,7 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
  * republishes. A fixed day (the calendar's selected date) wins over the picker, and without
  * either the day is resolved at submit, so a window left open overnight does not add to the
  * previous day.
- */
-export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false }: {
+ */export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false }: {
   pluginId: string;
   date?: string;
   target: PluginQuickAddTarget;
@@ -82,7 +82,7 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
     <div className={className || undefined}>
       <p className="plugin-quick-add__target" id={targetId} data-tip={targetLabel}>{targetLabel}</p>
       <form
-        className={`todo-form${picksDate ? " todo-form--dated" : ""}`}
+        className={`todo-form plugin-quick-add__form${picksDate ? " todo-form--dated" : ""}`}
         onSubmit={(event) => {
           event.preventDefault();
           void add();
@@ -109,23 +109,7 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
           // the month opened from the calendar's bottom row.
           <TodoDatePicker value={chosenDate} today={today} disabled={busy} onChange={setChosenDate} popoverPlacement="fixed" />
         )}
-        <div className="plugin-quick-add__priority" role="group" aria-label={t.pickPriority}>
-          {PLUGIN_PRIORITY_FILTERS.map((level) => {
-            const active = priority === level;
-            return (
-              <button
-                key={level}
-                className={`plugin-tasks__date${active ? " plugin-tasks__date--active" : ""}`}
-                type="button"
-                aria-pressed={active}
-                disabled={busy}
-                onClick={() => setPriority(level)}
-              >
-                {t.priorities[level]}
-              </button>
-            );
-          })}
-        </div>
+        <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />
       </form>
       {error && <p className="plugin-quick-add__error" role="alert">{error}</p>}
     </div>
