@@ -30,7 +30,7 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
  * either the day is resolved at submit, so a window left open overnight does not add to the
  * previous day.
  */
-export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false, supportsPriority = false }: {
+export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false, explicitMetadata = false }: {
   pluginId: string;
   date?: string;
   target: PluginQuickAddTarget;
@@ -38,7 +38,8 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
   className?: string;
   /** False while the worker restarts: keep the draft, send nothing until the plugin is back. */
   disabled?: boolean;
-  supportsPriority?: boolean;
+  /** The peer supports the v2 handshake and needs both metadata segments explicit. */
+  explicitMetadata?: boolean;
 }) {
   const t = useTranslation().plugins;
   const targetId = useId();
@@ -62,10 +63,12 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
     }
     const day = date ?? chosenDate ?? today;
     const listPrefix = target.id && target.id !== "inbox" ? `list:${target.id}.` : "";
-    // With both fields explicit, even a title starting with `p:` or `list:` is unambiguous.
-    const metadata = supportsPriority
+    // An explicit `p:` and `list:` pair keeps a title starting with either prefix unambiguous.
+    // Legacy peers still receive the R35 form with the optional `p:` segment.
+    const legacyPriority = priority === "none" ? "" : `p:${PRIORITY_NUMBERS[priority]}.`;
+    const metadata = explicitMetadata
       ? `p:${PRIORITY_NUMBERS[priority]}.list:${target.id ?? "inbox"}.`
-      : listPrefix;
+      : `${legacyPriority}${listPrefix}`;
     setAdding(true);
     setError(null);
     try {
@@ -111,7 +114,7 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
           // the month opened from the calendar's bottom row.
           <TodoDatePicker value={chosenDate} today={today} disabled={busy} onChange={setChosenDate} popoverPlacement="fixed" />
         )}
-        {supportsPriority && <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />}
+        <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />
       </form>
       {error && <p className="plugin-quick-add__error" role="alert">{error}</p>}
     </div>

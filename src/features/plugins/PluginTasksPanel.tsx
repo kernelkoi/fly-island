@@ -214,7 +214,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
                   <PluginQuickAdd
                     pluginId={id}
                     target={addTarget}
-                    supportsPriority={composerPriority}
+                    explicitMetadata={composerPriority}
                     placeholder={t.plugins.addTaskFor(t.notebook.dayToday)}
                     disabled={!available}
                   />

@@ -79,6 +79,12 @@ const snapshot = {
   } },
   live,
 };
+export const setComposerPriority = async (supported: boolean) => {
+  const liveData = live.dida365 as { composerPriority?: boolean };
+  if (supported) liveData.composerPriority = true;
+  else delete liveData.composerPriority;
+  await refreshPlugins();
+};
 /** Move the plugin through a supervisor restart, as the host would publish it. */
 export async function setDidaStatus(status: string, stale: boolean) {
   live.dida365.status = status;

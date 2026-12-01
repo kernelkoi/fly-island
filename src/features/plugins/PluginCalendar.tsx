@@ -163,7 +163,7 @@ export function PluginCalendar({ pluginId, sessions, composer, composerPriority,
             pluginId={pluginId}
             date={selected}
             target={addTarget}
-            supportsPriority={composerPriority}
+            explicitMetadata={composerPriority}
             placeholder={t.plugins.addTaskFor(dayHeading(selected, today, t.notebook))}
             className="plugin-quick-add--calendar"
             disabled={!available}

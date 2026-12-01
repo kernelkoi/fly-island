@@ -50,6 +50,9 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
   const t = useTranslation().plugins;
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
+  // A delete that came back with an error: the row stays, and the keyboard has to go back to
+  // the button it came from once the button is clickable again.
+  const [failed, setFailed] = useState(false);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -78,6 +81,13 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
   useLayoutEffect(() => {
     if (placed) cancelRef.current?.focus({ preventScroll: true });
   }, [placed]);
+
+  // The button is disabled while the action runs, and a disabled button cannot take the focus.
+  // Once the failure is on screen the button is clickable again, so the keyboard goes back to
+  // the row it came from instead of falling to the document body.
+  useLayoutEffect(() => {
+    if (failed && !pending) buttonRef.current?.focus({ preventScroll: true });
+  }, [failed, pending]);
 
   const cancel = () => {
     setConfirming(false);
@@ -118,13 +128,19 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
   const run = () => {
     setConfirming(false);
     setPending(true);
+    setFailed(false);
     onError(null);
     // The prefix ends at the row's ids, so the action is the prefix's own namespace plus its
     // verb. The host only authorizes an action that starts with a declared prefix, and a
     // prefix always ends at a dot — hence the verb instead of stopping at the task id.
     void runPluginAction(pluginId, `${prefix}remove`)
       .then(() => onDeleted?.())
-      .catch((error) => onError(pluginFailureDetail(error, t) ?? String(error)))
+      .catch((error) => {
+        onError(pluginFailureDetail(error, t) ?? String(error));
+        // The confirmation just unmounted; the effect above puts the keyboard back on the row
+        // once the button is clickable again.
+        setFailed(true);
+      })
       .finally(() => setPending(false));
   };
   const label = confirming ? t.confirmDeleteTask(session.title) : t.deleteTask(session.title);

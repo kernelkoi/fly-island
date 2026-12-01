@@ -294,15 +294,14 @@ pub fn run_with_action_refresh(
                             Ok(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
                             Err((code, message)) => json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}}),
                         };
-                        let line = reply.to_string();
+                        let mut line = reply.to_string();
                         // The host's wire limit includes the terminating newline.
-                        if line.len() < MAX_LINE {
-                            send_line(&line)
-                        } else {
-                            send(json!({"jsonrpc":"2.0","id":id,"error":{
+                        if line.len() >= MAX_LINE {
+                            line = json!({"jsonrpc":"2.0","id":id,"error":{
                                 "code":-32000,"message":"Plugin action reply is too large"
-                            }}))
-                        }.map_err(|e| e.to_string())?;
+                            }}).to_string();
+                        }
+                        send_line(&line).map_err(|e| e.to_string())?;
                     }
                     _ => { send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Unknown method"}})).map_err(|e| e.to_string())?; }
                 }

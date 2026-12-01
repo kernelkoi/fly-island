@@ -481,7 +481,7 @@ create.<YYYY-MM-DD>.p:<1|3|5>.list:<清单id>.<标题>
 
 - 前两个点是有含义的分隔符，**标题里其余的点原样保留**；`p:` 与 `list:` 形式各多切一层（`p:` 在 `list:` 之前）。
 - 日期必须是合法 `YYYY-MM-DD`；标题 trim 后非空。
-- 插件继续读取以上旧格式。支持新版快添的宿主和插件用 `composerPriority` 协商后，固定发送 `create.<日期>.p:<0|1|3|5>.list:<清单 ID|inbox>.<标题>`。默认显式发送 `p:0.list:inbox.`，标题即使以 `p:` 或 `list:` 开头也原样保留；`inbox` 仍走滴答 API 的默认收集箱。非法档位保留草稿并报错。
+- 未协商的旧插件仍显示优先级按钮并沿用上面的 R35 格式（选「无」时省略 `p:` 段）；协商 `composerPriority` 的新宿主与新插件固定发送 `create.<日期>.p:<0|1|3|5>.list:<清单 ID|inbox>.<标题>`。默认显式发送 `p:0.list:inbox.`，标题即使以 `p:` 或 `list:` 开头也原样保留；`inbox` 仍走滴答 API 的默认收集箱。非法档位保留草稿并报错。
 - 新建一律是全天任务：`dueDate = "<日期>T00:00:00±HHMM"`（本机时区偏移，见 `local_offset` / `all_day_due`）、`isAllDay = true`。
 - 带 `list:<清单id>` 落到该清单；不带则落到收集箱。
 - 请求 body 一律带 `priority` 字段（服务方四档 0 / 1 / 3 / 5，选「无」发 0），格式单一。

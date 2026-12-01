@@ -1,6 +1,7 @@
 // The list filter's button and multi-select menu checks (R28), split out of plugin-tasks.tsx to
 // keep that page under the 400-line cap. The mock answers live in pluginTasksFixture.ts.
 import type { PluginPageText } from "../../src/i18n/sections/plugins";
+import { setComposerPriority } from "./pluginTasksFixture.ts";
 
 type Check = (condition: unknown, label: string) => void;
 
@@ -95,5 +96,18 @@ export async function verifyListMenu(
   await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
   await pickList(t.allLists);
   check(ctx.titles().length === 9, "回到全部后恢复所有行");
+  // A legacy composer without `composerPriority` still gets the R35 flag menu and the old
+  // format: the plugin that predates the v2 handshake reads `p:` and `list:` in that order.
+  await setComposerPriority(false);
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-tasks__add .plugin-quick-add__priority-button")!.click());
+  await wait();
+  await act(async () => [...document.querySelectorAll<HTMLElement>(".plugin-quick-add__priority-menu .plugin-sort-menu__item")]
+    .find((button) => button.querySelector(".plugin-sort-menu__label")?.textContent === t.priorities.low)!.click());
+  await wait();
+  await typeAndEnter(document.querySelector<HTMLInputElement>(".plugin-tasks__add input"), "旧版插件的活");
+  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.p:1.旧版插件的活`), "旧插件仍收到带档位的原格式快添动作");
+  await setComposerPriority(true);
+  await act(async () => document.querySelector<HTMLInputElement>(".plugin-tasks__add input")!.dispatchEvent(new Event("input", { bubbles: true })));
+  await wait();
   return pickList;
 }

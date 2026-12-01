@@ -53,6 +53,17 @@ export async function verifyTaskDetail(
   check(rowOf("今天要做的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick deletion failed with status 401",
     "删除失败在行内显示原因");
   check(!deleteOf("今天要做的活").hasAttribute("disabled"), "失败后删除按钮仍可点");
+  // A rejected delete keeps the row and must hand keyboard focus back to its trigger, not leave
+  // it on a confirmation that just unmounted (or fall back to the document body).
+  await act(async () => deleteOf("今天要做的活").click());
+  await wait();
+  const failTrigger = deleteOf("今天要做的活");
+  await act(async () => {
+    confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.focus();
+    confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click();
+  });
+  await wait();
+  check(failTrigger.isConnected && document.activeElement === failTrigger, "删除失败后焦点回到删除按钮");
   await act(async () => openOf("逾期的活").click());
   await wait();
   const card = document.querySelector(".plugin-detail-overlay");
