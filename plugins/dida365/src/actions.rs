@@ -3,7 +3,7 @@
 use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
-use crate::api::{complete_task, create_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_task_body, update_task_time, Api};
+use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_task_body, update_task_time, Api};
 use crate::model::{entry_from_task, now_millis, pretty_task_title, DetailCache, DoneEntry, PluginState, TaskEntry};
 use crate::poll::poll_ticktick;
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
@@ -411,6 +411,22 @@ pub(crate) fn handle(
     }
     if action_id.starts_with("reopen.") {
         return Err("Invalid TickTick reopen action".to_owned());
+    }
+    if let Some((project_id, task_id)) = parse_id_action(action_id, "delete.") {
+        delete_task(api, project_id, task_id)?;
+        // Forget the row from every place memory keeps it, so the republished snapshot drops it
+        // at once; the next poll no longer knows the id, so nothing reappears or re-verifies.
+        let key = format!("{project_id}:{task_id}");
+        state.last_open.remove(&key);
+        state.published.remove(&key);
+        state.done.retain(|entry| entry.key != key);
+        state.detail.remove(&key);
+        state.verify_misses.remove(&key);
+        publish(snapshot_from_memory(&state));
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("delete.") {
+        return Err("Invalid TickTick delete action".to_owned());
     }
     let Some((project_id, task_id)) = parse_id_action(action_id, "complete.") else {
         return Err("Unknown TickTick action".to_owned());

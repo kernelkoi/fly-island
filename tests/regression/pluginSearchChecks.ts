@@ -56,12 +56,12 @@ export async function verifyTaskSearch(
     "没有匹配时给出提示");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-tasks__filter-empty button")!.click());
   await wait();
-  check(titles().length === 8, "清除搜索恢复全部行");
+  check(titles().length === 7, "清除搜索恢复全部行（删除一条后的七行）");
   // The box's own clear button does the same.
   await typeQuery("逾期");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-tasks__search-clear")!.click());
   await wait();
-  check(titles().length === 8 && input().value === "", "输入框的清除按钮也恢复全部行");
+  check(titles().length === 7 && input().value === "", "输入框的清除按钮也恢复全部行");
   // Toggling the icon off folds the box away.
   await act(async () => toggle().click());
   await wait();
@@ -86,10 +86,11 @@ export async function verifyTaskSearch(
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
     .find((item) => item.querySelector(".plugin-list-menu__name")?.textContent === "工作")!.click());
   await wait();
-  await act(async () => document.querySelector(".plugin-list-menu")!
-    .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  // The pick keeps the menu open; Escape folds it without touching the pick.
+  await act(async () => listButton().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await wait();
-  check(titles().join("|") === "逾期的活|今天要做的活|已完成的活", "筛选到工作清单后只显示该清单的行");
+  check(!document.querySelector(".plugin-list-menu"), "Escape 收起清单菜单，筛选保持不变");
+  check(titles().join("|") === "逾期的活|今天要做的活", "筛选到工作清单后只显示该清单的行");
   await typeQuery("生活");
   check(titles().join("|") === "", "当前筛选作用域下搜不到别的清单的任务");
   // The empty state offers the widening instead of leaving "nothing" ambiguous.
@@ -124,5 +125,5 @@ export async function verifyTaskSearch(
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
     .find((item) => item.querySelector(".plugin-list-menu__name")?.textContent === t.allLists)!.click());
   await wait();
-  check(titles().length === 8, "回到全部清单后恢复全部行");
+  check(titles().length === 7, "回到全部清单后恢复全部行");
 }

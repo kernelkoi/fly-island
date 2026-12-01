@@ -95,6 +95,28 @@ pub(crate) fn complete_task(api: &Api<'_>, project_id: &str, task_id: &str) -> R
     Ok(())
 }
 
+/// Remove the task outright — the opposite door to `complete_task`: completion closes it for
+/// today and keeps the row, deletion takes it out of the provider for good. A 404/410 settles
+/// as success: the task is already gone, so a retry after a lost reply lands quietly instead of
+/// erroring over a deed already done.
+pub(crate) fn delete_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Result<(), String> {
+    let result = ureq::AgentBuilder::new().redirects(0).build()
+        .delete(&format!("{}/project/{project_id}/task/{task_id}", api.base))
+        .set("Authorization", &api.token_header())
+        .set("Accept", "application/json")
+        .timeout(Duration::from_secs(10))
+        .call();
+    match result {
+        Ok(response) if (200..300).contains(&response.status()) => Ok(()),
+        Err(ureq::Error::Status(404 | 410, _)) => Ok(()),
+        Err(ureq::Error::Status(status @ 400..=499, _)) if status != 408 => {
+            Err(format!("TickTick deletion failed with status {status}"))
+        }
+        // A timeout, lost response or upstream failure can follow a committed delete.
+        _ => Err("plugin_action_unconfirmed".to_owned()),
+    }
+}
+
 /// Undo a completion. The update endpoint needs the task's own id in the body as well as the
 /// project, otherwise it answers 404 and nothing changes.
 pub(crate) fn reopen_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Result<(), String> {

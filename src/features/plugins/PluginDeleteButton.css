@@ -1,0 +1,23 @@
+/* The row's delete button: the page's icon-button shape, tinted danger on hover so the
+   destruction reads as one before the click. In the detail popup's head it sits beside the
+   close button and takes that button's size. */
+
+.plugin-tasks__delete {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  align-self: start;
+  padding: 0;
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--corner-xs);
+  cursor: pointer;
+}
+
+.plugin-tasks__delete:hover:not(:disabled) { color: var(--color-danger); background: var(--color-white-a08); }
+.plugin-tasks__delete:disabled { opacity: 0.5; cursor: default; }
+.plugin-tasks__delete:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-detail__head .plugin-tasks__delete { width: 22px; height: 22px; }

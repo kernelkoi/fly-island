@@ -6,6 +6,7 @@ import { holdIslandPicker } from "../../lib/islandPicker";
 import { runPluginAction, type PluginSession } from "./api";
 import { pluginFailureDetail } from "./errors";
 import { detailBody, isChecklistDetail, parseTaskDetail, type PluginTaskDetail } from "./pluginDetailPayload";
+import { PluginDeleteButton } from "./PluginDeleteButton";
 import { PluginTooltips } from "./PluginTooltips";
 import "./PluginTaskDetail.css";
 
@@ -47,6 +48,7 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -140,12 +142,16 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
       <div className="plugin-detail" role="dialog" aria-modal="true" aria-label={t.detailTitle} aria-describedby={id}>
         <div className="plugin-detail__head">
           <span className="plugin-detail__title">{session.title}</span>
+          {/* Deleting from the detail is the clearer door: the user is looking at the task itself.
+              A confirmed delete republishes and the row is gone, so the popup closes with it. */}
+          <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} />
           <PluginTooltips>
             <button ref={closeRef} className="plugin-detail__close" type="button" aria-label={t.detailClose} data-tip={t.detailClose} onClick={onClose}>
               <X size={14} strokeWidth={2.2} aria-hidden="true" />
             </button>
           </PluginTooltips>
         </div>
+        {deleteError && <p className="plugin-detail__failed" role="alert">{deleteError}</p>}
         {failed ? (
           <p className="plugin-detail__failed" role="alert">{failed}</p>
         ) : !detail ? (

@@ -4,12 +4,14 @@ use crate::actions::{detail_payload, parse_create_action, parse_detail_action, p
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_priority,
-    task_bucket_for_due, DoneEntry, PluginState, TaskEntry,
+    task_bucket_for_due, DetailCache, DoneEntry, PluginState, TaskEntry,
 };
 use crate::poll::{verified_task, Verified};
 use crate::sessions::{append_done, build_sessions, done_row, snapshot_from_memory, ROW_CAP};
+use crate::tests::write_consistency::{run_action, Server};
 use chrono::{Duration, Local, NaiveDate};
 use fly_island_plugin_sdk::json;
+use std::cell::RefCell;
 
 fn open_task(id: &str, title: &str, due: Option<NaiveDate>, modified_at: i64) -> TaskEntry {
     TaskEntry {
@@ -264,9 +266,9 @@ fn due_actions_carry_a_day_or_a_clear_and_rows_declare_only_the_namespace() {
     }
     // The snapshot declares one namespace per editable field, not one id per possible day.
     let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP)[0];
-    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search.", "repeat.p1.t1.", "time.p1.t1."]));
-    // A done row only reads its detail and takes part in the page's search.
-    assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9.", "search."]));
+    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search.", "repeat.p1.t1.", "time.p1.t1.", "delete.p1.t1."]));
+    // A done row reads its detail, takes part in the page's search and can be deleted.
+    assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9.", "search.", "delete.p1.t9."]));
 }
 
 #[test]
@@ -384,4 +386,38 @@ fn reopen_actions_split_into_a_project_and_a_task() {
     assert_eq!(parse_id_action("reopen.p1", "reopen."), None);
     assert_eq!(parse_id_action("reopen..t9", "reopen."), None);
     assert_eq!(parse_id_action("complete.p1.t9", "reopen."), None);
+}
+
+#[test]
+fn a_delete_forgets_the_row_from_every_place_memory_keeps_it() {
+    let server = Server::new(|request| {
+        Some(if request == "DELETE /project/p1/task/t1" || request == "DELETE /project/p1/task/t2" { ("204 No Content", "") } else { ("503 Unavailable", "") })
+    });
+    let mut state = PluginState::default();
+    state.published.insert("p1:t1".into());
+    state.last_open.insert("p1:t1".into(), open_task("t1", "要删的活", None, 1));
+    state.done.push(done_entry("p1:t2", "做完也要删的活", now_millis()));
+    state.detail.insert("p1:t2".into(), DetailCache { payload: json!({"title": "做完也要删的活", "kind": "TEXT", "content": "正文", "desc": "", "items": []}), read_at: 1 });
+    state.verify_misses.insert("p1:t2".into(), 2);
+    let state = RefCell::new(state);
+    let (result, published) = run_action("delete.p1.t1", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    // The open row is gone from the republished snapshot, and the done group is untouched.
+    let published = published.expect("published snapshot");
+    assert!(!published["sessions"].as_array().unwrap().iter().any(|session| session["id"] == "p1:t1"));
+    assert!(published["sessions"].as_array().unwrap().iter().any(|session| session["id"] == "p1:t2"));
+    // The open row leaves every map behind; deleting a done row clears those places too.
+    let (result, published) = run_action("delete.p1.t2", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    let published = published.expect("published snapshot");
+    assert!(published["sessions"].as_array().is_none_or(Vec::is_empty));
+    assert!(state.borrow().last_open.is_empty() && state.borrow().done.is_empty()
+        && state.borrow().detail.is_empty() && state.borrow().verify_misses.is_empty());
+    // A task the provider already forgot settles as deleted rather than an error.
+    let gone = Server::new(|_| Some(("404 Not Found", "")));
+    let (result, _) = run_action("delete.p1.t3", &gone, &state);
+    assert_eq!(result, Ok(json!(true)));
+    // The memory row is not there, so the republish is a plain snapshot without it.
+    let (result, _) = run_action("delete.p1.t1", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
 }

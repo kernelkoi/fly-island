@@ -35,3 +35,9 @@ export const isChecklistDetail = (detail: PluginTaskDetail) => detail.kind === "
 
 /** The body text the popup shows: the kind decides which field the provider displays as the body. */
 export const detailBody = (detail: PluginTaskDetail) => (isChecklistDetail(detail) ? detail.desc : detail.content);
+
+/** The row's delete namespace, when the plugin declared one. Lives here beside the other
+ *  namespace lookups so both the row's button and the detail popup ask the same way. */
+export function deletePrefix(session: { id: string; actionPrefixes?: string[] }) {
+  return session.actionPrefixes?.find((prefix) => prefix === `delete.${session.id.replace(":", ".")}.`);
+}

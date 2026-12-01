@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
+import { PluginDeleteButton } from "./PluginDeleteButton";
 import { PluginFocusButton } from "./PluginFocusButton";
 import { PluginScheduleEditor } from "./PluginScheduleEditor";
 import { detailPrefix } from "./PluginTaskDetail";
@@ -110,28 +111,33 @@ export function TaskRow({ pluginId, session, locale, showList, focus, onOpenDeta
         )}
         {error && <span className="plugin-tasks__error" role="alert">{error}</span>}
       </div>
-      {!completed && (
-        <span className="plugin-tasks__actions">
-          {/* The schedule editor writes through the row's day / time / repeat namespaces; a row
-              without any of them (an older plugin build) simply does not draw the button. */}
-          <PluginScheduleEditor
-            pluginId={pluginId}
-            session={session}
-            onPendingChange={setEditingDate}
-            onError={setError}
-          />
-          {/* Starting a task is this side's own act: the provider's task is not written to. */}
-          <PluginFocusButton
-            title={session.title}
-            active={isFocused}
-            timer={isFocused ? focus.timer : null}
-            minutes={focus.minutesFor(pluginId, session.id)}
-            onToggle={() => focus.toggle(pluginId, session.id, session.title)}
-            onMinutesChange={(minutes) => focus.chooseMinutes(pluginId, session.id, minutes)}
-            onStartRound={(minutes) => focus.startRound(pluginId, session.id, session.title, minutes)}
-          />
-        </span>
-      )}
+      <span className="plugin-tasks__actions">
+        {/* Deleting removes the task outright, unlike the check that closes it for today; a row
+            without the namespace (an older plugin build) keeps no door to destruction. */}
+        <PluginDeleteButton pluginId={pluginId} session={session} onError={setError} />
+        {!completed && (
+          <>
+            {/* The schedule editor writes through the row's day / time / repeat namespaces; a row
+                without any of them (an older plugin build) simply does not draw the button. */}
+            <PluginScheduleEditor
+              pluginId={pluginId}
+              session={session}
+              onPendingChange={setEditingDate}
+              onError={setError}
+            />
+            {/* Starting a task is this side's own act: the provider's task is not written to. */}
+            <PluginFocusButton
+              title={session.title}
+              active={isFocused}
+              timer={isFocused ? focus.timer : null}
+              minutes={focus.minutesFor(pluginId, session.id)}
+              onToggle={() => focus.toggle(pluginId, session.id, session.title)}
+              onMinutesChange={(minutes) => focus.chooseMinutes(pluginId, session.id, minutes)}
+              onStartRound={(minutes) => focus.startRound(pluginId, session.id, session.title, minutes)}
+            />
+          </>
+        )}
+      </span>
     </div>
   );
 }

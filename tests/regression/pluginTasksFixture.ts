@@ -28,7 +28,9 @@ const session = (id: string, title: string, detail: string | null, status: strin
     repeatRule: repeat ? "RRULE:FREQ=DAILY" : null,
     repeatFrom: repeat ? "0" : null,
     status, updatedAt, action,
-    actionPrefixes: status === "completed" ? [`detail.${ids}.`, "search."] : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`],
+    actionPrefixes: status === "completed"
+      ? [`detail.${ids}.`, "search.", `delete.${ids}.`]
+      : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`],
     bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
 };
 // What the mock plugin answers for a row's `detail.fetch`. A CHECKLIST task describes itself in
@@ -117,6 +119,15 @@ mockIPC((command, payload) => {
       return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };
     }
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";
+    // One failing delete, so the row's and the popup's delete error paths can be verified.
+    if (action === "delete.p1.today") throw "TickTick deletion failed with status 401";
+    // A confirmed delete republishes without the row, as the plugin would.
+    if (action.startsWith("delete.")) {
+      const id = action.slice("delete.".length).replace(".", ":");
+      live.dida365.sessions = live.dida365.sessions.filter((session) => session.id !== id);
+      void refreshPlugins();
+      return true;
+    }
     // One failing time and one failing repeat write, so those editors' error paths are covered.
     if (action.startsWith("time.p1.today.")) throw "TickTick time update failed with status 500";
     if (action.startsWith("repeat.p1.today.")) throw "TickTick repeat update failed with status 500";

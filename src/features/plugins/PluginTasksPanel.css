@@ -66,7 +66,6 @@
 
 .plugin-tasks__clear-date:hover { text-decoration: underline; }
 .plugin-tasks__clear-date:focus-visible { outline: 2px solid var(--color-focus-ring); }
-
 /* Today's finished rows: kept apart from the open list so they read as history, not backlog. */
 .plugin-tasks__done {
   display: flex;
@@ -310,6 +309,13 @@
   grid-template-columns: 22px minmax(0, 1fr) auto;
 }
 
+/* The row's trailing controls: the schedule editor, the focus group and the delete button. */
+.plugin-tasks__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 /* The Start button of a plugin task: the built-in todo's pill, without its label. */
 .plugin-tasks__focus {
   min-width: 0;
@@ -321,7 +327,6 @@
 
 /* The round's countdown sits inside the button, so it needs a little more room. */
 .plugin-tasks__focus--active { padding: 0 6px 0 8px; }
-
 .plugin-tasks__focus--active .todo-countdown {
   font-size: calc(12px * var(--island-font-scale, 1));
   font-variant-numeric: tabular-nums;
@@ -381,7 +386,6 @@
   font-size: calc(11px * var(--island-font-scale, 1));
   line-height: 1.35;
 }
-
 /* A failed action keeps the row and says why, since nothing else changes on screen. */
 .plugin-tasks__error {
   color: var(--color-error-text);
@@ -475,9 +479,7 @@
 }
 
 .plugin-tasks__date:hover { color: var(--text-1); background: var(--color-white-a10); }
-
 .plugin-tasks__date--active { color: var(--text-1); background: var(--color-white-a16); font-weight: 600; }
-
 .plugin-tasks__date:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
 
 /* In the list view it sits under the view switch, in the page's own flow. */

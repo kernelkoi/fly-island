@@ -17,11 +17,25 @@ export async function verifyTaskDetail(
   const openOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__open")!;
   check(document.querySelectorAll(".plugin-tasks__open").length === 9, "每行的文字都是详情入口");
   check(openOf("逾期的活").getAttribute("aria-label") === t.taskDetail("逾期的活"), "详情入口有无障碍名称");
+  // Deleting (R37): every row declares the delete namespace, open and done alike.
+  const deleteOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__delete")!;
+  check(document.querySelectorAll(".plugin-tasks__delete").length === 9, "未完成和已完成的行都有删除按钮");
+  check(deleteOf("逾期的活").getAttribute("aria-label") === t.deleteTask("逾期的活"), "删除按钮有无障碍名称");
+  // A failed delete keeps the row and says why, like every other write on this page.
+  await act(async () => deleteOf("今天要做的活").click());
+  await wait();
+  check(ran.includes("dida365/delete.p1.today"), "删除把任务的两段 id 交给插件");
+  check(rowOf("今天要做的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick deletion failed with status 401",
+    "删除失败在行内显示原因");
+  check(!deleteOf("今天要做的活").hasAttribute("disabled"), "失败后删除按钮仍可点");
   await act(async () => openOf("逾期的活").click());
   await wait();
   const card = document.querySelector(".plugin-detail");
   check(card?.getAttribute("role") === "dialog" && card?.getAttribute("aria-label") === t.detailTitle, "点行文字弹出详情框");
   check(ran.includes("dida365/detail.p1.late.fetch"), "打开详情向插件发 fetch 动作");
+  // The popup's own delete sits beside the close button: same door, clearer context.
+  const popupDelete = card?.querySelector<HTMLButtonElement>(".plugin-detail__head .plugin-tasks__delete");
+  check(popupDelete?.getAttribute("aria-label") === t.deleteTask("逾期的活"), "详情框头部也有删除按钮");
   // An open row's body arrives in the editor (it declared a save namespace); done rows show plain text.
   check((card?.querySelector(".plugin-detail__input") as HTMLTextAreaElement | null)?.value === "逾期任务的正文", "详情框显示任务正文");
   // A pointerdown outside the card hides it, like the page's other floating panels.
@@ -133,7 +147,14 @@ export async function verifyTaskDetail(
   await wait();
   check(document.querySelector(".plugin-detail__text")?.textContent === "p1:done 的正文" && !document.querySelector(".plugin-detail__input"),
     "已完成行的详情只读，没有编辑框");
-  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
+  // A confirmed delete takes the row away: the mock drops it from the live snapshot, the way the
+  // plugin forgets the task from every map it keeps. "已完成的活" is only asserted before this
+  // module, so its disappearance breaks nothing that follows.
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__head .plugin-tasks__delete")!.click());
   await wait();
+  check(ran.includes("dida365/delete.p1.done"), "详情框里的删除把动作交给插件");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+  check(!rowOf("已完成的活"), "删除成功后那一行从列表里消失");
+  check(!document.querySelector(".plugin-detail"), "删除成功后详情框跟着收起");
   await verifyTaskSearch(check, t, ran, rowOf, act, wait);
 }

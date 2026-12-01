@@ -371,8 +371,9 @@ try {
     await pickSort(t.sortModes.priority.label);
     check(titles().slice(0, 6).join("|") === "逾期的活|重复的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活", "没有优先级时按优先级排序仍按到期日");
     await pickSort(t.sortModes.due.label);
-    check(titles().join("|") === "逾期的活|重复的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|刚完成的活|已完成的活|上次拉到的活",
-      "切回按到期日恢复默认顺序");
+    // 已完成的活 was deleted from the popup during the detail checks, so it no longer lines up here.
+    check(titles().join("|") === "逾期的活|重复的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|刚完成的活|上次拉到的活",
+      "切回按到期日恢复默认顺序（不含已删除的行）");
     // One list in view means grouping by list would reorder nothing, so the option is not offered.
     await pickList("工作");
     check((await openSort()).length === 3, "筛选到单个清单后菜单不再有按清单这一项");

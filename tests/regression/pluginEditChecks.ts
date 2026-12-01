@@ -32,8 +32,8 @@ export async function verifyTaskEdit(
     await act(async () => document.querySelector<HTMLButtonElement>(`.plugin-schedule-edit__popover [data-date="${day}"]`)!.click());
     await wait();
   };
-  check(document.querySelectorAll(".plugin-schedule-edit").length === 7, "每个未完成行都有一个日程编辑按钮");
-  check(!rowOf("已完成的活").querySelector(".plugin-schedule-edit"), "已完成行不提供日程编辑");
+  check(document.querySelectorAll(".plugin-tasks__row .plugin-schedule-edit").length === 7, "每个未完成行都有一个日程编辑按钮");
+  check(!rowOf("已完成的活")?.querySelector(".plugin-schedule-edit"), "已完成的活已删除，走不了日程编辑");
   check(scheduleButtonOf("逾期的活").getAttribute("aria-label") === t.scheduleEdit("逾期的活")
     && scheduleButtonOf("逾期的活").dataset.tip === t.scheduleHint, "日程按钮有无障碍名称和悬停说明");
   // Hints are the page's own (`data-tip` drawn at once), not the browser's delayed title bubble.

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-struct Server {
+pub(super) struct Server {
     base: String,
     requests: Arc<Mutex<Vec<String>>>,
     bodies: Arc<Mutex<Vec<String>>>,
@@ -16,7 +16,7 @@ struct Server {
 }
 
 impl Server {
-    fn new(reply: impl Fn(&str) -> Option<(&'static str, &'static str)> + Send + 'static) -> Self {
+    pub(super) fn new(reply: impl Fn(&str) -> Option<(&'static str, &'static str)> + Send + 'static) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -59,7 +59,7 @@ impl Server {
         Self { base, requests, bodies, thread: Some(thread) }
     }
 
-    fn api(&self) -> Api<'_> {
+    pub(super) fn api(&self) -> Api<'_> {
         Api { base: &self.base, token: "fake-test-token" }
     }
 
@@ -79,7 +79,7 @@ impl Drop for Server {
     }
 }
 
-fn run_action(action: &str, server: &Server, state: &RefCell<PluginState>) -> (Result<Value, String>, Option<Value>) {
+pub(super) fn run_action(action: &str, server: &Server, state: &RefCell<PluginState>) -> (Result<Value, String>, Option<Value>) {
     let mut published = None;
     let result = actions::handle(action, &server.api(), state, |value| published = Some(value));
     (result, published)
