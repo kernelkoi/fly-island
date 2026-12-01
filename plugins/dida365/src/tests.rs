@@ -133,6 +133,10 @@ fn create_action_keeps_dots_in_the_title_and_rejects_bad_dates() {
     assert_eq!(project_id, Some("p2"));
     assert_eq!(priority, 3);
     assert_eq!(title, "两条都有");
+    assert_eq!(parse_create_action("create.2026-11-17.p:0.list:inbox.p:5.周报"),
+        Some((date, None, 0, "p:5.周报")));
+    assert_eq!(parse_create_action("create.2026-11-17.p:0.list:inbox.list:p2.周报"),
+        Some((date, None, 0, "list:p2.周报")));
     // The form's "none" is an explicit zero; only 1/3/5 (and 0) are the provider's levels.
     assert_eq!(parse_create_action("create.2026-11-17.p:0.无档位的活").map(|(_, _, priority, _)| priority), Some(0));
     for bad in [
@@ -266,7 +270,7 @@ fn due_actions_carry_a_day_or_a_clear_and_rows_declare_only_the_namespace() {
     }
     // The snapshot declares one namespace per editable field, not one id per possible day.
     let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP)[0];
-    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search.", "repeat.p1.t1.", "time.p1.t1.", "delete.p1.t1."]));
+    assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search.", "repeat.p1.t1.", "time.p1.t1.", "delete.p1.t1.", "schedule.p1.t1."]));
     // A done row reads its detail, takes part in the page's search and can be deleted.
     assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9.", "search.", "delete.p1.t9."]));
 }

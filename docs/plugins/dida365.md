@@ -1,9 +1,9 @@
 # 滴答清单插件需求与开发文档
 
 > 适用范围：fly-island（Fly Island）滴答清单插件 `dida365`
-> 文档版本：v2.32（2026-12-01）
+> 文档版本：v2.34（2026-12-01）
 > 定位：**需求层冻结，适配层可变**。以后重写、换语言、跟上游插件平台升级，都以本文第 2、3 节的可见行为为准；第 6 节的平台适配细节可以随时替换。
-> 代码基线：插件 manifest `0.2.7`，宿主插件 API `apiVersion 1`。
+> 代码基线：插件 manifest `0.2.9`，宿主插件 API `apiVersion 1`。
 > 称谓说明：整篇叫「需求与开发文档」（产品需求 + 实现规格）；第 1 节是「项目概要」（背景、目标、范围），第 2 节才是「需求清单」（Requirements）。「项目概要」不承担逐条验收，别把两者混用。
 > 文件位置：`docs/plugins/dida365.md`（2026-11-18 从桌面移入仓库，仓库内只保留这一份插件文档）。
 
@@ -376,7 +376,7 @@
 - **授权**：`sync` 是 manifest 声明的动作（同 `test` 的授权方式，service.rs 的 `p.manifest.actions` 白名单），不依赖行级 `actionPrefixes`。
 - **边界**：未配置（`configured === false`）的插件块不显示按钮；插件不在 `running` 状态时按钮禁用；同步失败时行保持不变（轮询路径的 `stale` 机制兜底）；同步动作本身走宿主 16 秒通用 action 超时（非任务写操作）。
 - **验收**：在滴答客户端改一条任务标题 → 点同步 → ≤3 秒页面更新；点同步期间按钮禁用、图标旋转；未配置插件块无按钮；清空 token 后点同步 → 快照保留（stale 提示路径兜底）。
-- **落点**：`plugins/dida365/fly-island-plugin.json`（`sync` 动作，版本 `0.2.6`）、`plugins/dida365/src/actions.rs`（`sync` 分支调 `poll_ticktick`）、`src/features/plugins/PluginTasksPanel.tsx`（`syncing` 状态与工具栏按钮）、`PluginTasksPanel.css`（`.plugin-tasks__sync` 与旋转动画）、`src/i18n/sections/plugins.ts`（`syncNow` / `syncingNow`）、`tests/regression/plugin-tasks.tsx`（同步按钮检查）。
+- **落点**：`plugins/dida365/fly-island-plugin.json` 声明 `sync`，`actions.rs` 执行一轮 `poll_ticktick`，`main.rs` 将下一轮定时刷新排到一个间隔之后。搜索和详情读取不改变原刷新计划。同步按钮及等待状态位于 `src/features/plugins/PluginTasksToolbar.tsx`，由 `tests/regression/plugin-tasks.tsx` 覆盖。
 
 ### R33 日历视图也可打开详情框（2026-12-01）
 
@@ -481,7 +481,7 @@ create.<YYYY-MM-DD>.p:<1|3|5>.list:<清单id>.<标题>
 
 - 前两个点是有含义的分隔符，**标题里其余的点原样保留**；`p:` 与 `list:` 形式各多切一层（`p:` 在 `list:` 之前）。
 - 日期必须是合法 `YYYY-MM-DD`；标题 trim 后非空。
-- `p:` 段可选，取值只接受 `1`（低）、`3`（中）、`5`（高）；省略即优先级「无」（0）。其他取值整个动作报错（与非法日期同一处理，前端保留输入）。该段只由宿主的快添表单发送；「无」档位省略段、不发 `p:0`。
+- 插件继续读取以上旧格式。支持新版快添的宿主和插件用 `composerPriority` 协商后，固定发送 `create.<日期>.p:<0|1|3|5>.list:<清单 ID|inbox>.<标题>`。默认显式发送 `p:0.list:inbox.`，标题即使以 `p:` 或 `list:` 开头也原样保留；`inbox` 仍走滴答 API 的默认收集箱。非法档位保留草稿并报错。
 - 新建一律是全天任务：`dueDate = "<日期>T00:00:00±HHMM"`（本机时区偏移，见 `local_offset` / `all_day_due`）、`isAllDay = true`。
 - 带 `list:<清单id>` 落到该清单；不带则落到收集箱。
 - 请求 body 一律带 `priority` 字段（服务方四档 0 / 1 / 3 / 5，选「无」发 0），格式单一。
@@ -531,7 +531,7 @@ reopen.<清单id>.<任务id>     → POST /open/v1/task/{tid}  { id, projectId, 
 ### 4.9 时间与重复动作契约（R29 时间 + R30 重复）
 
 ```
-行声明前缀：actionPrefixes += ["time.<清单id>.<任务id>.", "repeat.<清单id>.<任务id>."]（只有未完成行；全行共 6 个前缀，R37 加了 `delete.` 后是 7 个，协议上限 8）
+行声明前缀：actionPrefixes += ["time.<清单id>.<任务id>.", "repeat.<清单id>.<任务id>."]（只有未完成行；加上删除与组合日程后共有 8 个前缀，达到协议上限）
 设置时刻：  time.<清单id>.<任务id>.<YYYY-MM-DD>.<HH:mm|allday>
 设置重复：  repeat.<清单id>.<任务id>.<0|1>:<RRULE|ERULE…>
 清除重复：  repeat.<清单id>.<任务id>.clear
@@ -541,6 +541,8 @@ reopen.<清单id>.<任务id>     → POST /open/v1/task/{tid}  { id, projectId, 
 - `repeat` 的规则是原始 RRULE / ERULE（上限 256 字符，必须以 `RRULE:` 或 `ERULE:` 开头），前导数字是锚点（`0` 到期日 / `1` 完成时间）。清除发 `repeatFlag: ""`——实测端点忽略 `null`（200 但不变，部分写和整对象写都一样），`""` 会被存储且读作「无重复」（与 content 的空串写正文相反）。
 - 成功后就地更新内存行（`modified_at = now_millis()`、清 `verify_misses`）并重发快照；失败透传插件错误原文，内存与页面都不变。
 - 请求体断言见 `plugins/dida365/src/tests/write_consistency.rs`（时刻 / 全天 / 设置 / 清除四种 body）。
+
+当一次保存同时调整日期或时刻与重复规则时，支持的任务行声明 `schedule.<清单id>.<任务id>.`。前端发送 `schedule.<清单id>.<任务id>.<日期>.<HH:mm|allday>.<锚点>:<规则>`，插件把字段合在一次任务更新中，服务方确认后共同发布。单字段动作及旧行兼容路径继续使用原来的前缀。
 
 ### 4.10 删除动作契约（R37）
 
@@ -552,6 +554,7 @@ reopen.<清单id>.<任务id>     → POST /open/v1/task/{tid}  { id, projectId, 
 - **动作 id 必须带自己的动词**：宿主只放行「以某行声明的前缀开头」的动作，而前缀必须以 `.` 结尾，所以 `delete.<清单id>.<任务id>` 不落在 `delete.<清单id>.<任务id>.` 里，宿主会直接回 `Unknown plugin action`。因此删除动作固定是 `<前缀> + remove`。
 - 写 `DELETE /open/v1/project/{pid}/task/{tid}`。**404 / 410 视为成功**（任务已经不在了，重试不会出错）；其余 4xx（408 除外）回 `TickTick deletion failed with status <码>`；超时、上游异常等拿不到确定结论的情况回 `plugin_action_unconfirmed`。
 - 成功后把该行从内存的每一处忘掉（`last_open` / `published` / `done` / `detail` / `verify_misses`）并立即重发快照，页面上的那一行随之消失；下一轮轮询不再认识这个 id，不会复活或再去复核。
+- 兼容的新宿主接收 `removedTaskIds`，即使任务所在清单当轮读取失败，也会保留其他旧行并排除刚删除的那一行。
 - 前端两道门：第一次点击只弹确认气泡（`Escape`、点气泡外、取消按钮、窗口失焦、岛屿收起都取消），确认后才发动作；失败时行内或弹框里显示插件错误原文，任务留在原位。
 
 ---
@@ -782,6 +785,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | v2.31 | 2026-12-01 | 新增 R35 快速添加可选优先级：快添输入行加优先级选择（初版四颗 chips 平铺，当日用户拍板改为旗帜按钮 + 四档菜单，不占行宽），动作格式扩展为 `create.<日期>[.p:1|3|5][.list:<id>].<标题>`（省略 `p:` 段行为不变），插件 `create_task` 的请求 body 一律带 `priority`（0 / 1 / 3 / 5）；创建响应缺 `priority` 时内存行按所选档位显示短标记，下一轮轮询以服务方为准；成功后档位复位。插件 `0.2.6` → `0.2.7`；插件单测 35 → 36（新增 `p:` 段解析与写侧请求体检查），插件页回归 212 → 220 检查。真实账号写测已做（2026-12-01：`priority: 3` 创建成功、provider 回显一致、测试任务已删除）。 |
 | v2.32 | 2026-12-01 | 新增 R36 日历视图行内改期：日历右栏的未完成行复用待办视图的日程按钮与浮层，改期 / 时刻 / 重复写同一批 `due.` / `time.` / `repeat.` 命名空间；失败时浮层保持打开、该行下方显示插件错误原文（`TodoDayRow` 新增可选 `error`），行落位不变；已完成行没有入口。插件端零改动（未完成行本就声明六个前缀）。行渲染拆到 `PluginCalendarRow.tsx`；日历改期检查从 `plugin-tasks.tsx` 拆到 `pluginCalendarChecks.ts`，插件页回归 220 → 239 检查。 |
 | v2.33 | 2026-12-01 | 新增 R37 删除任务：插件声明 `delete.<清单id>.<任务id>.` 前缀（未完成与已完成行都有），动作是 `delete.<清单id>.<任务id>.remove`，写 `DELETE /open/v1/project/{pid}/task/{tid}`（404 / 410 视为已删成功）；成功后把该行从内存各处忘掉并立即重发快照。前端行尾与详情框头部各一个垃圾桶按钮，第一次点击只弹确认气泡（Escape / 点外面 / 取消 / 失焦都取消），确认后才发动作。**动作 id 必须带自己的动词**：宿主只放行以已声明前缀开头的动作，而前缀必须以 `.` 结尾，所以 `delete.<pid>.<tid>` 会被宿主回 `Unknown plugin action` 拦下——这一点写进了 `4.10 动作契约`，回归页的 mock 也照宿主规则放行，两种写法现在都会被测到。插件 `0.2.7` → `0.2.8`；插件单测 37 → 38（新增删除动作 id 解析检查），插件页回归 239 → 255 检查。 |
+| v2.34 | 2026-12-01 | 修复详情删除确认的鼠标和键盘交互，以及部分清单读取失败时已删除任务重新出现的问题。搜索与详情读取保留原轮询计划，手动同步结束后重新计时。合并保存日期或时刻与重复规则的请求，明确快添标题边界，并限制服务方响应及 SDK 动作回包大小。插件 manifest 更新到 `0.2.9`。 |
 
 ---
 
@@ -847,6 +851,8 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | `src/features/plugins/PluginQuickAdd.css` | 57 | 快速添加的表单列、优先级旗帜按钮与菜单、行内错误样式 |
 | `src/features/plugins/PluginQuickAddPriority.tsx` | 145 | 快添的优先级选择：旗帜按钮与四档单选菜单（fixed 浮层，形制同排序菜单） |
 | `src/features/plugins/PluginCalendar.tsx` | 198 | 日历视图：月历、图例、右栏「N 条待办」与快速添加（跟随清单筛选）；行由 `PluginCalendarRow` 画，勾选的 pending / 错误与当天计数在这里统一管理 |
+| `src/features/plugins/PluginTasksToolbar.tsx` | — | 插件页工具栏、手动同步及其等待状态 |
+| `src/features/plugins/pluginTaskViewRows.ts` | — | 日历清单范围与待办的组合筛选和搜索 |
 | `src/features/plugins/PluginCalendarRow.tsx` | 76 | 日历的一天里的一行：勾选、详情入口、优先级短标记与日程按钮；改期由行自己管 pending 与错误，失败显示在行下方（R36） |
 | `src/features/plugins/PluginIcon.tsx` | 13 | `ticktick` → 官方 SVG |
 | `src/i18n/sections/plugins.ts` | 307 | 插件页中英文案（含图例、`addTaskFor` 占位、`titleTooLong`、到期详情、收集箱、三空态、`completedGroup` / `reopenTask`、`sortMode` / `sortModes`、`changeDueDate` / `noDueDate`） |

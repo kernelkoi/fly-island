@@ -52,8 +52,12 @@ pub fn notification(id: &str, source_id: &str, app_name: &str, icon: &str, title
 }
 
 pub fn send(value: Value) -> io::Result<()> {
+    send_line(&value.to_string())
+}
+
+fn send_line(line: &str) -> io::Result<()> {
     let mut out = io::stdout().lock();
-    writeln!(out, "{value}")?;
+    writeln!(out, "{line}")?;
     out.flush()
 }
 
@@ -214,7 +218,24 @@ pub fn decrypt_chromium_v10(key: &[u8], ciphertext: &[u8]) -> Result<String, Str
     String::from_utf8(plain).map_err(|e| e.to_string())
 }
 
-pub fn run(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Value, String>, mut action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+/// How an action changes the next scheduled poll.
+#[derive(Clone, Copy)]
+pub enum ActionRefresh {
+    KeepScheduled,
+    AfterInterval,
+    Now,
+}
+
+pub fn run(interval: Duration, poll: impl FnMut(&Value) -> Result<Value, String>, action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+    run_with_action_refresh(interval, poll, action, |_, _| ActionRefresh::Now)
+}
+
+pub fn run_with_action_refresh(
+    mut interval: Duration,
+    mut poll: impl FnMut(&Value) -> Result<Value, String>,
+    mut action: impl FnMut(&str, &Value) -> Result<Value, String>,
+    mut refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
+) -> Result<(), String> {
     struct RuntimeGuard;
     impl Drop for RuntimeGuard {
         fn drop(&mut self) { *publish_state() = PublishState::default(); }
@@ -259,15 +280,28 @@ pub fn run(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Value,
                             }
                             Some(None) => Err((-32602, "Invalid startByMs".into())),
                             _ => {
-                                next = Instant::now();
-                                action(params["id"].as_str().unwrap_or_default(), &settings)
-                                    .map_err(|message| (-32000, message))
+                                let action_id = params["id"].as_str().unwrap_or_default();
+                                let result = action(action_id, &settings);
+                                match refresh(action_id, &result) {
+                                    ActionRefresh::KeepScheduled => {}
+                                    ActionRefresh::AfterInterval => next = Instant::now() + interval,
+                                    ActionRefresh::Now => next = Instant::now(),
+                                }
+                                result.map_err(|message| (-32000, message))
                             }
                         };
-                        match result {
-                            Ok(result) => send(json!({"jsonrpc":"2.0","id":id,"result":result})),
-                            // The host shows the plugin's message and bounds the length.
-                            Err((code, message)) => send(json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})),
+                        let reply = match result {
+                            Ok(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
+                            Err((code, message)) => json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}}),
+                        };
+                        let line = reply.to_string();
+                        // The host's wire limit includes the terminating newline.
+                        if line.len() < MAX_LINE {
+                            send_line(&line)
+                        } else {
+                            send(json!({"jsonrpc":"2.0","id":id,"error":{
+                                "code":-32000,"message":"Plugin action reply is too large"
+                            }}))
                         }.map_err(|e| e.to_string())?;
                     }
                     _ => { send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Unknown method"}})).map_err(|e| e.to_string())?; }

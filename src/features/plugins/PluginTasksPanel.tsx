@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Bookmark, RefreshCw, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 import { TodoViewSwitch, type TodoView } from "../todos/TodoViewSwitch";
 import { PluginCalendar } from "./PluginCalendar";
@@ -7,27 +7,28 @@ import { PluginDateChips } from "./PluginDateChips";
 import { PluginPriorityChips } from "./PluginPriorityChips";
 import { PluginTaskDetail } from "./PluginTaskDetail";
 import { PluginTooltips } from "./PluginTooltips";
+import { PluginTasksToolbar } from "./PluginTasksToolbar";
+import { selectPluginTaskRows } from "./pluginTaskViewRows";
 import { PluginListFilter } from "./PluginListFilter";
 import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
 import { TaskRow } from "./PluginTaskRow";
-import { matchesDateFilter, type PluginDateFilter } from "./pluginDateFilter";
-import { runPluginAction } from "./api";
+import type { PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
-import { matchesPriorityFilter, pluginPriority, type PluginPriority } from "./pluginPriority";
-import { listKey, listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
+import { pluginPriority, type PluginPriority } from "./pluginPriority";
+import { listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { readViewDefault, sameViewDefault, writeViewDefault, type PluginViewDefault } from "./pluginViewDefault";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
 import { usePluginSearch } from "./usePluginSearch";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
 import { type PluginQuota, type PluginSession, type Localized } from "./api";
-import { refreshPlugins, usePlugins } from "./usePlugins";
+import { usePlugins } from "./usePlugins";
 import "./PluginTasksPanel.css";
 import "./PluginTasksPanelSearch.css";
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
-function PluginBlock({ id, name, quota, composer, sessions, stale, configured, available }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean }) {
+function PluginBlock({ id, name, quota, composer, composerPriority, sessions, stale, configured, available }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean }) {
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const t = useTranslation();
@@ -58,18 +59,6 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
     detailOpener.current = opener;
     setDetailFor(session);
   };
-  // A manual refresh in flight: the toolbar button spins and stays disabled until the plugin's
-  // fresh snapshot arrives, instead of firing overlapping full polls.
-  const [syncing, setSyncing] = useState(false);
-  const sync = async () => {
-    if (syncing || !available) return;
-    setSyncing(true);
-    try {
-      await runPluginAction(id, "sync");
-      await refreshPlugins();
-    } catch { /* The action's error reaches the row level; here a failed sync keeps the rows. */ }
-    finally { setSyncing(false); }
-  };
   const allDatesButton = useRef<HTMLButtonElement>(null);
   const today = getLocalDateString();
   const byList = pluginTaskLists(sessions, t.plugins.inbox);
@@ -87,24 +76,11 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const activeListName = activeList ? listName(activeList) : null;
   const addTarget = activeList?.id ? { id: activeList.id, name: listName(activeList) } : { id: null, name: t.plugins.inbox };
   const openTotal = sessions.filter((session) => session.status !== "completed").length;
-  const inList = picked.length === 0 ? sessions : sessions.filter((session) => picked.some((pick) => listKey(session) === pick.key));
-  const visible = dateFilter === "all" ? inList : inList.filter((session) => matchesDateFilter(session, dateFilter, today));
-  // The priority windows sit beside the date chips: a row passes when its level is any of the
-  // picked ones, and the whole chain "and"s with the list and date windows as before.
-  const inPriority = priorityFilter.length === 0
-    ? visible
-    : visible.filter((session) => matchesPriorityFilter(session, priorityFilter));
-  // The chips only carry weight when tasks have priorities; a plugin without any keeps them out.
+  const selectedKeys = pickedState.map((pick) => pick.key);
+  const { inList, shown, searching, emptyDateFilter } = selectPluginTaskRows(
+    sessions, { lists: selectedKeys, date: dateFilter, priorities: priorityFilter }, { query, matched, scope }, today,
+  );
   const priorityShown = sessions.some((session) => pluginPriority(session) !== "none") || priorityFilter.length > 0;
-  // The keyword narrows what the list, date and priority filters left: by the plugin's id answer
-  // when it has arrived for this exact query, by title alone until then. The "all lists" scope
-  // drops the filters from the chain instead, so a match outside the picked lists stays on screen.
-  const keyword = query.trim().toLowerCase();
-  const searching = keyword !== "";
-  const searchBase = scope === "all" ? sessions : inPriority;
-  const shown = matched && matched.q === query.trim()
-    ? searchBase.filter((session) => matched.keys.has(session.id))
-    : searching ? searchBase.filter((session) => session.title.toLowerCase().includes(keyword)) : searchBase;
   const hasDateFilter = dateFilter !== "all" || sessions.some((session) => session.due);
   // Grouping by list only reorders rows while several lists are on screen; with one list picked it
   // would do nothing, so the menu leaves it out and a stale pick falls back to the default order.
@@ -114,7 +90,6 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   // repeating its name on every row is noise next to the filter button that already says it. An
   // all-lists search is that case's opposite: every row must say where it came from.
   const showList = scope === "all" && searching || picked.length !== 1 && lists.length > 1;
-  const emptyDateFilter = dateFilter !== "all" && inPriority.length === 0;
   const emptySearch = searching && shown.length === 0;
   const done = shown.filter((session) => session.status === "completed").length;
   // Finished rows leave the open list but stay visible in a group of their own at the bottom, so a
@@ -133,69 +108,34 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const currentView: PluginViewDefault = {
     view,
     dateFilter,
-    lists: pickedState.map((pick) => pick.key),
+    lists: selectedKeys,
     priorities: priorityFilter,
   };
   const isDefault = savedView !== null && sameViewDefault(currentView, savedView);
   return (
     <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[pluginLocale]}>
-      <div className="plugin-tasks__toolbar">
-        <TodoViewSwitch pageMode={view} onSelect={setView} views={["today", "calendar"]} />
-        <div className="plugin-tasks__aside">
-          {quota.length > 0 && <PluginQuotaRings items={quota} />}
-          {/* A manual pull: the full refresh runs at once instead of waiting out the interval.
-              Edits made here already POST straight through, so this button is for bringing in
-              changes made on other devices. */}
-          {configured && (
-            <button
-              className="plugin-tasks__sync"
-              type="button"
-              disabled={!available || syncing}
-              aria-label={syncing ? t.plugins.syncingNow : t.plugins.syncNow}
-              data-tip={syncing ? t.plugins.syncingNow : t.plugins.syncNow}
-              onClick={() => { void sync(); }}
-            >
-              <RefreshCw size={14} strokeWidth={2.2} aria-hidden="true" className={syncing ? "plugin-tasks__sync-icon--spin" : undefined} />
-            </button>
-          )}
-          {/* The bookmark turns the filters on screen — view, date, lists, priorities — into what
-              this page opens with; clicking again clears it and restores the factory view. */}
-          {configured && sessions.length > 0 && (
-            <button
-              className="plugin-tasks__view-default"
-              type="button"
-              aria-pressed={isDefault}
-              aria-label={isDefault ? t.plugins.savedViewDefault : t.plugins.saveViewDefault}
-              data-tip={isDefault ? t.plugins.savedViewDefault : t.plugins.saveViewDefault}
-              onClick={() => {
-                const next = isDefault ? null : currentView;
-                writeViewDefault(id, next);
-                setSavedView(next);
-              }}
-            >
-              <Bookmark size={14} strokeWidth={2.2} fill={isDefault ? "currentColor" : "none"} aria-hidden="true" />
-            </button>
-          )}
-          {/* The search toggle sits between the view switch and the list filter; the input row
-              appears under the toolbar only while it is on. */}
-          {configured && sessions.length > 0 && (
-            <button
-              className="plugin-tasks__search-toggle"
-              type="button"
-              aria-pressed={searchOpen}
-              aria-label={t.plugins.searchToggle}
-              data-tip={t.plugins.searchToggle}
-              onClick={toggleSearch}
-            >
-              <Search size={14} strokeWidth={2.2} aria-hidden="true" />
-            </button>
-          )}
+      <PluginTasksToolbar
+        pluginId={id}
+        viewSwitch={<TodoViewSwitch pageMode={view} onSelect={setView} views={["today", "calendar"]} />}
+        quota={quota.length > 0 ? <PluginQuotaRings items={quota} /> : null}
+        configured={configured}
+        available={available}
+        bookmark={configured && sessions.length > 0 ? {
+          saved: isDefault,
+          toggle: () => {
+            const next = isDefault ? null : currentView;
+            writeViewDefault(id, next);
+            setSavedView(next);
+          },
+        } : undefined}
+        search={configured && sessions.length > 0 ? { open: searchOpen, toggle: toggleSearch } : undefined}
+      >
           {configured && (lists.length > 1 || pickedState.length > 0) && (
             <PluginListFilter
               lists={lists}
               listName={listName}
               total={openTotal}
-              selected={pickedState.map((pick) => pick.key)}
+              selected={selectedKeys}
               onChange={setListKeys}
             />
           )}
@@ -208,8 +148,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
               <span aria-hidden="true">{done}/{shown.length}</span>
             </span>
           )}
-        </div>
-      </div>
+      </PluginTasksToolbar>
       {!configured ? (
         // Secrets still unset: point the way to Settings instead of an empty task list.
         <p className="plugin-tasks__empty">{t.plugins.notConfigured}</p>
@@ -222,7 +161,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           {isCalendar ? (
             // The calendar follows the list filter so quick add lands in it too; the date chips
             // belong to the list — the month grid is already a view of every day.
-            <PluginCalendar pluginId={id} sessions={inList} composer={composer} addTarget={addTarget} available={available} onOpenDetail={openDetail} />
+            <PluginCalendar pluginId={id} sessions={inList} composer={composer} composerPriority={composerPriority} addTarget={addTarget} available={available} onOpenDetail={openDetail} />
           ) : (
             <>
               {/* The search narrows the rows below it like the date chips do, and composes with
@@ -275,6 +214,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                   <PluginQuickAdd
                     pluginId={id}
                     target={addTarget}
+                    supportsPriority={composerPriority}
                     placeholder={t.plugins.addTaskFor(t.notebook.dayToday)}
                     disabled={!available}
                   />
@@ -353,14 +293,14 @@ export function PluginTasksPanel(): ReactNode {
       if (!live || (live.status !== "running" && !recovering && !booting)) return [];
       const hasContent = live.sessions.length > 0 || live.quota.length > 0 || live.composer === true;
       if (!hasContent && (!live.stale || booting) && live.settingsConfigured !== false) return [];
-      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running" }];
+      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running" }];
     });
   return (
     <PluginTooltips>
       <div className="plugin-tasks">
         {plugins.length === 0
           ? <p className="plugin-tasks__empty">{t.empty}</p>
-          : plugins.map((p) => <PluginBlock key={p.id} id={p.id} name={p.name} quota={p.quota} composer={p.composer} sessions={p.sessions} stale={p.stale} configured={p.configured} available={p.available} />)}
+          : plugins.map((p) => <PluginBlock key={p.id} {...p} />)}
       </div>
     </PluginTooltips>
   );

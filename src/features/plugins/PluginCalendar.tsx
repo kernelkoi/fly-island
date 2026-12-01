@@ -17,11 +17,12 @@ import "../todos/calendar-marks/calendar-marks.css";
 type CalendarItem = CalendarTodo & { session: PluginSession };
 
 /** The month beside the chosen day's tasks, using the todo page's own calendar parts. */
-export function PluginCalendar({ pluginId, sessions, composer, addTarget, available, onOpenDetail }: {
+export function PluginCalendar({ pluginId, sessions, composer, composerPriority, addTarget, available, onOpenDetail }: {
   pluginId: string;
   sessions: PluginSession[];
   /** Whether the plugin accepts `create.<day>.<title>` actions for new tasks. */
   composer: boolean;
+  composerPriority: boolean;
   addTarget: PluginQuickAddTarget;
   /** False while the worker is restarting: the box stays, but sends nothing until it is back. */
   available: boolean;
@@ -162,6 +163,7 @@ export function PluginCalendar({ pluginId, sessions, composer, addTarget, availa
             pluginId={pluginId}
             date={selected}
             target={addTarget}
+            supportsPriority={composerPriority}
             placeholder={t.plugins.addTaskFor(dayHeading(selected, today, t.notebook))}
             className="plugin-quick-add--calendar"
             disabled={!available}

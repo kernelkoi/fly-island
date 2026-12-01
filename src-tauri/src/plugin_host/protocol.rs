@@ -19,6 +19,8 @@ pub struct Contributions {
     /// The plugin can turn a `create.<YYYY-MM-DD>.<title>` action into a new row.
     #[serde(default)]
     pub composer: bool,
+    #[serde(default, rename = "composerPriority", skip_serializing_if = "is_false")]
+    pub composer_priority: bool,
     /// The rows are the last successful snapshot: the refresh that produced them failed, so
     /// the UI shows them with a failure note instead of mistaking them for fresh.
     #[serde(default)]
@@ -28,7 +30,12 @@ pub struct Contributions {
     /// restarted plugin has no memory of. Wire-only; older hosts reject the field.
     #[serde(default, rename = "failedTaskLists")]
     pub failed_task_lists: Vec<String>,
+    /// Confirmed deletions excluded from failed-list carryover. Wire-only.
+    #[serde(default, rename = "removedTaskIds", skip_serializing)]
+    pub removed_task_ids: Vec<String>,
 }
+
+fn is_false(value: &bool) -> bool { !value }
 
 /// What a plugin's island page shows. The host draws it with its own components: no HTML,
 /// no styles and no images come from the plugin.
@@ -211,7 +218,11 @@ pub fn parse_publish(line: &str, manifest: &Manifest) -> Result<Option<Contribut
         // could not read, and the host matches them against rows it already has.
         || c.failed_task_lists.len() > 200
         || c.failed_task_lists.iter().any(|list| !text(list) || list.is_empty())
-        || !unique(c.failed_task_lists.iter().map(String::as_str).collect()) {
+        || !unique(c.failed_task_lists.iter().map(String::as_str).collect())
+        || c.removed_task_ids.len() > 200
+        || c.removed_task_ids.iter().any(|id| !text(id))
+        || !unique(c.removed_task_ids.iter().map(String::as_str).collect())
+        || (c.composer_priority && !c.composer) {
         return Err("Invalid contribution fields".into());
     }
     if let Some(panel) = &c.panel {

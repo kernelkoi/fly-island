@@ -96,7 +96,7 @@ try {
     const dayDetailOf = (title: string) => dayRowOf(title).querySelector<HTMLButtonElement>(".todo-day-row__title--button")!;
     check(dayDetailOf("今天要做的活").getAttribute("aria-label") === t.taskDetail("今天要做的活"), "日历的详情入口有无障碍名称");
     await act(async () => dayDetailOf("今天要做的活").click()); await wait();
-    check(document.querySelector(".plugin-detail")?.getAttribute("aria-label") === t.detailTitle, "在日历里点行文字弹出详情框");
+    check(document.querySelector('.plugin-detail-overlay[role="dialog"]')?.getAttribute("aria-label") === t.detailTitle, "在日历里点行文字弹出详情框");
     check(ran.includes("dida365/detail.p1.today.fetch"), "日历里的详情同样向插件发 fetch 动作");
     check((document.querySelector(".plugin-detail__input") as HTMLTextAreaElement | null)?.value === "p1:today 的正文",
       "日历里的详情显示任务正文");
@@ -107,7 +107,7 @@ try {
     check(addInput?.placeholder === t.addTaskFor(dayToday), "右栏底部有快速添加输入框");
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     await act(async () => {
-      setter.call(addInput, "买牛奶");
+      setter.call(addInput, "p:5.买牛奶");
       addInput!.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await wait();
@@ -115,7 +115,7 @@ try {
       addInput!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.买牛奶`), "回车把标题和选中日期交给插件");
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:0.list:inbox.p:5.买牛奶`), "回车把标题和选中日期交给插件");
     check(addInput?.value === "", "添加成功后清空输入框");
     // R35: the priority picker inside the input row. One flag button opens a four-level menu;
     // a pick rides the action as p:5 between the day and the title, and resets to "none" once
@@ -146,7 +146,7 @@ try {
       addInput!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:5.带优先级的活`), "选了高优先级后动作带 p:5 段");
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:5.list:inbox.带优先级的活`), "选了高优先级后动作带 p:5 段");
     check(priorityButton.getAttribute("aria-label") === t.pickPriority(t.priorities.none)
       && !priorityButton.classList.contains("plugin-quick-add__priority-button--set"), "添加成功后档位复位为「无」");
     // Escape closes the menu without changing the pick, and returns focus to the flag.
@@ -161,6 +161,8 @@ try {
     const listAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
     check(document.querySelectorAll(".plugin-tasks__add input").length === 2,
       "没有任务但声明 composer 的插件也显示添加框");
+    check(!document.querySelector('[aria-label="emptyTodo"] .plugin-quick-add__priority-button'),
+      "旧 composer 插件没有优先级控件");
     check(listAdd?.placeholder === t.addTaskFor(dayToday), "待办视图也有快速添加输入框");
     check(getComputedStyle(document.querySelector(".plugin-tasks__add")!).position !== "sticky",
       "快速添加不再固定在页面底部，不遮挡任务行");
@@ -173,7 +175,7 @@ try {
       listAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.写周报`), "待办页回车把标题和今天交给插件");
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:0.list:inbox.写周报`), "待办页回车把标题和今天交给插件");
     check(listAdd?.value === "", "待办页添加成功后清空输入框");
     // The list view's box has the same picker; a picked level rides the action there too.
     const listPriorityButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__add .plugin-quick-add__priority-button")!;
@@ -191,7 +193,7 @@ try {
       listAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:1.低优先级快添`), "待办页快添动作带选中的低优先级段");
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:1.list:inbox.低优先级快添`), "待办页快添动作带选中的低优先级段");
     check(listPriorityButton.getAttribute("aria-label") === t.pickPriority(t.priorities.none)
       && !listPriorityButton.classList.contains("plugin-quick-add__priority-button--set"), "待办页添加成功后档位复位");
     // The list filter's button and multi-select menu: the checks (and the pickList helper the
@@ -224,7 +226,7 @@ try {
       failAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.失败添加`), "失败的动作也送到了插件");
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:0.list:inbox.失败添加`), "失败的动作也送到了插件");
     check(failAdd?.value === "失败添加", "添加失败后输入保留");
     check(document.querySelector(".plugin-tasks__add .plugin-quick-add__error")?.textContent === "TickTick create failed with status 500",
       "添加失败在输入框下显示行内错误");

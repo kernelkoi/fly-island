@@ -62,6 +62,15 @@ export async function verifyCalendarEdit(
   check(rowOf("今天要做的活").querySelector(".todo-day-row__error")?.textContent === "TickTick due date update failed with status 500",
     "日历里改期失败在原行显示插件错误原文");
   check(popover() !== null, "失败后浮层保持打开，便于重试");
+  await act(async () => popover()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__kind")!.click());
+  await wait();
+  const beforeCombined = ran.length;
+  await act(async () => popover()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!.click());
+  await wait();
+  check(ran.length === beforeCombined + 1 && ran[ran.length - 1]?.startsWith(`dida365/schedule.p1.today.${dayFromNow(1)}.allday.0:RRULE:`),
+    "同时改日期与重复只发一个日程动作");
+  check(popover() !== null && rowOf("今天要做的活").querySelector(".todo-day-row__error")?.textContent === "TickTick schedule update failed with status 401",
+    "组合日程请求失败时保留原行、浮层和错误");
   await closePopover();
   check(!popover(), "点浮层外收起");
 

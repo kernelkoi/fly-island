@@ -94,7 +94,7 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
       if (!cardRef.current?.contains(event.target as Node)) onClose();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !cardRef.current?.querySelector(".plugin-delete-confirm")) {
         event.stopPropagation();
         onClose();
       }
@@ -138,13 +138,13 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
   const items = detail ? detail.items : [];
   const dirty = savePrefix !== undefined && draft !== body;
   return createPortal(
-    <div className="plugin-detail-overlay" ref={cardRef}>
-      <div className="plugin-detail" role="dialog" aria-modal="true" aria-label={t.detailTitle} aria-describedby={id}>
+    <div className="plugin-detail-overlay" ref={cardRef} role="dialog" aria-modal="true" aria-label={t.detailTitle} aria-describedby={id}>
+      <div className="plugin-detail">
         <div className="plugin-detail__head">
           <span className="plugin-detail__title">{session.title}</span>
           {/* Deleting from the detail is the clearer door: the user is looking at the task itself.
               A confirmed delete republishes and the row is gone, so the popup closes with it. */}
-          <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} tooltips={false} />
+          <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} tooltips={false} confirmationContainer={cardRef} />
           <PluginTooltips>
             <button ref={closeRef} className="plugin-detail__close" type="button" aria-label={t.detailClose} data-tip={t.detailClose} onClick={onClose}>
               <X size={14} strokeWidth={2.2} aria-hidden="true" />

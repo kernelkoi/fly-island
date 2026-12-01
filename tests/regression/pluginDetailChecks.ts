@@ -55,7 +55,7 @@ export async function verifyTaskDetail(
   check(!deleteOf("今天要做的活").hasAttribute("disabled"), "失败后删除按钮仍可点");
   await act(async () => openOf("逾期的活").click());
   await wait();
-  const card = document.querySelector(".plugin-detail");
+  const card = document.querySelector(".plugin-detail-overlay");
   check(card?.getAttribute("role") === "dialog" && card?.getAttribute("aria-label") === t.detailTitle, "点行文字弹出详情框");
   check(ran.includes("dida365/detail.p1.late.fetch"), "打开详情向插件发 fetch 动作");
   // The popup's own delete sits beside the close button: same door, clearer context.
@@ -178,7 +178,21 @@ export async function verifyTaskDetail(
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__head .plugin-tasks__delete")!.click());
   await wait();
   check(!ran.includes("dida365/delete.p1.done.remove"), "详情框第一次点也只弹确认，不立即删");
-  await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click());
+  const deleteInDetail = () => document.querySelector<HTMLButtonElement>(".plugin-detail__head .plugin-tasks__delete")!;
+  const cancelButton = confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__cancel")!;
+  check(document.activeElement === cancelButton, "详情删除气泡打开后焦点先落在取消键");
+  await act(async () => cancelButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await wait();
+  check(!confirm() && document.activeElement === deleteInDetail(), "Escape 只关闭确认气泡并把焦点还给详情删除按钮");
+  await act(async () => deleteInDetail().click());
+  await wait();
+  const confirmButton = confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!;
+  await act(async () => {
+    confirmButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    confirmButton.focus();
+  });
+  check(confirmButton.isConnected && document.activeElement === confirmButton, "详情确认气泡接收鼠标和键盘焦点时详情保持打开");
+  await act(async () => confirmButton.click());
   await wait();
   check(ran.includes("dida365/delete.p1.done.remove"), "详情框里的删除把动作交给插件");
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });

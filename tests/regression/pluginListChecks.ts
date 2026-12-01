@@ -86,12 +86,12 @@ export async function verifyListMenu(
   };
   const filterAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
   await typeAndEnter(filterAdd, "整理周报");
-  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.list:p2.整理周报`), "筛选清单后添加目标跟随该清单");
+  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.p:0.list:p2.整理周报`), "筛选清单后添加目标跟随该清单");
   // The calendar's quick add follows the same list filter as the rows.
   await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="calendar"]')!.click()); await wait();
   const calendarAdd = document.querySelector<HTMLInputElement>(".plugin-quick-add--calendar input");
   await typeAndEnter(calendarAdd, "整理日历项");
-  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.list:p2.整理日历项`), "日历右栏快速添加也跟随清单筛选");
+  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.p:0.list:p2.整理日历项`), "日历右栏快速添加也跟随清单筛选");
   await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
   await pickList(t.allLists);
   check(ctx.titles().length === 9, "回到全部后恢复所有行");

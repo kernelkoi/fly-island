@@ -124,6 +124,7 @@ impl Host {
         // Reserved host capability: the plugin may name lists it could not read, and this host
         // will carry their last confirmed rows itself. Not a user setting and never persisted.
         settings["_host-failed-task-lists"] = json!(true);
+        settings["_host-task-actions-v2"] = json!(true);
         let hosted_breaks = crate::eye_care::supports_host_windows(&p.manifest);
         if hosted_breaks { settings["_host-eye-care-windows"] = json!(true); }
         let break_language_english = settings["language"] == "en";

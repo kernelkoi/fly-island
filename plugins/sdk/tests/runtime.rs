@@ -1,4 +1,4 @@
-use fly_island_plugin_sdk::{json, publish, run, session, stale, Value};
+use fly_island_plugin_sdk::{json, publish, run, run_with_action_refresh, session, stale, ActionRefresh, Value};
 use std::{
     io::Write,
     process::{Command, Stdio},
@@ -13,34 +13,48 @@ fn snapshot(id: &str) -> Value {
 
 #[test]
 fn stdio_child() {
-    if std::env::var_os(CHILD_ENV).is_none() {
-        return;
-    }
+    let Ok(mode) = std::env::var(CHILD_ENV) else { return; };
     let mut first_poll = true;
-    run(
-        Duration::from_secs(3600),
-        |_| {
+    let poll = |_: &Value| {
             if std::mem::take(&mut first_poll) {
                 Ok(snapshot("poll"))
             } else {
                 Err("test refresh failure".into())
             }
-        },
-        |id, _| {
+    };
+    let action = |id: &str, _: &Value| {
             publish(snapshot(id)).map_err(|error| error.to_string())?;
             if id == "write" {
                 publish(stale(snapshot("stale-action"))).map_err(|error| error.to_string())?;
             }
+            if id == "oversized" {
+                return Ok(json!("长".repeat(100_000)));
+            }
+            if id == "oversized-error" {
+                return Err("长".repeat(100_000));
+            }
             Ok(json!(id))
-        },
-    )
-    .unwrap();
+    };
+    let interval = Duration::from_secs(3600);
+    if mode == "policy" {
+        run_with_action_refresh(interval, poll, action, |id, _| match id {
+            "search.example" => ActionRefresh::KeepScheduled,
+            "sync" => ActionRefresh::AfterInterval,
+            _ => ActionRefresh::Now,
+        }).unwrap();
+    } else {
+        run(interval, poll, action).unwrap();
+    }
 }
 
 fn exchange(actions: &[Value]) -> Vec<Value> {
+    exchange_with_mode(actions, "legacy")
+}
+
+fn exchange_with_mode(actions: &[Value], mode: &str) -> Vec<Value> {
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "stdio_child", "--nocapture"])
-        .env(CHILD_ENV, "1")
+        .env(CHILD_ENV, mode)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -152,4 +166,27 @@ fn failed_poll_resends_latest_fresh_action_publish() {
             ("write", true),
         ]
     );
+}
+
+#[test]
+fn configured_actions_can_keep_or_reset_the_poll_deadline() {
+    let messages = exchange_with_mode(&[
+        json!({"id":"search.example"}), json!({"id":"sync"}), json!({"id":"write"}),
+    ], "policy");
+    assert_eq!(published(&messages), vec![
+        ("poll", false), ("search.example", false), ("sync", false),
+        ("write", false), ("stale-action", true), ("write", true),
+    ]);
+}
+
+#[test]
+fn oversized_action_reply_returns_an_error_and_keeps_the_connection_open() {
+    let messages = exchange(&[
+        json!({"id":"oversized"}), json!({"id":"oversized-error"}), json!({"id":"next"}),
+    ]);
+    for id in [1, 2] {
+        let message = reply(&messages, id)["error"]["message"].as_str().unwrap();
+        assert!(message.len() < 300, "unexpected error size: {}", message.len());
+    }
+    assert_eq!(reply(&messages, 3)["result"], "next");
 }

@@ -16,7 +16,7 @@ function declaredPrefixes(session: PluginSession) {
   const prefixes = session.actionPrefixes ?? [];
   const id = session.id.replace(":", ".");
   const find = (kind: string) => prefixes.find((prefix) => prefix === `${kind}.${id}.`) ?? null;
-  return { due: find("due"), time: find("time"), repeat: find("repeat") };
+  return { due: find("due"), time: find("time"), repeat: find("repeat"), schedule: find("schedule") };
 }
 
 /** The actions one save writes, in order: the day (with its time, once touched), then the
@@ -30,9 +30,15 @@ function collectActions(
   prefixes: ReturnType<typeof declaredPrefixes>,
   state: { date: string | null; allDay: boolean; time: string; timeTouched: boolean; repeatTouched: boolean; anchor: string; rule: string | null; due: string | null },
 ) {
+  const repeat = state.repeatTouched && state.rule ? `${state.anchor}:${state.rule}` : null;
+  const changesTime = Boolean(prefixes.time && state.timeTouched);
+  if (changesTime && (!state.date || (!state.allDay && !state.time))) return [];
+  if (prefixes.schedule && repeat && state.date && (state.date !== state.due || changesTime)) {
+    const time = changesTime && !state.allDay ? state.time : "allday";
+    return [`${prefixes.schedule}${state.date}.${time}.${repeat}`];
+  }
   const actions: string[] = [];
   if (prefixes.time && state.timeTouched) {
-    if (!state.date || (!state.allDay && !state.time)) return [];
     actions.push(`${prefixes.time}${state.date}.${state.allDay ? "allday" : state.time}`);
   } else if (state.date !== state.due && state.date !== null) {
     if (prefixes.due) actions.push(`${prefixes.due}${state.date}`);
@@ -40,7 +46,7 @@ function collectActions(
   } else if (state.date !== state.due && state.date === null && prefixes.due) {
     actions.push(`${prefixes.due}clear`);
   }
-  if (prefixes.repeat && state.repeatTouched && state.rule) actions.push(`${prefixes.repeat}${state.anchor}:${state.rule}`);
+  if (prefixes.repeat && repeat) actions.push(`${prefixes.repeat}${repeat}`);
   return actions;
 }
 

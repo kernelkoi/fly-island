@@ -2,10 +2,23 @@
 
 use chrono::{Local, NaiveDate, NaiveTime, Offset, TimeZone};
 use fly_island_plugin_sdk::{json, Value};
+use std::io::Read;
 use std::time::Duration;
 use crate::model::{entry_from_task, TaskEntry};
 
 const API_BASE: &str = "https://api.dida365.com/open/v1";
+const LIST_RESPONSE_MAX: u64 = 8 * 1024 * 1024;
+const TASK_RESPONSE_MAX: u64 = 1024 * 1024;
+
+fn read_response(response: ureq::Response, max_bytes: u64) -> Result<Value, String> {
+    let mut body = String::new();
+    response.into_reader().take(max_bytes + 1).read_to_string(&mut body)
+        .map_err(|_| "response could not be read".to_owned())?;
+    if body.len() as u64 > max_bytes {
+        return Err("response is too large".into());
+    }
+    body.parse().map_err(|_| "invalid JSON".to_owned())
+}
 
 pub(crate) struct Api<'a> {
     pub(crate) base: &'a str,
@@ -30,7 +43,7 @@ pub(crate) fn fetch_projects(api: &Api<'_>) -> Result<Vec<Value>, String> {
         .call()
         .map_err(|error| format!("TickTick project list failed: {error}"))?;
 
-    let payload: Value = response.into_json().map_err(|error| format!("TickTick project payload invalid: {error}"))?;
+    let payload: Value = read_response(response, LIST_RESPONSE_MAX).map_err(|error| format!("TickTick project payload invalid: {error}"))?;
     let projects = payload.as_array().or_else(|| payload["data"].as_array())
         .ok_or("TickTick project payload is missing the projects array")?;
     Ok(projects.to_vec())
@@ -44,7 +57,7 @@ pub(crate) fn fetch_project_tasks(api: &Api<'_>, project_id: &str, project_name:
         .call()
         .map_err(|error| format!("TickTick tasks for project {project_id} failed: {error}"))?;
 
-    let payload: Value = response.into_json().map_err(|error| format!("TickTick task payload invalid for {project_id}: {error}"))?;
+    let payload: Value = read_response(response, LIST_RESPONSE_MAX).map_err(|error| format!("TickTick task payload invalid for {project_id}: {error}"))?;
     let tasks = payload["tasks"].as_array().or_else(|| payload["data"]["tasks"].as_array())
         .ok_or("TickTick list payload is missing the tasks array")?;
 
@@ -66,7 +79,7 @@ pub(crate) fn fetch_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Resu
         Err(error) => return Err(format!("TickTick task lookup failed: {error}")),
     };
 
-    response.into_json().map(Some).map_err(|error| format!("TickTick task payload invalid: {error}"))
+    read_response(response, TASK_RESPONSE_MAX).map(Some).map_err(|error| format!("TickTick task payload invalid: {error}"))
 }
 
 fn post_write(api: &Api<'_>, path: &str, body: &Value, action: &str) -> Result<ureq::Response, String> {
@@ -140,7 +153,7 @@ pub(crate) fn create_task(api: &Api<'_>, date: NaiveDate, title: &str, project_i
     }
     let response = post_write(api, "/task", &body, "create")?;
     // A successful status confirms the write even if the optional task body cannot be read.
-    Ok(response.into_json().ok())
+    Ok(read_response(response, TASK_RESPONSE_MAX).ok())
 }
 
 /// Change the due day, preserving the provider's other task fields. `startDate` is cleared so an
@@ -167,12 +180,25 @@ pub(crate) fn update_task_body(api: &Api<'_>, project_id: &str, task_id: &str, f
 /// The timestamp carries the machine's own offset like `all_day_due`, so the time the user
 /// picked survives the provider's UTC storage; `startDate` is cleared as in `update_due_date`.
 pub(crate) fn update_task_time(api: &Api<'_>, project_id: &str, task_id: &str, date: NaiveDate, time: Option<NaiveTime>) -> Result<(), String> {
+    let body = timed_task_patch(project_id, task_id, date, time);
+    post_write(api, &format!("/task/{task_id}"), &body, "time update")?;
+    Ok(())
+}
+
+fn timed_task_patch(project_id: &str, task_id: &str, date: NaiveDate, time: Option<NaiveTime>) -> Value {
     let due_date = match time {
         Some(time) => format!("{date}T{time}{}", local_offset(date)),
         None => all_day_due(date),
     };
-    let body = json!({"id": task_id, "projectId": project_id, "isAllDay": time.is_none(), "dueDate": due_date, "startDate": Value::Null});
-    post_write(api, &format!("/task/{task_id}"), &body, "time update")?;
+    json!({"id": task_id, "projectId": project_id, "isAllDay": time.is_none(), "dueDate": due_date, "startDate": Value::Null})
+}
+
+pub(crate) fn update_schedule(api: &Api<'_>, project_id: &str, task_id: &str, date: NaiveDate, time: Option<NaiveTime>, repeat: (&str, &str)) -> Result<(), String> {
+    let (from, rule) = repeat;
+    let mut body = timed_task_patch(project_id, task_id, date, time);
+    body["repeatFlag"] = json!(rule);
+    body["repeatFrom"] = json!(from);
+    post_write(api, &format!("/task/{task_id}"), &body, "schedule update")?;
     Ok(())
 }
 

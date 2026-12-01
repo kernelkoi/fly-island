@@ -3,7 +3,7 @@
 use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
-use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_task_body, update_task_time, Api};
+use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
 use crate::model::{entry_from_task, now_millis, pretty_task_title, DetailCache, DoneEntry, PluginState, TaskEntry};
 use crate::poll::poll_ticktick;
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
@@ -35,7 +35,8 @@ pub(crate) fn parse_create_action(action_id: &str) -> Option<(NaiveDate, Option<
     let (project_id, title) = match rest.strip_prefix("list:") {
         Some(target) => {
             let (project_id, title) = target.split_once('.')?;
-            (Some(project_id.trim()), title)
+            let id = project_id.trim();
+            ((id != "inbox").then_some(id), title)
         }
         None => (None, rest),
     };
@@ -97,7 +98,11 @@ pub(crate) fn parse_time_action(action_id: &str) -> Option<(&str, &str, NaiveDat
     let (task_id, rest) = task_id.split_once('.')?;
     let (day, tail) = rest.split_once('.')?;
     let date = NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
-    let time = match tail {
+    Some((project_id, task_id, date, parse_time_field(tail)?))
+}
+
+fn parse_time_field(tail: &str) -> Option<Option<NaiveTime>> {
+    Some(match tail {
         "allday" => None,
         // Exactly two digits around a colon: `%H` alone would take "9:30", a shape the
         // editors never send.
@@ -105,8 +110,7 @@ pub(crate) fn parse_time_action(action_id: &str) -> Option<(&str, &str, NaiveDat
             Some(NaiveTime::parse_from_str(tail, "%H:%M").ok()?)
         }
         _ => return None,
-    };
-    Some((project_id, task_id, date, time))
+    })
 }
 
 /// The rule string's cap, counting characters like the other text fields: provider rules are far
@@ -127,6 +131,10 @@ pub(crate) fn parse_repeat_action(action_id: &str) -> Option<RepeatAction<'_>> {
     if rest == "clear" {
         return Some((project_id, task_id, None));
     }
+    Some((project_id, task_id, Some(parse_repeat_fields(rest)?)))
+}
+
+fn parse_repeat_fields(rest: &str) -> Option<(&str, &str)> {
     let (from, rule) = rest.split_once(':')?;
     if !matches!(from, "0" | "1" | "2") {
         return None;
@@ -136,7 +144,30 @@ pub(crate) fn parse_repeat_action(action_id: &str) -> Option<RepeatAction<'_>> {
     if body.is_empty() || rule.contains('\0') || rule.chars().count() > RULE_MAX_CHARS {
         return None;
     }
-    Some((project_id, task_id, Some((from, rule))))
+    Some((from, rule))
+}
+
+struct ScheduleEdit<'a> {
+    project_id: &'a str,
+    task_id: &'a str,
+    date: NaiveDate,
+    time: Option<NaiveTime>,
+    repeat: (&'a str, &'a str),
+}
+
+fn parse_schedule_action(action_id: &str) -> Option<ScheduleEdit<'_>> {
+    let (project_id, payload) = parse_id_action(action_id, "schedule.")?;
+    let (task_id, rest) = payload.split_once('.')?;
+    let (day, rest) = rest.split_once('.')?;
+    let (time, rule) = rest.split_once('.')?;
+    if task_id.is_empty() { return None; }
+    Some(ScheduleEdit {
+        project_id,
+        task_id,
+        date: NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?,
+        time: parse_time_field(time)?,
+        repeat: parse_repeat_fields(rule)?,
+    })
 }
 
 /// How many characters the popup's body may hold, matching the frontend's textarea cap. Bytes
@@ -253,9 +284,16 @@ pub(crate) fn handle(
         // The page's manual refresh: a full poll right now instead of waiting out the interval.
         // The poll itself publishes the fresh snapshot, so the reply is just an acknowledgement.
         let mut state = state.borrow_mut();
-        let snapshot = poll_ticktick(api, &mut state)?;
-        publish(snapshot);
-        return Ok(json!(true));
+        return match poll_ticktick(api, &mut state) {
+            Ok(snapshot) => {
+                publish(snapshot);
+                Ok(json!(true))
+            }
+            Err(error) => {
+                publish(fly_island_plugin_sdk::stale(snapshot_from_memory(&state)));
+                Err(error)
+            }
+        };
     }
     let mut state = state.borrow_mut();
     if let Some(query) = parse_search_action(action_id) {
@@ -341,6 +379,24 @@ pub(crate) fn handle(
     }
     if action_id.starts_with("time.") {
         return Err("Invalid TickTick time action".to_owned());
+    }
+    if let Some(edit) = parse_schedule_action(action_id) {
+        update_schedule(api, edit.project_id, edit.task_id, edit.date, edit.time, edit.repeat)?;
+        let key = format!("{}:{}", edit.project_id, edit.task_id);
+        if let Some(entry) = state.last_open.get_mut(&key) {
+            let (from, rule) = edit.repeat;
+            entry.due_date = Some(edit.date);
+            entry.repeat_flag = true;
+            entry.repeat_rule = Some(rule.to_owned());
+            entry.repeat_from = Some(from.to_owned());
+            entry.modified_at = now_millis();
+            state.verify_misses.remove(&key);
+            publish(snapshot_from_memory(&state));
+        }
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("schedule.") {
+        return Err("Invalid TickTick schedule action".to_owned());
     }
     if let Some((project_id, task_id, rule)) = parse_repeat_action(action_id) {
         let (flag, from) = match rule {
@@ -431,7 +487,11 @@ pub(crate) fn handle(
         state.done.retain(|entry| entry.key != key);
         state.detail.remove(&key);
         state.verify_misses.remove(&key);
-        publish(snapshot_from_memory(&state));
+        let mut snapshot = snapshot_from_memory(&state);
+        if state.host_task_actions_v2 {
+            snapshot["removedTaskIds"] = json!([key]);
+        }
+        publish(snapshot);
         return Ok(json!(true));
     }
     if action_id.starts_with("delete.") {

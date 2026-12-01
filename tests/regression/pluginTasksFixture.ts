@@ -31,7 +31,7 @@ const session = (id: string, title: string, detail: string | null, status: strin
     status, updatedAt, action,
     actionPrefixes: status === "completed"
       ? [`detail.${ids}.`, "search.", `delete.${ids}.`]
-      : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`],
+      : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`, `schedule.${ids}.`],
     bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
 };
 // What the mock plugin answers for a row's `detail.fetch`. A CHECKLIST task describes itself in
@@ -61,6 +61,7 @@ const live = {
     ],
     notifications: [],
     composer: true,
+    composerPriority: true,
   },
   silent: { status: "running", quota: [], sessions: [], notifications: [] },
   emptyTodo: { status: "running", quota: [], sessions: [], notifications: [], composer: true },
@@ -133,6 +134,7 @@ mockIPC((command, payload) => {
       const task = action.slice("detail.".length, -".fetch".length).replace(".", ":");
       return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };
     }
+    if (action.startsWith("schedule.p1.today.")) throw "TickTick schedule update failed with status 401";
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";
     // One failing delete, so the row's and the popup's delete error paths can be verified.
     if (action === "delete.p1.today.remove") throw "TickTick deletion failed with status 401";

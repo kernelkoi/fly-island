@@ -71,6 +71,20 @@ fn a_restart_keeps_rows_of_lists_its_first_poll_could_not_read() {
 }
 
 #[test]
+fn partial_refresh_does_not_restore_a_confirmed_deleted_task() {
+    let parse = |params: serde_json::Value| protocol::parse_publish(
+        &json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string(), &manifest()).unwrap().unwrap();
+    let row = |id: &str| json!({"id":id,"title":id,"kind":"task","listId":"a","status":"running","updatedAt":1});
+    let mut last = None;
+    process::received_snapshot(&mut last, parse(json!({"sessions":[row("a:deleted"), row("a:keep")]})));
+    let after_delete = process::received_snapshot(&mut last, parse(json!({"failedTaskLists":["a"],"removedTaskIds":["a:deleted"]})));
+    assert_eq!(after_delete.sessions.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a:keep"]);
+    assert!(serde_json::to_value(after_delete).unwrap().get("removedTaskIds").is_none());
+    let next_poll = process::received_snapshot(&mut last, parse(json!({"failedTaskLists":["a"]})));
+    assert_eq!(next_poll.sessions.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a:keep"]);
+}
+
+#[test]
 fn failed_list_metadata_is_bounded_and_ignored_without_a_cache() {
     let publish = |params: serde_json::Value| json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string();
     let m = manifest();

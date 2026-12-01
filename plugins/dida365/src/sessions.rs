@@ -54,7 +54,8 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
         let repeat_prefix = format!("repeat.{}.{}.", task.project_id, task.id);
         let time_prefix = format!("time.{}.{}.", task.project_id, task.id);
         let delete_prefix = format!("delete.{}.{}.", task.project_id, task.id);
-        let prefixes = vec![due_prefix, detail_prefix, save_prefix, search_prefix, repeat_prefix, time_prefix, delete_prefix];
+        let schedule_prefix = format!("schedule.{}.{}.", task.project_id, task.id);
+        let prefixes = [due_prefix, detail_prefix, save_prefix, search_prefix, repeat_prefix, time_prefix, delete_prefix, schedule_prefix];
         sessions.push(task_row(
             &format!("{}:{}", task.project_id, task.id),
             &task.title,
@@ -133,6 +134,9 @@ pub(crate) fn snapshot_from_memory(state: &PluginState) -> Value {
     } else {
         json!({ "sessions": sessions, "composer": true })
     };
+    if state.host_task_actions_v2 {
+        snapshot["composerPriority"] = json!(true);
+    }
     // Only a host that advertised support accepts this field; it keeps those lists' last shown
     // rows when this process has none (after a restart). Sorted, so the payload is stable.
     if state.host_failed_lists && !state.failed_lists.is_empty() {

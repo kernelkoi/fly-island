@@ -107,12 +107,15 @@ pub(super) fn received_snapshot(last: &mut Option<Contributions>, data: Contribu
 /// erase what the user had just been shown. Fresh rows always win by id.
 fn merge_failed_lists(known: Option<&Contributions>, mut merged: Contributions) -> Contributions {
     let failed = std::mem::take(&mut merged.failed_task_lists);
+    let removed = std::mem::take(&mut merged.removed_task_ids);
+    let removed: std::collections::HashSet<_> = removed.iter().map(String::as_str).collect();
+    merged.sessions.retain(|s| s.kind.as_deref() != Some("task") || !removed.contains(s.id.as_str()));
     let Some(known) = known.filter(|_| !failed.is_empty()) else { return merged; };
     let carried: std::collections::HashSet<&str> = merged.sessions.iter().map(|s| s.id.as_str()).collect();
     let mut survivors: Vec<_> = known.sessions.iter()
         .filter(|s| s.kind.as_deref() == Some("task"))
         .filter(|s| s.list_id.as_deref().is_some_and(|list| failed.iter().any(|id| id == list)))
-        .filter(|s| !carried.contains(s.id.as_str()))
+        .filter(|s| !carried.contains(s.id.as_str()) && !removed.contains(s.id.as_str()))
         .cloned()
         .collect();
     // The page cap is the plugin's, so the host cannot grow past it either. Newest survivors
@@ -125,6 +128,7 @@ fn merge_failed_lists(known: Option<&Contributions>, mut merged: Contributions) 
 
 fn without_lists(mut data: Contributions) -> Contributions {
     data.failed_task_lists.clear();
+    data.removed_task_ids.clear();
     data
 }
 

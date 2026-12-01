@@ -29,6 +29,7 @@
   position: fixed;
   /* Above the detail card's overlay (50) but below its own tooltip hint layer (60). */
   z-index: 55;
+  pointer-events: auto;
   display: grid;
   gap: 6px;
   width: max-content;

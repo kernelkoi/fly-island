@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Check, Trash2 } from "lucide-react";
 import { runPluginAction, type PluginSession } from "./api";
@@ -37,7 +37,7 @@ function islandBounds(anchor: HTMLElement | null) {
  * a stray click cannot erase a task. Escape, a click away, the island collapsing or a window blur
  * cancels it. A failed delete keeps the row and says why inline.
  */
-export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tooltips = true }: {
+export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tooltips = true, confirmationContainer }: {
   pluginId: string;
   session: PluginSession;
   onError: (error: string | null) => void;
@@ -45,13 +45,16 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
   onDeleted?: () => void;
   /** The detail card has its own hover hint layer; stacking another one above the card covers it. */
   tooltips?: boolean;
+  confirmationContainer?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslation().plugins;
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const placed = place !== null;
   const id = useId();
   const prefix = deletePrefix(session);
 
@@ -72,6 +75,15 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
     ));
   }, [confirming]);
 
+  useLayoutEffect(() => {
+    if (placed) cancelRef.current?.focus({ preventScroll: true });
+  }, [placed]);
+
+  const cancel = () => {
+    setConfirming(false);
+    buttonRef.current?.focus({ preventScroll: true });
+  };
+
   useEffect(() => {
     if (!confirming) return;
     const outside = (event: PointerEvent | FocusEvent) => {
@@ -84,7 +96,11 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
       if (!island?.classList.contains("island--expanded")) setConfirming(false);
     });
     if (island) observer.observe(island, { attributes: true, attributeFilter: ["class"] });
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setConfirming(false); };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      cancel();
+    };
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside, true);
     document.addEventListener("keydown", key, true);
@@ -141,11 +157,11 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
         >
           <span className="plugin-delete-confirm__hint">{t.confirmDeleteHint}</span>
           <span className="plugin-delete-confirm__actions">
-            <button type="button" className="plugin-delete-confirm__cancel" onClick={() => setConfirming(false)}>{t.deleteConfirmCancel}</button>
+            <button ref={cancelRef} type="button" className="plugin-delete-confirm__cancel" onClick={cancel}>{t.deleteConfirmCancel}</button>
             <button type="button" className="plugin-delete-confirm__ok" disabled={pending} onClick={run}>{t.deleteConfirmAction}</button>
           </span>
         </div>,
-        document.body,
+        confirmationContainer?.current ?? document.body,
       )}
     </>
   );

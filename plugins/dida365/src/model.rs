@@ -92,6 +92,7 @@ pub(crate) struct PluginState {
     /// The connected host advertised that it carries rows for `failed_lists` itself. Set from
     /// the reserved settings key on every poll and action; older hosts never send it.
     pub(crate) host_failed_lists: bool,
+    pub(crate) host_task_actions_v2: bool,
 }
 
 pub(crate) fn now_millis() -> i64 {

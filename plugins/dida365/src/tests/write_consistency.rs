@@ -329,6 +329,50 @@ fn http_rejection_reports_status_and_ambiguous_status_reports_unconfirmed() {
 }
 
 #[test]
+fn oversized_provider_details_are_rejected_before_caching() {
+    static BODY: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        json!({"title":"Task", "content":"a".repeat(1024 * 1024)}).to_string()
+    });
+    let server = Server::new(|_| Some(("200 OK", BODY.as_str())));
+    let state = RefCell::new(PluginState::default());
+    let (result, _) = run_action("detail.p1.t1.fetch", &server, &state);
+    assert_eq!(result.unwrap_err(), "TickTick task payload invalid: response is too large");
+    assert!(state.borrow().detail.is_empty());
+}
+
+#[test]
+fn combined_schedule_writes_one_patch_and_publishes_both_fields() {
+    let date = chrono::Local::now().date_naive() + chrono::Days::new(2);
+    let action = format!("schedule.p1.t1.{date}.09:30.0:RRULE:FREQ=DAILY;INTERVAL=2");
+    for status in ["204 No Content", "401 Unauthorized"] {
+        let server = Server::new(move |_| Some((status, "")));
+        let mut state = PluginState::default();
+        state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
+        state.published.insert("p1:t1".into());
+        let state = RefCell::new(state);
+        let (result, published) = run_action(&action, &server, &state);
+        assert_eq!(server.requests(), ["POST /task/t1"]);
+        let bodies = server.bodies();
+        let body = &bodies[0];
+        assert!(body.contains(r#""repeatFlag":"RRULE:FREQ=DAILY;INTERVAL=2""#));
+        assert!(body.contains(r#""repeatFrom":"0""#));
+        assert!(body.contains(r#""isAllDay":false"#));
+        assert!(body.contains(&format!(r#""dueDate":"{date}T09:30:00"#)));
+        if status.starts_with("204") {
+            assert_eq!(result, Ok(json!(true)));
+            let published = published.unwrap();
+            assert_eq!(published["sessions"][0]["due"], date.to_string());
+            assert_eq!(published["sessions"][0]["repeatRule"], "RRULE:FREQ=DAILY;INTERVAL=2");
+        } else {
+            assert!(result.is_err() && published.is_none());
+            let state = state.borrow();
+            assert!(state.last_open["p1:t1"].due_date.is_none());
+            assert!(state.last_open["p1:t1"].repeat_rule.is_none());
+        }
+    }
+}
+
+#[test]
 fn redirect_to_get_does_not_confirm_the_post() {
     let server = Server::new(|request| Some(match request {
         "POST /task/p1" => ("302 Found\r\nLocation: /landing", ""),

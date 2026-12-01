@@ -29,7 +29,8 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
  * republishes. A fixed day (the calendar's selected date) wins over the picker, and without
  * either the day is resolved at submit, so a window left open overnight does not add to the
  * previous day.
- */export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false }: {
+ */
+export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false, supportsPriority = false }: {
   pluginId: string;
   date?: string;
   target: PluginQuickAddTarget;
@@ -37,6 +38,7 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
   className?: string;
   /** False while the worker restarts: keep the draft, send nothing until the plugin is back. */
   disabled?: boolean;
+  supportsPriority?: boolean;
 }) {
   const t = useTranslation().plugins;
   const targetId = useId();
@@ -59,15 +61,15 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
       return;
     }
     const day = date ?? chosenDate ?? today;
-    // `list:<id>` names the target list; the plain form stays the plugin's default inbox.
     const listPrefix = target.id && target.id !== "inbox" ? `list:${target.id}.` : "";
-    // `p:<0|1|3|5>` rides between the day and the list; "none" is the form's default and the
-    // plugin's own zero, so an unpicked level sends the segment too — one format, one meaning.
-    const priorityPrefix = priority === "none" ? "" : `p:${PRIORITY_NUMBERS[priority]}.`;
+    // With both fields explicit, even a title starting with `p:` or `list:` is unambiguous.
+    const metadata = supportsPriority
+      ? `p:${PRIORITY_NUMBERS[priority]}.list:${target.id ?? "inbox"}.`
+      : listPrefix;
     setAdding(true);
     setError(null);
     try {
-      await runPluginAction(pluginId, `create.${day}.${priorityPrefix}${listPrefix}${title}`);
+      await runPluginAction(pluginId, `create.${day}.${metadata}${title}`);
       setDraft("");
       setPriority("none");
     } catch (actionError) {
@@ -109,7 +111,7 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
           // the month opened from the calendar's bottom row.
           <TodoDatePicker value={chosenDate} today={today} disabled={busy} onChange={setChosenDate} popoverPlacement="fixed" />
         )}
-        <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />
+        {supportsPriority && <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />}
       </form>
       {error && <p className="plugin-quick-add__error" role="alert">{error}</p>}
     </div>

@@ -103,6 +103,10 @@ The host adds a reserved settings key `_host-failed-task-lists: true` to `initia
 
 Contribution objects reject unknown fields. `?` below means an Option field accepting null or omission; explicit null is recommended. All other fields are required. Text is plain text, ≤4096 UTF-8 bytes per field, without NUL. IDs are nonempty and unique per array; the manifest-ID regex does not apply. Times are signed 64-bit Unix **milliseconds**; the host neither converts seconds nor ensures plausible dates. Preserve real event times. Never publish secrets, headers, full transcripts or fabricated success.
 
+若宿主在初始化设置中提供 `_host-task-actions-v2: true`，支持的插件可以发布 `composerPriority: true`（同时保留 `composer: true`），以及 `removedTaskIds: string[]`（最多 200 个非空且唯一的任务行 ID）。有优先级声明的快添固定发送 `create.<日期>.p:<0|1|3|5>.list:<清单 ID|inbox>.<标题>`，标题里的点和开头的 `p:` / `list:` 保持原样。`removedTaskIds` 仅用于这次快照合并，已确认删除的行不能从失败清单的旧快照补回。旧宿主和旧插件继续使用原格式。
+
+If initialization settings include `_host-task-actions-v2: true`, a plugin may publish `composerPriority: true` alongside `composer: true`, and `removedTaskIds` with up to 200 unique, nonempty task row IDs. A composer with priority receives `create.<date>.p:<0|1|3|5>.list:<list ID|inbox>.<title>`. The rest of the action is the literal title. Removed IDs are consumed when merging the snapshot and excluded from failed-list carryover. Older peers retain the original format.
+
 ### Quota：最多 32 条 / Up to 32 entries
 
 | 字段 / Field | 类型 / Type | 语义 / Meaning |
