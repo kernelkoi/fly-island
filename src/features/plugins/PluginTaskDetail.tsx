@@ -144,7 +144,7 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
           <span className="plugin-detail__title">{session.title}</span>
           {/* Deleting from the detail is the clearer door: the user is looking at the task itself.
               A confirmed delete republishes and the row is gone, so the popup closes with it. */}
-          <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} />
+          <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} tooltips={false} />
           <PluginTooltips>
             <button ref={closeRef} className="plugin-detail__close" type="button" aria-label={t.detailClose} data-tip={t.detailClose} onClick={onClose}>
               <X size={14} strokeWidth={2.2} aria-hidden="true" />

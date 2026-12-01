@@ -21,10 +21,30 @@ export async function verifyTaskDetail(
   const deleteOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__delete")!;
   check(document.querySelectorAll(".plugin-tasks__delete").length === 9, "未完成和已完成的行都有删除按钮");
   check(deleteOf("逾期的活").getAttribute("aria-label") === t.deleteTask("逾期的活"), "删除按钮有无障碍名称");
-  // A failed delete keeps the row and says why, like every other write on this page.
+  // The first click only asks; the delete action waits for the confirmation's second click.
+  const confirm = () => document.querySelector<HTMLDivElement>(".plugin-delete-confirm")!;
   await act(async () => deleteOf("今天要做的活").click());
   await wait();
-  check(ran.includes("dida365/delete.p1.today"), "删除把任务的两段 id 交给插件");
+  check(confirm()?.getAttribute("aria-label") === t.confirmDeleteTask("今天要做的活")
+    && confirm().querySelector(".plugin-delete-confirm__hint")?.textContent === t.confirmDeleteHint
+    && !ran.includes("dida365/delete.p1.today"), "第一次点只出现确认气泡，不发删除动作");
+  // Escape cancels without deleting; so does the bubble's Cancel button.
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await wait();
+  check(!confirm() && !ran.includes("dida365/delete.p1.today"), "Escape 取消确认，任务还在");
+  await act(async () => deleteOf("今天要做的活").click());
+  await wait();
+  await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__cancel")!.click());
+  await wait();
+  check(!confirm() && !ran.includes("dida365/delete.p1.today"), "取消按钮也只收起确认气泡");
+  // The confirm button is the real door, and a failed delete keeps the row with its reason.
+  await act(async () => deleteOf("今天要做的活").click());
+  await wait();
+  check(deleteOf("今天要做的活").getAttribute("aria-label") === t.confirmDeleteTask("今天要做的活"),
+    "确认期间删除按钮换成确认名称");
+  await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click());
+  await wait();
+  check(ran.includes("dida365/delete.p1.today") && !confirm(), "确认按钮才把删除交给插件并收起气泡");
   check(rowOf("今天要做的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick deletion failed with status 401",
     "删除失败在行内显示原因");
   check(!deleteOf("今天要做的活").hasAttribute("disabled"), "失败后删除按钮仍可点");
@@ -151,6 +171,9 @@ export async function verifyTaskDetail(
   // plugin forgets the task from every map it keeps. "已完成的活" is only asserted before this
   // module, so its disappearance breaks nothing that follows.
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__head .plugin-tasks__delete")!.click());
+  await wait();
+  check(!ran.includes("dida365/delete.p1.done"), "详情框第一次点也只弹确认，不立即删");
+  await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click());
   await wait();
   check(ran.includes("dida365/delete.p1.done"), "详情框里的删除把动作交给插件");
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });

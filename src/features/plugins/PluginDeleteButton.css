@@ -16,8 +16,54 @@
   cursor: pointer;
 }
 
-.plugin-tasks__delete:hover:not(:disabled) { color: var(--color-danger); background: var(--color-white-a08); }
+.plugin-tasks__delete:hover:not(:disabled),
+.plugin-tasks__delete--confirming { color: var(--color-danger); background: var(--color-white-a08); }
 .plugin-tasks__delete:disabled { opacity: 0.5; cursor: default; }
 .plugin-tasks__delete:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
 
 .plugin-detail__head .plugin-tasks__delete { width: 22px; height: 22px; }
+
+/* First click only arms the button; the small fixed panel it opens asks for the real click.
+   The list scrolls, so the panel is portaled to the body and kept inside the island shape. */
+.plugin-delete-confirm {
+  position: fixed;
+  /* Above the detail card's overlay (50) but below its own tooltip hint layer (60). */
+  z-index: 55;
+  display: grid;
+  gap: 6px;
+  width: max-content;
+  max-width: 220px;
+  padding: 8px;
+  color: var(--text-1);
+  background: var(--color-popover);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-md);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-black) 32%, transparent);
+  font-family: var(--font-ui);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.plugin-delete-confirm__hint { color: var(--text-2); }
+
+.plugin-delete-confirm__actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+.plugin-delete-confirm__actions button {
+  padding: 3px 8px;
+  color: var(--text-1);
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.plugin-delete-confirm__actions button:hover:not(:disabled) { background: var(--color-white-a10); }
+.plugin-delete-confirm__actions button:disabled { opacity: 0.5; cursor: default; }
+.plugin-delete-confirm__ok { color: var(--color-danger) !important; }
+.plugin-delete-confirm__actions button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }

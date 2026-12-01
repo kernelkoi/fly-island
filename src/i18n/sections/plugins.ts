@@ -116,9 +116,13 @@ export type PluginPageText = {
   detailSaving: string;
   detailSaved: string;
   cancelDetailEdit: string;
-  /** Deleting a task outright, unlike completing it: the accessible name and tooltip of the
-   *  trash button on the row and in the popup head, both naming the task they remove. */
+  /** Deleting a task outright, unlike completing it: the trash button's accessible name, the
+   *  confirmation panel that opens on the first click, and its two actions. */
   deleteTask: (title: string) => string;
+  confirmDeleteTask: (title: string) => string;
+  confirmDeleteHint: string;
+  deleteConfirmAction: string;
+  deleteConfirmCancel: string;
   /** The toolbar's manual refresh: pull the provider's latest right now, and the wording while
    *  that full poll is in flight. */
   syncNow: string;
@@ -217,6 +221,10 @@ export const zhCN: PluginPageText = {
   detailSaved: "已保存",
   cancelDetailEdit: "取消",
   deleteTask: (title) => `删除：${title}`,
+  confirmDeleteTask: (title) => `确认删除：${title}`,
+  confirmDeleteHint: "删除后无法撤销",
+  deleteConfirmAction: "确认删除",
+  deleteConfirmCancel: "取消",
   syncNow: "立即同步",
   syncingNow: "同步中…",
 };
@@ -307,6 +315,10 @@ export const en: PluginPageText = {
   detailSaved: "Saved",
   cancelDetailEdit: "Cancel",
   deleteTask: (title) => `Delete: ${title}`,
+  confirmDeleteTask: (title) => `Delete ${title}?`,
+  confirmDeleteHint: "This cannot be undone",
+  deleteConfirmAction: "Delete",
+  deleteConfirmCancel: "Cancel",
   syncNow: "Sync now",
   syncingNow: "Syncing…",
 };
