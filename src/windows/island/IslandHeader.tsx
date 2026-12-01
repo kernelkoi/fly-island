@@ -13,9 +13,9 @@ import type { MessageSource, OfficeSource } from "../../features/messages/messag
 import { PLUGIN_PANEL_ICONS } from "../../features/plugins/panel";
 import { useLocale, useTranslation } from "../../i18n";
 import { PluginIcon, usePlugins } from "../../features/plugins";
+import { useWindowDragGesture } from "./useWindowDragGesture";
 import { isPageEnabled, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
-import { IslandPinButton } from "./IslandPinButton";
 import "./IslandHeader.css";
 import "./IslandUpdateDot.css";
 
@@ -46,8 +46,7 @@ type IslandHeaderProps = {
   /** False when minimizing tucks the island to the top edge instead. */
   minimizesToTray: boolean;
   onMinimize: () => void;
-  pinned: boolean;
-  onTogglePin: () => void;
+  onDragHeader?: () => void;
 };
 
 function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen }: {
@@ -124,8 +123,7 @@ export function IslandHeader({
   onResetPosition,
   minimizesToTray,
   onMinimize,
-  pinned,
-  onTogglePin,
+  onDragHeader,
 }: IslandHeaderProps) {
   const t = useTranslation();
   const { locale } = useLocale();
@@ -179,6 +177,7 @@ export function IslandHeader({
   const { containerRef: dotsRef, itemProps: dotProps, draggingId: draggingDot, wasDragged: wasDotDragged } =
     usePointerReorder(dots, reorderDots, "x", labeled ? "midpoint" : "edge");
   const labelRowProps = usePageButtonLabels(dotsRef, labeled, page);
+  const drag = useWindowDragGesture(!onDragHeader, () => onDragHeader?.());
 
   const agent = (
     <IslandHeaderAgent
@@ -208,7 +207,10 @@ export function IslandHeader({
   );
 
   return (
-    <header className={labeled ? "island__header island__header--icon-label" : "island__header"}>
+    <header className={labeled ? "island__header island__header--icon-label" : "island__header"}
+      onPointerDown={drag.prepareWindowDrag} onPointerMove={drag.handleWindowDragMove}
+      onPointerUp={drag.cancelWindowDrag} onPointerCancel={drag.cancelWindowDrag}
+    >
       {!labeled && title}
       <div
         className={labeled ? "editor-dots editor-dots--icon-label" : "editor-dots"}
@@ -350,7 +352,6 @@ export function IslandHeader({
       {!labeled && collapseTarget}
 
       <div className="window-actions">
-        <IslandPinButton pinned={pinned} onTogglePin={onTogglePin} />
         <button
           className={`icon-button island-settings-button${page === "settings" ? " island-settings-button--active" : ""}`}
           type="button"

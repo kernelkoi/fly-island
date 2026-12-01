@@ -111,7 +111,7 @@ type IslandShellProps = {
   quotaAlert?: QuotaAlert | null;
   batteryAlert?: BatteryAlert | null;
   onOpenPage: (page: IslandPage) => void;
-  onWindowDragStart: () => void;
+  onWindowDragStart: (fromHeader?: boolean) => void;
   onCollapse: () => void;
   onResetPosition: () => void;
   minimizesToTray: boolean;
@@ -120,8 +120,6 @@ type IslandShellProps = {
   onOpenTranslator: (() => void) | null;
   /** One line from the selection shortcut, shown on the collapsed island, or null. */
   onOpenSettings: () => void;
-  pinned: boolean;
-  onTogglePin: () => void;
   onTuck: () => void;
   /** Right click on the collapsed island: tucks it to the edge like the minus button (tuckRules.ts). */
   onContextTuck: () => void;
@@ -202,8 +200,6 @@ export function IslandShell({
   onMinimize,
   onOpenTranslator,
   onOpenSettings,
-  pinned,
-  onTogglePin,
   onTuck,
   onContextTuck,
   onReveal,
@@ -358,6 +354,7 @@ export function IslandShell({
             inert={!isExpanded}
           >
             <IslandHeader
+              onDragHeader={isExpanded && !positionLocked ? () => onWindowDragStart(true) : undefined}
               isExpanded={isExpanded && !isTucked}
               page={page}
               features={features}
@@ -375,8 +372,6 @@ export function IslandShell({
               onPageChange={onPageChange}
               onCollapse={onCollapse}
               onOpenSettings={onOpenSettings}
-          pinned={pinned}
-          onTogglePin={onTogglePin}
               onOpenMessages={onOpenMessages}
               onOpenTranslator={onOpenTranslator}
               onResetPosition={onResetPosition}

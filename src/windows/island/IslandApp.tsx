@@ -237,6 +237,7 @@ export function IslandApp() {
 
   useCtrlWheelPages({
     enabled: settings.ctrlWheelPages,
+    headerEnabled: settings.headerWheelPages,
     mode,
     page,
     pages: wheelPageOrder(settings.pageOrder, features, settings.clipboardDetached),
@@ -316,8 +317,6 @@ export function IslandApp() {
         onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
         onOpenTranslator={settings.translationEnabled ? openTranslator : null}
         onOpenSettings={openSettings}
-        pinned={settings.islandPinned}
-        onTogglePin={() => setSettings({ ...settings, islandPinned: !settings.islandPinned })}
         onTuck={tuckIsland}
         onContextTuck={minimizeToEdge}
         onReveal={tuckedHover.hoverTucked}
