@@ -7,6 +7,7 @@ import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { dayFromNow, dayToday, locale, name, ran, setDidaStatus, t, todoText } from "./pluginTasksFixture.ts";
 import { verifyTaskDetail } from "./pluginDetailChecks.ts";
 import { verifyTaskEdit } from "./pluginEditChecks.ts";
+import { verifyCalendarEdit } from "./pluginCalendarChecks.ts";
 import { verifyListMenu } from "./pluginListChecks.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
@@ -153,6 +154,9 @@ try {
     await act(async () => priorityMenu().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await wait();
     check(!priorityMenu() && document.activeElement === priorityButton, "Escape 收起菜单并把焦点还给旗帜按钮");
+    // R36: the calendar's open rows carry the same schedule editor, so a task can move to
+    // another day from the calendar's own list, with the list view's error line.
+    await verifyCalendarEdit(check, t, ran, act, wait, dayFromNow);
     await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
     const listAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
     check(document.querySelectorAll(".plugin-tasks__add input").length === 2,

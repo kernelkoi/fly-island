@@ -11,6 +11,7 @@ export function TodoDayRow({
   toggle,
   onTitleClick,
   beforeTitle,
+  error,
 }: {
   title: string;
   completed: boolean;
@@ -23,6 +24,8 @@ export function TodoDayRow({
   onTitleClick?: { label: string; onClick: (opener: HTMLButtonElement) => void };
   /** A short badge before the title, e.g. a plugin task's importance. */
   beforeTitle?: ReactNode;
+  /** Why the row's last write failed, under the title; the row itself stays where it is. */
+  error?: string | null;
 }) {
   const className = ["todo-day-row", completed ? "todo-day-row--done" : "", scheduled ? "todo-day-row--scheduled" : ""]
     .filter(Boolean)
@@ -53,6 +56,7 @@ export function TodoDayRow({
         <span className="todo-day-row__title">{beforeTitle}{title}</span>
       )}
       {action && <span className="todo-day-row__action">{action}</span>}
+      {error && <span className="todo-day-row__error" role="alert">{error}</span>}
     </div>
   );
 }

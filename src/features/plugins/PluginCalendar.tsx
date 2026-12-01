@@ -1,36 +1,20 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
 import { dayDots, dayHeading, getMonthGrid, monthOf, shiftMonth, type CalendarTodo } from "../todos/calendar";
 import { calendarMarkOn } from "../todos/calendar-marks";
 import { TodoDayDetail } from "../todos/TodoDayDetail";
-import { TodoDayRow } from "../todos/TodoDayRow";
 import { useNativePlugins } from "../plugins/native";
 import { PluginQuickAdd, type PluginQuickAddTarget } from "./PluginQuickAdd";
+import { PluginCalendarRow } from "./PluginCalendarRow";
 import { runPluginAction, type PluginSession } from "./api";
 import { pluginFailureDetail } from "./errors";
-import { detailPrefix } from "./PluginTaskDetail";
-import { pluginPriority } from "./pluginPriority";
 import "../todos/TodoNotebook.css";
 import "../todos/TodoCalendar.css";
 import "../todos/calendar-marks/calendar-marks.css";
 
 type CalendarItem = CalendarTodo & { session: PluginSession };
-
-/** The provider's importance, in the same short badge the list view draws before the title. */
-function priorityBadge(session: PluginSession, t: ReturnType<typeof useTranslation>["plugins"]): ReactNode {
-  const level = pluginPriority(session);
-  if (level === "none") return null;
-  return (
-    <span
-      className={`plugin-tasks__priority plugin-tasks__priority--${level}`}
-      aria-label={t.priorityLabel(t.priorities[level], session.title)}
-    >
-      {t.priorities[level]}
-    </span>
-  );
-}
 
 /** The month beside the chosen day's tasks, using the todo page's own calendar parts. */
 export function PluginCalendar({ pluginId, sessions, composer, addTarget, available, onOpenDetail }: {
@@ -186,33 +170,24 @@ export function PluginCalendar({ pluginId, sessions, composer, addTarget, availa
       >
         {selectedItems.map((item) => {
           const action = item.session.action;
-          // A row opens its detail popup only when the plugin declared the namespace for it; an
-          // older plugin build keeps the plain text row.
-          const opens = detailPrefix(item.session);
           return (
-            <TodoDayRow
+            <PluginCalendarRow
               key={item.id}
-              title={item.title}
+              pluginId={pluginId}
+              session={item.session}
               completed={item.completed}
-              beforeTitle={priorityBadge(item.session, t.plugins)}
-              onTitleClick={opens ? {
-                label: t.plugins.taskDetail(item.title),
-                onClick: (opener) => onOpenDetail(item.session, opener),
-              } : undefined}
-              toggle={action ? {
-                label: item.completed ? t.plugins.reopenTask(item.title) : t.plugins.markComplete(item.title),
-                pending: pendingAction === action,
-                onClick: () => {
-                  if (pendingAction === action) return;
-                  setPendingAction(action);
-                  setError(null);
-                  // Like the todo rows: success republishes and the row changes side; failure stays
-                  // where it is and says why.
-                  void runPluginAction(pluginId, action)
-                    .catch((actionError) => setError(pluginFailureDetail(actionError, t.plugins) ?? String(actionError)))
-                    .finally(() => setPendingAction(null));
-                },
-              } : undefined}
+              checkPending={action !== null && pendingAction === action}
+              onCheck={() => {
+                if (!action || pendingAction === action) return;
+                setPendingAction(action);
+                setError(null);
+                // Like the todo rows: success republishes and the row changes side; failure stays
+                // where it is and says why.
+                void runPluginAction(pluginId, action)
+                  .catch((actionError) => setError(pluginFailureDetail(actionError, t.plugins) ?? String(actionError)))
+                  .finally(() => setPendingAction(null));
+              }}
+              onOpenDetail={onOpenDetail}
             />
           );
         })}

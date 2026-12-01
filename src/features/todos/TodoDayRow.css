@@ -127,8 +127,22 @@
 
 .todo-day-row:hover .todo-day-row__action,
 .todo-day-row:focus-within .todo-day-row__action,
-.todo-day-row__action:has(:disabled) {
+.todo-day-row__action:has(:disabled),
+/* A control that opened its own popover elsewhere (portaled outside the row) keeps the action
+   visible, so the button the user just used does not fade under the open panel. */
+.todo-day-row:has(.todo-day-row__action [aria-expanded="true"]) .todo-day-row__action {
   opacity: 1;
+}
+
+/* A row's own write failed: the reason sits under the whole row, in the same small text the
+   plugin list uses, without moving the title or the action. */
+.todo-day-row__error {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
+  font-size: calc(11px * var(--island-font-scale, 1));
+  line-height: 1.35;
 }
 
 .todo-day-row__button {
