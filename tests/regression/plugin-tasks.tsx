@@ -67,6 +67,8 @@ try {
     check(dayRows.some((row) => row.classList.contains("todo-day-row--done")), "已完成任务在日历里划线");
     check(dayRows.every((row) => row.querySelector("button.todo-day-row__check")), "日历的行用左边的方框勾选");
     check(!document.querySelector(".todo-day-detail .todo-day-row__button"), "日历的行不再把勾选放在右边");
+    check(document.querySelector('.todo-calendar__day[data-date="' + dayFromNow(0) + '"] .todo-calendar__dot--done'),
+      "月历圆点也标出已完成的当天任务（灰色点）");
     const dayRowOf = (title: string) => dayRows.find((row) => row.textContent === title)!;
     const doneCheck = dayRowOf("已完成的活").querySelector<HTMLButtonElement>(".todo-day-row__check")!;
     check(doneCheck.getAttribute("aria-pressed") === "true" && doneCheck.getAttribute("aria-label") === t.reopenTask("已完成的活"),
@@ -99,6 +101,7 @@ try {
       "日历里的详情显示任务正文");
     await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click()); await wait();
     check(!document.querySelector(".plugin-detail"), "关掉详情框后日历回到没有弹框的状态");
+    check(document.activeElement === dayDetailOf("今天要做的活"), "关掉详情框后键盘焦点回到日历的详情入口");
     const addInput = document.querySelector<HTMLInputElement>(".plugin-quick-add--calendar input");
     check(addInput?.placeholder === t.addTaskFor(dayToday), "右栏底部有快速添加输入框");
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;

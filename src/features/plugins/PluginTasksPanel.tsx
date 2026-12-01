@@ -50,8 +50,14 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
   const [sort, setSort] = useState<PluginSortMode>("due");
   // The keyword, its scope and the plugin's id answer, kept by their own hook.
   const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id);
-  // The task whose detail popup is open, if any; one popup per page at a time.
+  // The task whose detail popup is open, and the row that opened it, so closing the popup can
+  // return the keyboard there. One popup per page at a time.
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
+  const detailOpener = useRef<HTMLButtonElement | null>(null);
+  const openDetail = (session: PluginSession, opener: HTMLButtonElement) => {
+    detailOpener.current = opener;
+    setDetailFor(session);
+  };
   // A manual refresh in flight: the toolbar button spins and stays disabled until the plugin's
   // fresh snapshot arrives, instead of firing overlapping full polls.
   const [syncing, setSyncing] = useState(false);
@@ -216,7 +222,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           {isCalendar ? (
             // The calendar follows the list filter so quick add lands in it too; the date chips
             // belong to the list — the month grid is already a view of every day.
-            <PluginCalendar pluginId={id} sessions={inList} composer={composer} addTarget={addTarget} available={available} onOpenDetail={setDetailFor} />
+            <PluginCalendar pluginId={id} sessions={inList} composer={composer} addTarget={addTarget} available={available} onOpenDetail={openDetail} />
           ) : (
             <>
               {/* The search narrows the rows below it like the date chips do, and composes with
@@ -275,7 +281,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                 </div>
               )}
               {openRows.map((session) => (
-                <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
+                <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={(opener) => openDetail(session, opener)} />
               ))}
               {emptySearch ? (
                 <div className="plugin-tasks__filter-empty">
@@ -307,7 +313,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
                 <div className="plugin-tasks__done" role="group" aria-label={t.plugins.completedGroup(doneRows.length)}>
                   <p className="plugin-tasks__done-head">{t.plugins.completedGroup(doneRows.length)}</p>
                   {doneRows.map((session) => (
-                    <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={() => setDetailFor(session)} />
+                    <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={(opener) => openDetail(session, opener)} />
                   ))}
                 </div>
               )}
@@ -317,7 +323,12 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
       )}
       {/* Keyed by the task: opening a different row remounts with clean state instead of
           showing the previous task's body until its fetch answers. */}
-      {detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor} onClose={() => setDetailFor(null)} />}
+      {detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor} onClose={() => {
+        setDetailFor(null);
+        // Put the keyboard back on the row that opened the popup, if it is still on screen.
+        const opener = detailOpener.current;
+        if (opener?.isConnected) opener.focus({ preventScroll: true });
+      }} />}
     </section>
   );
 }

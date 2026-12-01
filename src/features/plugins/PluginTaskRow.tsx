@@ -45,7 +45,7 @@ export function TaskRow({ pluginId, session, locale, showList, focus, onOpenDeta
   locale: "zh-CN" | "en";
   showList: boolean;
   focus: PluginFocusController;
-  onOpenDetail: () => void;
+  onOpenDetail: (opener: HTMLButtonElement) => void;
 }) {
   const t = useTranslation().plugins;
   const [pending, setPending] = useState(false);
@@ -98,7 +98,7 @@ export function TaskRow({ pluginId, session, locale, showList, focus, onOpenDeta
       </button>
       <div className="plugin-tasks__text">
         {hasDetail ? (
-          <button className="plugin-tasks__open" type="button" aria-label={t.taskDetail(session.title)} onClick={onOpenDetail}>
+          <button className="plugin-tasks__open" type="button" aria-label={t.taskDetail(session.title)} onClick={(event) => onOpenDetail(event.currentTarget)}>
             <span className="todo-title" lang={locale}>{title}</span>
             {detail && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
           </button>

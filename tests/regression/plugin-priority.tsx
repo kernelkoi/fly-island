@@ -76,6 +76,16 @@ try {
       && titleNode?.textContent?.endsWith("高优先级"), "标记在标题前，属于标题这一行");
     check(getComputedStyle(badgeOf("高优先级")!).whiteSpace === "nowrap" && getComputedStyle(badgeOf("高优先级")!).display === "inline",
       "标记不换行、不占独立一行");
+    // The calendar's day list shows the same badge in front of its title, while the month grid
+    // still counts only open work (all fixture rows are open).
+    await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="calendar"]')!.click()); await wait();
+    const calRow = (title: string) => [...document.querySelectorAll<HTMLElement>(".todo-day-row")]
+      .find((row) => row.textContent?.includes(title)) ?? null;
+    check(calRow("高优先级")?.querySelector(".plugin-tasks__priority--high")?.textContent === t.priorities.high,
+      "日历的行文字前也显示高优先级标记");
+    check(calRow("无优先级")?.querySelector(".plugin-tasks__priority") === null,
+      "日历里无优先级的行也不画标记");
+    await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
     // Default stays the due order: priority changes only the optional mode.
     check(titles().join("|") === "逾期无优先级|中优先级|高优先级|低优先级|无优先级", "默认仍按到期日，同一天按最近改动，不按优先级打乱");
     const sortButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__aside .plugin-tasks__sort")!;

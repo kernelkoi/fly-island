@@ -28,6 +28,7 @@ export async function verifyTaskDetail(
   await act(async () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   await wait();
   check(!document.querySelector(".plugin-detail"), "点弹框外自动收起");
+  check(document.activeElement === openOf("逾期的活"), "弹框收起后键盘焦点回到打开它的任务行");
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await wait();
   check(!document.querySelector(".plugin-detail"), "Escape 收起详情");

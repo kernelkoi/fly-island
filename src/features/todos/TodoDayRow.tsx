@@ -10,6 +10,7 @@ export function TodoDayRow({
   action,
   toggle,
   onTitleClick,
+  beforeTitle,
 }: {
   title: string;
   completed: boolean;
@@ -19,7 +20,9 @@ export function TodoDayRow({
   /** Makes the mark itself the checkbox, for calendars whose rows are checked in place. */
   toggle?: { label: string; pending?: boolean; onClick: () => void };
   /** Makes the title a button that opens the row's own page (a detail popup); plain text without it. */
-  onTitleClick?: { label: string; onClick: () => void };
+  onTitleClick?: { label: string; onClick: (opener: HTMLButtonElement) => void };
+  /** A short badge before the title, e.g. a plugin task's importance. */
+  beforeTitle?: ReactNode;
 }) {
   const className = ["todo-day-row", completed ? "todo-day-row--done" : "", scheduled ? "todo-day-row--scheduled" : ""]
     .filter(Boolean)
@@ -43,11 +46,11 @@ export function TodoDayRow({
         </span>
       )}
       {onTitleClick ? (
-        <button className="todo-day-row__title todo-day-row__title--button" type="button" aria-label={onTitleClick.label} onClick={onTitleClick.onClick}>
-          {title}
+        <button className="todo-day-row__title todo-day-row__title--button" type="button" aria-label={onTitleClick.label} onClick={(event) => onTitleClick.onClick(event.currentTarget)}>
+          {beforeTitle}{title}
         </button>
       ) : (
-        <span className="todo-day-row__title">{title}</span>
+        <span className="todo-day-row__title">{beforeTitle}{title}</span>
       )}
       {action && <span className="todo-day-row__action">{action}</span>}
     </div>
