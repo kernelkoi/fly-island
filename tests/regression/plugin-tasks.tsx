@@ -88,6 +88,17 @@ try {
       "月历下方显示逾期和今天数量");
     check(legendText.includes(t.legendUndated(0)), "无日期任务在图例里注明不显示");
     check(!document.querySelector(".todo-day-detail .plugin-calendar__legend"), "图例不在右侧任务栏");
+    // 日历右栏的行文字也是详情入口：点它开同一个详情弹框，动作仍发给插件的 detail 命名空间。
+    check(dayRows.every((row) => row.querySelector("button.todo-day-row__title--button")), "日历的行文字都是详情入口");
+    const dayDetailOf = (title: string) => dayRowOf(title).querySelector<HTMLButtonElement>(".todo-day-row__title--button")!;
+    check(dayDetailOf("今天要做的活").getAttribute("aria-label") === t.taskDetail("今天要做的活"), "日历的详情入口有无障碍名称");
+    await act(async () => dayDetailOf("今天要做的活").click()); await wait();
+    check(document.querySelector(".plugin-detail")?.getAttribute("aria-label") === t.detailTitle, "在日历里点行文字弹出详情框");
+    check(ran.includes("dida365/detail.p1.today.fetch"), "日历里的详情同样向插件发 fetch 动作");
+    check((document.querySelector(".plugin-detail__input") as HTMLTextAreaElement | null)?.value === "p1:today 的正文",
+      "日历里的详情显示任务正文");
+    await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click()); await wait();
+    check(!document.querySelector(".plugin-detail"), "关掉详情框后日历回到没有弹框的状态");
     const addInput = document.querySelector<HTMLInputElement>(".plugin-quick-add--calendar input");
     check(addInput?.placeholder === t.addTaskFor(dayToday), "右栏底部有快速添加输入框");
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;

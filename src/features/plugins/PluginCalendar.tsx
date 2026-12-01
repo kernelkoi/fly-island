@@ -8,13 +8,14 @@ import { TodoDayRow } from "../todos/TodoDayRow";
 import { PluginQuickAdd, type PluginQuickAddTarget } from "./PluginQuickAdd";
 import { runPluginAction, type PluginSession } from "./api";
 import { pluginFailureDetail } from "./errors";
+import { detailPrefix } from "./PluginTaskDetail";
 import "../todos/TodoNotebook.css";
 import "../todos/TodoCalendar.css";
 
 type CalendarItem = CalendarTodo & { session: PluginSession };
 
 /** The month beside the chosen day's tasks, using the todo page's own calendar parts. */
-export function PluginCalendar({ pluginId, sessions, composer, addTarget, available }: {
+export function PluginCalendar({ pluginId, sessions, composer, addTarget, available, onOpenDetail }: {
   pluginId: string;
   sessions: PluginSession[];
   /** Whether the plugin accepts `create.<day>.<title>` actions for new tasks. */
@@ -22,6 +23,8 @@ export function PluginCalendar({ pluginId, sessions, composer, addTarget, availa
   addTarget: PluginQuickAddTarget;
   /** False while the worker is restarting: the box stays, but sends nothing until it is back. */
   available: boolean;
+  /** Opens a day's task in the plugin's own detail popup; rows without one stay plain text. */
+  onOpenDetail: (session: PluginSession) => void;
 }) {
   const t = useTranslation();
   const today = getLocalDateString();
@@ -152,11 +155,18 @@ export function PluginCalendar({ pluginId, sessions, composer, addTarget, availa
       >
         {selectedItems.map((item) => {
           const action = item.session.action;
+          // A row opens its detail popup only when the plugin declared the namespace for it; an
+          // older plugin build keeps the plain text row.
+          const opens = detailPrefix(item.session);
           return (
             <TodoDayRow
               key={item.id}
               title={item.title}
               completed={item.completed}
+              onTitleClick={opens ? {
+                label: t.plugins.taskDetail(item.title),
+                onClick: () => onOpenDetail(item.session),
+              } : undefined}
               toggle={action ? {
                 label: item.completed ? t.plugins.reopenTask(item.title) : t.plugins.markComplete(item.title),
                 pending: pendingAction === action,

@@ -9,6 +9,7 @@ export function TodoDayRow({
   scheduled = false,
   action,
   toggle,
+  onTitleClick,
 }: {
   title: string;
   completed: boolean;
@@ -17,6 +18,8 @@ export function TodoDayRow({
   action?: ReactNode;
   /** Makes the mark itself the checkbox, for calendars whose rows are checked in place. */
   toggle?: { label: string; pending?: boolean; onClick: () => void };
+  /** Makes the title a button that opens the row's own page (a detail popup); plain text without it. */
+  onTitleClick?: { label: string; onClick: () => void };
 }) {
   const className = ["todo-day-row", completed ? "todo-day-row--done" : "", scheduled ? "todo-day-row--scheduled" : ""]
     .filter(Boolean)
@@ -39,7 +42,13 @@ export function TodoDayRow({
           {completed && <Check size={10} strokeWidth={3} />}
         </span>
       )}
-      <span className="todo-day-row__title">{title}</span>
+      {onTitleClick ? (
+        <button className="todo-day-row__title todo-day-row__title--button" type="button" aria-label={onTitleClick.label} onClick={onTitleClick.onClick}>
+          {title}
+        </button>
+      ) : (
+        <span className="todo-day-row__title">{title}</span>
+      )}
       {action && <span className="todo-day-row__action">{action}</span>}
     </div>
   );

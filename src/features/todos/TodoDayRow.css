@@ -98,6 +98,29 @@
   color: var(--todo-scheduled-color);
 }
 
+/* The title as a button, for rows that open their own detail page. It keeps the plain title's
+   look and only adds the pointer, so a clickable row does not read as a different kind of row. */
+.todo-day-row__title--button {
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+/* The hover colour sits after the done and scheduled rules, so a finished row still reads as
+   finished (the line stays) while the title answers the pointer like the plugin list's rows. */
+.todo-day-row__title--button:hover {
+  color: var(--color-accent);
+}
+
+.todo-day-row__title--button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
 .todo-day-row__action {
   opacity: 0;
 }

@@ -216,7 +216,7 @@ function PluginBlock({ id, name, quota, composer, sessions, stale, configured, a
           {isCalendar ? (
             // The calendar follows the list filter so quick add lands in it too; the date chips
             // belong to the list — the month grid is already a view of every day.
-            <PluginCalendar pluginId={id} sessions={inList} composer={composer} addTarget={addTarget} available={available} />
+            <PluginCalendar pluginId={id} sessions={inList} composer={composer} addTarget={addTarget} available={available} onOpenDetail={setDetailFor} />
           ) : (
             <>
               {/* The search narrows the rows below it like the date chips do, and composes with
