@@ -103,9 +103,10 @@ export function PluginDeleteButton({ pluginId, session, onError, onDeleted, tool
     setConfirming(false);
     setPending(true);
     onError(null);
-    // The prefix already ends at the row's ids, and the ids are the whole suffix: unlike
-    // the save or due namespaces, nothing follows the task id in a delete.
-    void runPluginAction(pluginId, `delete.${session.id.replace(":", ".")}`)
+    // The prefix ends at the row's ids, so the action is the prefix's own namespace plus its
+    // verb. The host only authorizes an action that starts with a declared prefix, and a
+    // prefix always ends at a dot — hence the verb instead of stopping at the task id.
+    void runPluginAction(pluginId, `${prefix}remove`)
       .then(() => onDeleted?.())
       .catch((error) => onError(pluginFailureDetail(error, t) ?? String(error)))
       .finally(() => setPending(false));

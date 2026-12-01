@@ -2,6 +2,7 @@
 // 400-line cap. The mock answers live in pluginTasksFixture.ts. This module also runs the
 // todo-view search checks (R27) for the same reason.
 import type { PluginPageText } from "../../src/i18n/sections/plugins";
+import { actionDeclared } from "./pluginTasksFixture.ts";
 import { verifyTaskSearch } from "./pluginSearchChecks";
 
 type Check = (condition: unknown, label: string) => void;
@@ -27,16 +28,16 @@ export async function verifyTaskDetail(
   await wait();
   check(confirm()?.getAttribute("aria-label") === t.confirmDeleteTask("今天要做的活")
     && confirm().querySelector(".plugin-delete-confirm__hint")?.textContent === t.confirmDeleteHint
-    && !ran.includes("dida365/delete.p1.today"), "第一次点只出现确认气泡，不发删除动作");
+    && !ran.includes("dida365/delete.p1.today.remove"), "第一次点只出现确认气泡，不发删除动作");
   // Escape cancels without deleting; so does the bubble's Cancel button.
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await wait();
-  check(!confirm() && !ran.includes("dida365/delete.p1.today"), "Escape 取消确认，任务还在");
+  check(!confirm() && !ran.includes("dida365/delete.p1.today.remove"), "Escape 取消确认，任务还在");
   await act(async () => deleteOf("今天要做的活").click());
   await wait();
   await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__cancel")!.click());
   await wait();
-  check(!confirm() && !ran.includes("dida365/delete.p1.today"), "取消按钮也只收起确认气泡");
+  check(!confirm() && !ran.includes("dida365/delete.p1.today.remove"), "取消按钮也只收起确认气泡");
   // The confirm button is the real door, and a failed delete keeps the row with its reason.
   await act(async () => deleteOf("今天要做的活").click());
   await wait();
@@ -44,7 +45,11 @@ export async function verifyTaskDetail(
     "确认期间删除按钮换成确认名称");
   await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click());
   await wait();
-  check(ran.includes("dida365/delete.p1.today") && !confirm(), "确认按钮才把删除交给插件并收起气泡");
+  check(ran.includes("dida365/delete.p1.today.remove") && !confirm(), "确认按钮才把删除交给插件并收起气泡");
+  // The host refuses an action no row declared. The delete id must therefore start with the
+  // row's own published prefix, which always ends at a dot.
+  check(actionDeclared("delete.p1.today.remove") && !actionDeclared("delete.p1.today"),
+    "删除动作落在该行声明的命名空间里（宿主才认）");
   check(rowOf("今天要做的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick deletion failed with status 401",
     "删除失败在行内显示原因");
   check(!deleteOf("今天要做的活").hasAttribute("disabled"), "失败后删除按钮仍可点");
@@ -172,10 +177,10 @@ export async function verifyTaskDetail(
   // module, so its disappearance breaks nothing that follows.
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__head .plugin-tasks__delete")!.click());
   await wait();
-  check(!ran.includes("dida365/delete.p1.done"), "详情框第一次点也只弹确认，不立即删");
+  check(!ran.includes("dida365/delete.p1.done.remove"), "详情框第一次点也只弹确认，不立即删");
   await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click());
   await wait();
-  check(ran.includes("dida365/delete.p1.done"), "详情框里的删除把动作交给插件");
+  check(ran.includes("dida365/delete.p1.done.remove"), "详情框里的删除把动作交给插件");
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
   check(!rowOf("已完成的活"), "删除成功后那一行从列表里消失");
   check(!document.querySelector(".plugin-detail"), "删除成功后详情框跟着收起");

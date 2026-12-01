@@ -61,6 +61,15 @@ pub(crate) fn parse_id_action<'a>(action_id: &'a str, prefix: &str) -> Option<(&
     Some((project_id, task_id))
 }
 
+/// `delete.<projectId>.<taskId>.remove`: the host only authorizes an action that starts with a
+/// declared prefix, and a prefix must end at a dot, so the delete carries its own verb instead
+/// of stopping at the task id.
+pub(crate) fn parse_delete_action(action_id: &str) -> Option<(&str, &str)> {
+    let (project_id, task_id) = parse_id_action(action_id, "delete.")?;
+    let (task_id, suffix) = task_id.split_once('.')?;
+    (suffix == "remove").then_some((project_id, task_id))
+}
+
 /// `due.<projectId>.<taskId>.<YYYY-MM-DD>` sets a new day; `clear` removes it.
 pub(crate) fn parse_due_action(action_id: &str) -> Option<(&str, &str, Option<NaiveDate>)> {
     let (project_id, task_id) = parse_id_action(action_id, "due.")?;
@@ -412,7 +421,7 @@ pub(crate) fn handle(
     if action_id.starts_with("reopen.") {
         return Err("Invalid TickTick reopen action".to_owned());
     }
-    if let Some((project_id, task_id)) = parse_id_action(action_id, "delete.") {
+    if let Some((project_id, task_id)) = parse_delete_action(action_id) {
         delete_task(api, project_id, task_id)?;
         // Forget the row from every place memory keeps it, so the republished snapshot drops it
         // at once; the next poll no longer knows the id, so nothing reappears or re-verifies.

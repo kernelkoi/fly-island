@@ -11,9 +11,10 @@ export const t = TRANSLATIONS[locale].plugins;
 export const todoText = TRANSLATIONS[locale].todo;
 export const dayToday = TRANSLATIONS[locale].notebook.dayToday;
 export const name = { "zh-CN": "滴答清单", en: "TickTick" };
-const manifest = (id: string, contributes: string[], enabled = true) => ({
+const manifest = (id: string, contributes: string[], enabled = true, actions: string[] = []) => ({
   manifest: { id, name, description: name, icon: id === "dida365" ? "ticktick" : null, version: "0.1.1", apiVersion: 1, runtime: { command: `${id}.exe` },
-    permissions: ["network", "quota", "sessions"], contributes, settings: [], actions: [] },
+    permissions: ["network", "quota", "sessions"], contributes, settings: [],
+    actions: actions.map((action) => ({ id: action, label: name })) },
   enabled, directory: `plugins/${id}`, development: true, settings: {},
 });
 export const dayFromNow = (offset: number) => {
@@ -70,7 +71,7 @@ const live = {
 };
 const snapshot = {
   registry: { developerMode: true, indexUrl: "", installed: {
-    dida365: manifest("dida365", ["quota", "sessions", "notifications"]), silent: manifest("silent", ["sessions"]),
+    dida365: manifest("dida365", ["quota", "sessions", "notifications"], true, ["sync"]), silent: manifest("silent", ["sessions"]),
     disabled: manifest("disabled", ["sessions"], false), messagesOnly: manifest("messagesOnly", ["notifications"]),
     emptyTodo: manifest("emptyTodo", ["sessions"]), unconfig: manifest("unconfig", ["sessions"]),
     staleTodo: manifest("staleTodo", ["sessions"]),
@@ -91,6 +92,19 @@ const payloadMatches = (payload: unknown, query: string) => {
     .some((text) => text.toLowerCase().includes(query));
 };
 export const ran: string[] = [];
+/**
+ * The host's authorization rule, mirrored so a malformed action id cannot slip past the page's
+ * checks: an action runs only when a row declares it — as the row's own action, or as a namespace
+ * prefix the row published. A prefix always ends at a dot, so `delete.p1.t1` is not covered by
+ * `delete.p1.t1.` and the host refuses it. The manifest's own actions and the composer's
+ * `create.` namespace count too.
+ */
+export function actionDeclared(action: string) {
+  return snapshot.registry.installed.dida365.manifest.actions.some((entry) => entry.id === action)
+    || (live.dida365.composer === true && action.startsWith("create."))
+    || live.dida365.sessions.some((session) =>
+      session.action === action || (session.actionPrefixes ?? []).some((prefix) => action.startsWith(prefix)));
+}
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   // A fresh copy each read: the store compares reads, and a mutated shared object would hide
@@ -99,6 +113,7 @@ mockIPC((command, payload) => {
   if (command === "run_plugin_action") {
     const action = String(args.action ?? "");
     ran.push(`${args.id}/${action}`);
+    if (!actionDeclared(action)) throw "Unknown plugin action";
     // One check, one undo, one due change and one quick add fail so the error paths can be verified.
     if (action === "complete.p1.late") throw "TickTick completion failed with status 401";
     if (action === "reopen.p2.done2") throw "TickTick reopen failed with status 404";
@@ -120,10 +135,10 @@ mockIPC((command, payload) => {
     }
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";
     // One failing delete, so the row's and the popup's delete error paths can be verified.
-    if (action === "delete.p1.today") throw "TickTick deletion failed with status 401";
+    if (action === "delete.p1.today.remove") throw "TickTick deletion failed with status 401";
     // A confirmed delete republishes without the row, as the plugin would.
-    if (action.startsWith("delete.")) {
-      const id = action.slice("delete.".length).replace(".", ":");
+    if (action.startsWith("delete.") && action.endsWith(".remove")) {
+      const id = action.slice("delete.".length, -".remove".length).replace(".", ":");
       live.dida365.sessions = live.dida365.sessions.filter((session) => session.id !== id);
       void refreshPlugins();
       return true;
