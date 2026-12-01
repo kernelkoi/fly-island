@@ -83,7 +83,9 @@ try {
   if (!PLUGIN_RUNTIME_ENABLED) {
     check(!document.querySelector(".plugin-tasks__row"), "关闭时没有任务行");
   } else {
-    const chips = () => [...document.querySelectorAll<HTMLButtonElement>(".plugin-tasks__date")];
+    // The chips under test are the date-filter row; the quick-add's priority chips share the
+    // same `.plugin-tasks__date` class (R35), so scope to the filter group.
+    const chips = () => [...document.querySelectorAll<HTMLButtonElement>(".plugin-tasks__dates .plugin-tasks__date")];
     const chipOf = (label: string) => chips().find((chip) => chip.textContent === label)!;
     const pickDate = async (label: string) => {
       await act(async () => chipOf(label).click()); await wait();

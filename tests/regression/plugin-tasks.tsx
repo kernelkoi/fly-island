@@ -116,6 +116,33 @@ try {
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.买牛奶`), "回车把标题和选中日期交给插件");
     check(addInput?.value === "", "添加成功后清空输入框");
+    // R35: the priority chips next to the input. "High" is a single pick, rides the action as
+    // p:5 between the day and the title, and resets to "none" once the add succeeds.
+    const priorityGroup = document.querySelector<HTMLElement>(".plugin-quick-add--calendar .plugin-quick-add__priority")!;
+    const priorityChip = (label: string) =>
+      [...priorityGroup.querySelectorAll<HTMLButtonElement>(".plugin-tasks__date")]
+        .find((button) => button.textContent === label)!;
+    check(priorityGroup.getAttribute("aria-label") === t.pickPriority
+      && [...priorityGroup.querySelectorAll(".plugin-tasks__date")].length === 4
+      && priorityChip(t.priorities.none).getAttribute("aria-pressed") === "true"
+      && [...priorityGroup.querySelectorAll(".plugin-tasks__date")].filter((chip) => chip.getAttribute("aria-pressed") === "true").length === 1,
+      "快添优先级四档默认选「无」，组有无障碍名");
+    await act(async () => priorityChip(t.priorities.high).click()); await wait();
+    check(priorityChip(t.priorities.high).getAttribute("aria-pressed") === "true"
+      && priorityChip(t.priorities.low).getAttribute("aria-pressed") === "false",
+      "优先级档位单选：选高不再选低");
+    await act(async () => {
+      setter.call(addInput, "带优先级的活");
+      addInput!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await wait();
+    await act(async () => {
+      addInput!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await wait();
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:5.带优先级的活`), "选了高优先级后动作带 p:5 段");
+    check(priorityChip(t.priorities.none).getAttribute("aria-pressed") === "true"
+      && priorityChip(t.priorities.high).getAttribute("aria-pressed") === "false", "添加成功后档位复位为「无」");
     await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
     const listAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
     check(document.querySelectorAll(".plugin-tasks__add input").length === 2,
@@ -134,6 +161,25 @@ try {
     await wait();
     check(ran.includes(`dida365/create.${dayFromNow(0)}.写周报`), "待办页回车把标题和今天交给插件");
     check(listAdd?.value === "", "待办页添加成功后清空输入框");
+    // The list view's box has the same chips; a picked list and a picked level combine, the
+    // priority segment in front of the list one.
+    const listPriorityGroup = document.querySelector<HTMLElement>(".plugin-tasks__add .plugin-quick-add__priority")!;
+    const listPriorityChip = (label: string) =>
+      [...listPriorityGroup.querySelectorAll<HTMLButtonElement>(".plugin-tasks__date")]
+        .find((button) => button.textContent === label)!;
+    await act(async () => listPriorityChip(t.priorities.low).click()); await wait();
+    await act(async () => {
+      setter.call(listAdd, "低优先级快添");
+      listAdd!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await wait();
+    await act(async () => {
+      listAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await wait();
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:1.低优先级快添`), "待办页快添动作带选中的低优先级段");
+    check(listPriorityChip(t.priorities.none).getAttribute("aria-pressed") === "true"
+      && listPriorityChip(t.priorities.low).getAttribute("aria-pressed") === "false", "待办页添加成功后档位复位");
     // The list filter's button and multi-select menu: the checks (and the pickList helper the
     // sort section reuses) live in pluginListChecks.ts to keep this page under the line cap.
     const pickList = await verifyListMenu(check, t, ran, act, wait, {

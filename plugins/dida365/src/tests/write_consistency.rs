@@ -259,6 +259,33 @@ fn quick_add_publishes_the_returned_task_without_refresh_reads() {
 }
 
 #[test]
+fn quick_add_sends_the_priority_and_shows_it_even_when_the_reply_omits_it() {
+    // No `priority` in the reply: the row still shows the level the user picked, until the next
+    // poll corrects it if the provider disagreed.
+    let server = Server::new(|request| Some(match request {
+        "POST /task" => ("201 Created", r#"{"id":"new","projectId":"p1","title":"Picked level","status":0}"#),
+        _ => ("503 Unavailable", ""),
+    }));
+    let state = RefCell::new(PluginState::default());
+    let (result, published) = run_action("create.2026-11-20.p:5.Picked level", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    // The provider's four-level scale rides the request body, "none" included.
+    assert!(server.bodies()[0].contains(r#""priority":5"#), "{}", server.bodies()[0]);
+    let published = published.expect("published snapshot");
+    assert_eq!(published["sessions"][0]["priority"], 5);
+    // The default ("none") still names the field, so the wire format has one meaning.
+    let plain = Server::new(|request| Some(match request {
+        "POST /task" => ("201 Created", r#"{"id":"plain","projectId":"p1","title":"Plain","status":0}"#),
+        _ => ("503 Unavailable", ""),
+    }));
+    let state = RefCell::new(PluginState::default());
+    let (result, published) = run_action("create.2026-11-20.Plain", &plain, &state);
+    assert_eq!(result, Ok(json!(true)));
+    assert!(plain.bodies()[0].contains(r#""priority":0"#), "{}", plain.bodies()[0]);
+    assert_eq!(published.expect("published snapshot")["sessions"][0]["priority"], 0);
+}
+
+#[test]
 fn quick_add_confirms_even_with_no_usable_post_body() {
     for (status, body) in [
         ("204 No Content", ""),

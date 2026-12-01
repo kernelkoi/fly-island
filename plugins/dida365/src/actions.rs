@@ -10,11 +10,28 @@ use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// `create.<YYYY-MM-DD>.<title>`: the title may contain dots, so split only after the date.
 /// `create.<date>.<title>` uses the plugin's default inbox; `create.<date>.list:<id>.<title>`
-/// names a list from the published session's `listId`.
-pub(crate) fn parse_create_action(action_id: &str) -> Option<(NaiveDate, Option<&str>, &str)> {
+/// names a list from the published session's `listId`; an optional `p:<1|3|5>` segment between
+/// them carries the priority. The priority segment is optional and validated strictly: a `0`
+/// is the "none" the form sends by default, anything beyond 1/3/5 rejects the action like any
+/// other malformed create.
+pub(crate) fn parse_create_action(action_id: &str) -> Option<(NaiveDate, Option<&str>, i64, &str)> {
     let payload = action_id.strip_prefix("create.")?;
     let (date, rest) = payload.split_once('.')?;
     let date = NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    let (priority, rest) = match rest.strip_prefix("p:") {
+        Some(level) => {
+            let (level, rest) = level.split_once('.')?;
+            let value = match level.trim() {
+                "0" => 0,
+                "1" => 1,
+                "3" => 3,
+                "5" => 5,
+                _ => return None,
+            };
+            (value, rest)
+        }
+        None => (0, rest),
+    };
     let (project_id, title) = match rest.strip_prefix("list:") {
         Some(target) => {
             let (project_id, title) = target.split_once('.')?;
@@ -31,7 +48,7 @@ pub(crate) fn parse_create_action(action_id: &str) -> Option<(NaiveDate, Option<
     if title.is_empty() || title.chars().count() > 200 || title.contains('\0') {
         return None;
     }
-    Some((date, project_id, title))
+    Some((date, project_id, priority, title))
 }
 
 /// `reopen.<projectId>.<taskId>`: ids carry no dots, so the first dot separates them.
@@ -336,8 +353,8 @@ pub(crate) fn handle(
     if action_id.starts_with("repeat.") {
         return Err("Invalid TickTick repeat action".to_owned());
     }
-    if let Some((date, project_id, title)) = parse_create_action(action_id) {
-        if let Some(response) = create_task(api, date, title, project_id)? {
+    if let Some((date, project_id, priority, title)) = parse_create_action(action_id) {
+        if let Some(response) = create_task(api, date, title, project_id, priority)? {
             let task = response.get("data").unwrap_or(&response);
             // Use the same inbox id as the poll, even if the POST response uses an internal id.
             let project_id = project_id.unwrap_or("inbox");
@@ -348,6 +365,9 @@ pub(crate) fn handle(
             if let Some(entry) = entry_from_task(task, project_id, project_name).filter(|entry| {
                 entry.completed_at.is_none() && !entry.id.trim().is_empty() && title.is_some()
             }) {
+                // A provider that echoes no priority back still gets the level the user picked:
+                // the row's badge shows at once, and the next poll corrects it if that was wrong.
+                let entry = TaskEntry { priority: entry.priority.max(priority), ..entry };
                 let key = format!("{}:{}", entry.project_id, entry.id);
                 state.published.insert(key.clone());
                 state.last_open.insert(key, entry);

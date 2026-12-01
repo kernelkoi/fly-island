@@ -103,12 +103,15 @@ pub(crate) fn reopen_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Res
     Ok(())
 }
 
-/// Quick add goes to the inbox unless a list id is supplied.
-pub(crate) fn create_task(api: &Api<'_>, date: NaiveDate, title: &str, project_id: Option<&str>) -> Result<Option<Value>, String> {
+/// Quick add goes to the inbox unless a list id is supplied. `priority` is the provider's own
+/// scale (0 none, 1 low, 3 medium, 5 high); 0 is sent as-is rather than omitted, so the field's
+/// meaning stays one number.
+pub(crate) fn create_task(api: &Api<'_>, date: NaiveDate, title: &str, project_id: Option<&str>, priority: i64) -> Result<Option<Value>, String> {
     let mut body = json!({
         "title": title,
         "dueDate": all_day_due(date),
         "isAllDay": true,
+        "priority": priority,
     });
     if let Some(project_id) = project_id {
         body["projectId"] = json!(project_id);

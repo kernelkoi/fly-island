@@ -10,6 +10,17 @@
 
 /* Failure text under the input; the text stays for retry, so the reason sits right below.
  * The form itself uses the todo page's `.todo-form` (todos/TodoNotebook.css). */
+/* The priority chips ride the input row, after the date picker: single-select, so the level
+ * applies to the next submit and resets to "none" once it succeeds. The chips reuse the page's
+ * own `.plugin-tasks__date` look (in PluginTasksPanel.css, imported by the panels). */
+.plugin-quick-add__priority {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-right: 2px;
+}
+
 .plugin-quick-add__error {
   margin: 2px 10px 0;
   color: var(--color-error-text);

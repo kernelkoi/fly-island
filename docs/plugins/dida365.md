@@ -1,9 +1,9 @@
 # 滴答清单插件需求与开发文档
 
 > 适用范围：fly-island（Fly Island）滴答清单插件 `dida365`
-> 文档版本：v2.30（2026-12-01）
+> 文档版本：v2.31（2026-12-01）
 > 定位：**需求层冻结，适配层可变**。以后重写、换语言、跟上游插件平台升级，都以本文第 2、3 节的可见行为为准；第 6 节的平台适配细节可以随时替换。
-> 代码基线：插件 manifest `0.2.6`，宿主插件 API `apiVersion 1`。
+> 代码基线：插件 manifest `0.2.7`，宿主插件 API `apiVersion 1`。
 > 称谓说明：整篇叫「需求与开发文档」（产品需求 + 实现规格）；第 1 节是「项目概要」（背景、目标、范围），第 2 节才是「需求清单」（Requirements）。「项目概要」不承担逐条验收，别把两者混用。
 > 文件位置：`docs/plugins/dida365.md`（2026-11-18 从桌面移入仓库，仓库内只保留这一份插件文档）。
 
@@ -15,7 +15,7 @@
 
 | 层 | 内容 | 谁能改 | 改了会怎样 |
 |---|---|---|---|
-| **需求层** | 第 2 节 R01–R34 的可见行为、第 3 节的规则与文案、第 4 节的日期/重复/排序/创建/完成/改期语义 | 只有产品所有者（用户）能改 | 必须同时改版本号、需求表与第 7 节验收项 |
+| **需求层** | 第 2 节 R01–R35 的可见行为、第 3 节的规则与文案、第 4 节的日期/重复/排序/创建/完成/改期语义 | 只有产品所有者（用户）能改 | 必须同时改版本号、需求表与第 7 节验收项 |
 | **实现层** | 第 5 节的当前代码位置、修复方案 | 开发者 | 不影响需求，但必须跑第 7 节验收 |
 | **适配层** | 第 6 节的 apiVersion、运行时语言、清单字段、宿主 UI 归属、分发方式 | 开发者，跟随上游平台 | 允许整体重写；重写后按第 6.3 迁移检查表逐项确认 |
 
@@ -42,7 +42,7 @@
 
 明确不做（不要因为「顺手」加回来）：
 
-- 不做改标题、改优先级、删除、移动清单。写操作有六种：新建、完成 / 撤销、改到期日（R24）、编辑详情正文（R26）、设置到期时刻（R29）、设置重复规则（R30）。
+- 不做改标题、给已有任务改优先级、删除、移动清单。写操作有七种：新建（R35 起可选优先级）、完成 / 撤销、改到期日（R24）、编辑详情正文（R26）、设置到期时刻（R29）、设置重复规则（R30）。
 - 不做清单管理：不建清单、不改名、不排序。
 - 不做 AI Agent 会话展示（那是宿主 Agent 页的事）。
 - 不做额度 / 配额环（2026-11-17 已删除，`ddaf09b8`）。
@@ -95,6 +95,7 @@
 | R32 | 插件页工具栏有「立即同步」按钮：点击立刻跑一轮完整拉取（同 poll 逻辑），请求期间图标旋转、按钮禁用；岛上写回本来就是即时的，不经过这个按钮 | P1 | 在滴答客户端改任务后点按钮，≤3 秒内页面更新；连续点击不会并发拉取；未配置的插件不显示按钮 |
 | R33 | 日历视图右栏的行文字也是详情入口，点它弹出与待办视图同一个详情框 | P1 | 在日历里点某天的任务行文字，弹出该任务的详情框 |
 | R34 | 日历板块细节打磨：已完成灰点、详情焦点回退、优先级短标记、农历节日标记与悬停提示 | P2 | 日历显示农历节日标记、完成行灰点；详情关闭后焦点回到任务行 |
+| R35 | 快速添加框提交前可选优先级（无 / 低 / 中 / 高，默认无）：提交创建的任务带上该档位，行内立即出现短标记，成功后档位复位为无 | P2 | 选「高」快添 → 滴答里任务是高优先级、行内有「高」标记；不选 → 与现状一致；成功后档位复位 |
 
 ---
 
@@ -234,8 +235,8 @@
 - **日期**：待办视图默认今天，且**在提交那一刻取当天**（窗口开着跨过午夜，不会写到前一天）；日历视图固定使用选中日期。
 - **目标清单**：待办与日历的输入框上方都常显「添加到『清单名』」，输入时仍可见。选带 `listId` 的普通清单时发 `create.<日期>.list:<listId>.<标题>`；选「全部清单」、收集箱或没有 `listId` 的旧清单时发 `create.<日期>.<标题>`，并显示默认收集箱。
 - **交互**：回车提交（中文输入法组合态的回车不提交）；空标题不提交；标题做 trim；成功后清空输入；失败保留文本供重试。
-- **插件侧**：`POST /open/v1/task`，body `{ "title", "dueDate": "<日期>T00:00:00±HHMM", "isAllDay": true, "projectId"? }`；偏移取**本机时区**（如 `+0800`），不能写死 `+0000`（在负时区机器上会落早一天）；成功后**只重取目标清单一次**并立刻 `publish` 快照，新行不用等下一轮轮询。
-- **长度与转义**：标题上限必须前后端一致；标题里的点号要保留（`create.<日期>.<标题>` 只按前两个点切分，`list:` 形式再多切一层）。
+- **插件侧**：`POST /open/v1/task`，body `{ "title", "dueDate": "<日期>T00:00:00±HHMM", "isAllDay": true, "priority": <0|1|3|5>, "projectId"? }`；偏移取**本机时区**（如 `+0800`），不能写死 `+0000`（在负时区机器上会落早一天）；成功后**只重取目标清单一次**并立刻 `publish` 快照，新行不用等下一轮轮询。
+- **长度与转义**：标题上限必须前后端一致；标题里的点号要保留（`create.<日期>.<标题>` 只按前两个点切分，`p:` / `list:` 形式再多切一或两层）。
 - **验收**：选「全部」添加 → 进收集箱；筛「计划」添加 → 进计划；跨午夜后添加 → 落到新一天；标题含「.」正常；超长中文标题有明确提示且输入不被清空。
 - **落点**：`src/features/plugins/PluginQuickAdd.tsx`；`actions.rs` / `parse_create_action`、`api.rs` / `create_task`；协议 `Contributions.composer`、`Session.listId`；SDK `task(..., list_id)`；宿主 `service.rs` / `action`（`composer` 已发布时放行 `create.*`，否则前端提交必然报 `Unknown plugin action`）。
 
@@ -389,6 +390,14 @@
 - **验收**：日历里今天有已完成行 → 月历格出现灰点，摘要与图例数字不变；详情框从日历 / 待办视图打开后关闭 → 焦点回到原行；日历行有优先级 → 标题前显示对应短标记；中文环境开启日历标记 → 节日格显示标记、右栏显示注解、悬停有文案；英文或无标记插件 → 与现状一致。
 - **落点**：`src/features/plugins/PluginCalendar.tsx`（`dayDots(items)`、`calendarMarkOn`、`priorityBadge`、`title`）、`src/features/todos/TodoDayRow.tsx`（`beforeTitle` 与 `onTitleClick` 传 opener）、`PluginTasksPanel.tsx`（`detailOpener` ref 与 `onClose` 焦点回退）、`tests/regression/plugin-tasks.tsx` 与 `plugin-priority.tsx`（对应检查）。
 
+### R35 快速添加可选优先级（2026-12-01）
+
+- **规则**：快添输入行内、日期选择器右侧加一排优先级 chips（无 / 低 / 中 / 高，单选，默认「无」），沿用页面日期 / 优先级筛选 chips 的样式（`plugin-tasks__date` 一族）。提交时动作带 `p:1|3|5` 段（在 `list:` 之前、日期之后）；「无」档位省略段。创建的任务在滴答里带该优先级；创建成功后行内立即出现对应短标记、输入清空、档位复位为「无」。
+- **不变量**：R17 的四条不动——默认今天、跟随当前清单、提交即建、建完立即可见；省略优先级段时行为与现状完全一致（`create.<日期>.<标题>` 与 `create.<日期>.list:<id>.<标题>` 原样解析）。
+- **边界**：chips 与输入同排（`todo-form` 网格），窄岛宽下 chips 组整体换行不溢出；提交中禁用；失败（含未确认）时档位与草稿一并保留供重试；「无」= 0 也写进请求 body（字段格式单一）；创建响应缺 `priority` 时行内按所选档位显示，下一轮轮询以服务方为准；重复任务、日历视图的快添同样支持，不受影响。
+- **验收**：见第 7.2 第 39 步。
+- **落点**：`src/features/plugins/PluginQuickAdd.tsx`（chips 与 `p:` 段）、`PluginQuickAdd.css`（`.plugin-quick-add__priority`）、`plugins/dida365/src/api.rs`（`create_task` 带 `priority`）、`actions.rs`（`parse_create_action` 解析 `p:` 段，非法值整动作报错）、`src/i18n/sections/plugins.ts`（`pickPriority`）、`tests/regression/plugin-tasks.tsx`（快添优先级检查）。
+
 ---
 
 这一节是可移植到任何语言的判定逻辑，推荐配单测固化。
@@ -456,14 +465,18 @@ else:                桶 = future
 
 ```
 create.<YYYY-MM-DD>.<标题>
+create.<YYYY-MM-DD>.p:<1|3|5>.<标题>
 create.<YYYY-MM-DD>.list:<清单id>.<标题>
+create.<YYYY-MM-DD>.p:<1|3|5>.list:<清单id>.<标题>
 ```
 
-- 前两个点是有含义的分隔符，**标题里其余的点原样保留**；`list:` 形式多切一层。
+- 前两个点是有含义的分隔符，**标题里其余的点原样保留**；`p:` 与 `list:` 形式各多切一层（`p:` 在 `list:` 之前）。
 - 日期必须是合法 `YYYY-MM-DD`；标题 trim 后非空。
+- `p:` 段可选，取值只接受 `1`（低）、`3`（中）、`5`（高）；省略即优先级「无」（0）。其他取值整个动作报错（与非法日期同一处理，前端保留输入）。该段只由宿主的快添表单发送；「无」档位省略段、不发 `p:0`。
 - 新建一律是全天任务：`dueDate = "<日期>T00:00:00±HHMM"`（本机时区偏移，见 `local_offset` / `all_day_due`）、`isAllDay = true`。
 - 带 `list:<清单id>` 落到该清单；不带则落到收集箱。
-- 成功后插件立即重发快照，让新行当轮出现。
+- 请求 body 一律带 `priority` 字段（服务方四档 0 / 1 / 3 / 5，选「无」发 0），格式单一。
+- 成功后插件立即重发快照，让新行当轮出现；创建响应不带 `priority` 时，内存行按用户所选档位显示短标记，下一轮轮询以服务方为准。
 - **长度限制前后端必须同一口径**：200 个字符（前端 `[...title].length`，插件 `chars().count()`）。
 
 ### 4.6 完成与撤销动作契约
@@ -528,11 +541,11 @@ reopen.<清单id>.<任务id>     → POST /open/v1/task/{tid}  { id, projectId, 
 
 ### 5.1 已达成的需求
 
-R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 改为默认「到期日」比较序列）、R06、R07（中文，**R11 已关**：英文详情由前端生成）、R08、R09、R10（2026-11-18 关闭）、R11（2026-11-18 关闭）、R12、R13、R14（2026-11-18 关闭）、R15、R16、R17、R18、R19（2026-11-18 达成）、R20（2026-11-18 达成）、R21（2026-11-18 达成）、R22（2026-11-18 达成）、R23（2026-11-18 达成）、R24（2026-11-28 达成）、R25（2026-11-29 达成）、R26（2026-11-29 达成）、R27（2026-11-29 达成）、R28（2026-11-29 达成）、R29（2026-11-29 达成）、R30（2026-11-29 达成）、R31（2026-11-30 达成）、R32（2026-11-30 达成）、**R33**（2026-12-01 达成）、**R34**（2026-12-01 达成）。
+R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 改为默认「到期日」比较序列）、R06、R07（中文，**R11 已关**：英文详情由前端生成）、R08、R09、R10（2026-11-18 关闭）、R11（2026-11-18 关闭）、R12、R13、R14（2026-11-18 关闭）、R15、R16、R17、R18、R19（2026-11-18 达成）、R20（2026-11-18 达成）、R21（2026-11-18 达成）、R22（2026-11-18 达成）、R23（2026-11-18 达成）、R24（2026-11-28 达成）、R25（2026-11-29 达成）、R26（2026-11-29 达成）、R27（2026-11-29 达成）、R28（2026-11-29 达成）、R29（2026-11-29 达成）、R30（2026-11-29 达成）、R31（2026-11-30 达成）、R32（2026-11-30 达成）、**R33**（2026-12-01 达成）、**R34**（2026-12-01 达成）、**R35**（2026-12-01 达成）。
 
 ### 5.2 差距与落实清单
 
-无——R34 落地后 34 条需求全部达成。
+无——R35 落地后 35 条需求全部达成。
 
 > R06（2026-11-18 关闭）：`TaskRow` / `PluginCalendar` / `PluginQuickAdd` 都有行内错误提示（宿主错误原样显示 + `role="alert"`），勾选时禁用按钮防重复提交；快速添加失败保留文本。
 >
@@ -663,18 +676,19 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | 36. 在滴答客户端改一条任务标题，点插件页工具栏的同步按钮；再在同步进行中连点几次；看清空 token 的插件块 | 页面在几秒内显示新标题；同步中按钮禁用、图标旋转，不产生并发请求；未配置的插件块没有同步按钮 | R32 |
 | 37. 切到日历视图，点某天任务行的文字；再点一行已完成的任务 | 弹出与待办视图同一个详情框、显示该任务正文；已完成行同样能打开（只读）；行首方框仍只管勾选 | R33 |
 | 38. 看日历月历圆点；点任务行文字打开详情再按 Escape 关闭；看高优先级任务行；中文环境开启日历标记后再看月历 | 已完成行显示灰点但计数不变；焦点回到原任务行；高优先级有短标记；节日 / 农历 / 休息日有标记、右栏有注解、悬停有文案 | R34 |
+| 39. 待办页快添框选「高」输入标题回车；再不选档位回车添加一条；再到日历视图右栏选「中」添加一条；断网（或错 token）选「低」提交 | 滴答里第一条是高优先级、行内出现「高」短标记；不选档位的创建与现状一致；日历快添同样带档位；添加成功后档位复位为「无」；失败时档位与草稿保留、行内显示原因 | R35 |
 
 ### 7.3 自动验收
 
 | 项 | 位置 | 覆盖 |
 |---|---|---|
-| 插件单元测试（35 个） | `plugins/dida365/src/tests.rs`（`cargo test --manifest-path plugins/Cargo.toml -p dida365`） | 日期换算、重复归今天、日历日与锚点、创建动作解析（含标题点号、非法日期）、完成时间只取 `status ≠ 0`、已完成行的 `reopen` 动作、200 额度优先给未完成、`reopen` id 切分、优先级 0 / 1 / 3 / 5 原样落到未完成行与已完成行、改期动作解析（日期 / clear / 非法值）与行只声明前缀、详情 fetch 后缀与载荷按 `kind` 分流（CHECKLIST 走 `desc` + items 去空标题）、保存动作解析（正文含点号 / 换行 / 空清除 / 20000 字符上限、不经 `parse_id_action` 的长度检查）、时间与重复动作解析（两位 `HH:mm` / allday / `0|1:<RRULE>` / clear / 非法拒绝）、行发布原始 `repeatRule` / `repeatFrom`（奇怪锚点不发） |
+| 插件单元测试（36 个） | `plugins/dida365/src/tests.rs`（`cargo test --manifest-path plugins/Cargo.toml -p dida365`） | 日期换算、重复归今天、日历日与锚点、创建动作解析（含标题点号、非法日期、`p:` 段四档与非法值、`p:` + `list:` 组合）、完成时间只取 `status ≠ 0`、已完成行的 `reopen` 动作、200 额度优先给未完成、`reopen` id 切分、优先级 0 / 1 / 3 / 5 原样落到未完成行与已完成行、改期动作解析（日期 / clear / 非法值）与行只声明前缀、详情 fetch 后缀与载荷按 `kind` 分流（CHECKLIST 走 `desc` + items 去空标题）、保存动作解析（正文含点号 / 换行 / 空清除 / 20000 字符上限、不经 `parse_id_action` 的长度检查）、时间与重复动作解析（两位 `HH:mm` / allday / `0|1:<RRULE>` / clear / 非法拒绝）、行发布原始 `repeatRule` / `repeatFrom`（奇怪锚点不发）、快添请求 body 带四档 `priority`（含 0）且回响应缺 `priority` 时行内按所选档位（`tests/write_consistency.rs`） |
 | 宿主协议测试 | `src-tauri/src/plugin_host/tests.rs` | `kind` / `due` / `listId` / `priority`（0–5）/ `status: completed` 解析与校验、`actionPrefixes`（必须以 `.` 结尾、最多 8 个）与行级前缀授权、`composer` / `stale` / `failedTaskLists` 字段、结果等待不从开始截止时间截断、重启后保留失败清单的行、重启退避 |
 | 日期选择单测（6 个） | `tests/unit/todo-date-picker.test.mjs` | 周起始与月网格、跨月翻页、键盘移动与最小日期、新建待办与改期对「今天 / 过去」的不同映射、没有最小日期时可退到过去 |
 | 排序单测（7 个） | `tests/unit/plugin-sort.test.mjs`（`pnpm check` 中的 `node --test`） | 到期日顺序（逾期恒置顶、同日按最近改动）、最近改动降序、清单名 + 到期、优先级高→中→低→无且同档按到期、四个档位的映射、`bucket = overdue` 优先且无 `bucket` 时回落日期、`sortModesFor()` 在单清单时去掉「按清单」 |
 | 日期筛选单测（9 个） | `tests/unit/plugin-date-filter.test.mjs`（`pnpm check` 中的 `node --test`） | `shiftDay` 跨月 / 跨年 / DST、全部不过滤无日期与 Agent 行、今天 / 明天、未来7天含今天且第 8 天在外、逾期按日期且排除重复任务、`bucket` 覆盖日期、重复任务过去锚点归今天、日期窗口只保留有日期的行 |
 | 日期与清单回归（24 检查 × 中英） | `tests/regression/plugin-dates.tsx` | 日期标签与清单叠加、日期窗口边界、空态与清除入口、空态时的快添目标、待办和日历共用清单、同名清单分开显示和写入 |
-| 插件页回归（212 检查 × 中英） | `tests/regression/plugin-tasks.tsx`（`pnpm test:regression plugin`；详情弹框与搜索检查在 `pluginDetailChecks.ts` / `pluginSearchChecks.ts`，时间与重复编辑器检查在 `pluginEditChecks.ts`） | 分组、清单筛选按钮与多选菜单（未完成计数、保持打开加选、取消一项、全部清单复位、选中单清单后行内不再重复清单名）、勾选（完成移入分组 / 撤销 / 失败保留）、日历（完成行不计数、左方框勾选与撤销、失败提示、行文字是详情入口：弹框、fetch 动作与正文）、快速添加（位置与目标清单）、图例、排序按钮（显示当前规则名）与四种模式、单清单范围不再提供「按清单」、恢复「全部」、日期标签的位置与日历视图隐藏、开始按钮（唯一焦点 / 切换 / 停止 / 不调插件动作 / 不自动计时 / 怀表默认 15 分钟）、改到期日（按钮无障碍名、可选过去日期、写入命名空间动作、清除、失败回退与行内错误、已完成行没有）、详情弹框（行文字可点、fetch 动作、正文与子任务、空态与失败、Escape / 关闭 / 点外部收起）、正文编辑（textarea 上限、整段正文进动作 id、空正文清除、已保存确认、Enter 保存收起 / IME 与 Shift+Enter 不保存、失败草稿保留、已完成行只读）、搜索与作用域（图标按钮展开 / 收起、无障碍名、位置、标题关键词过滤、正文关键词匹配、无匹配提示与清除、恢复全部行、当前筛选 / 全部清单切换、空结果放宽按钮、关闭搜索重置作用域）、时间编辑（默认全天与当前日期、取消全天出时刻输入、未选时刻保存禁用、动作 id 带日期与时刻、失败行内错误、点外部收起）、重复编辑（预设按当前规则预填、星期几多选、锚点默认按到期日、动作 id 带锚点与规则、clear 动作、无规则的行没有清除按钮、失败行内错误）、手动同步（工具栏按钮、aria-label、点击发出 sync 动作、已配置插件块都有按钮） |
+| 插件页回归（218 检查 × 中英） | `tests/regression/plugin-tasks.tsx`（`pnpm test:regression plugin`；详情弹框与搜索检查在 `pluginDetailChecks.ts` / `pluginSearchChecks.ts`，时间与重复编辑器检查在 `pluginEditChecks.ts`） | 分组、清单筛选按钮与多选菜单（未完成计数、保持打开加选、取消一项、全部清单复位、选中单清单后行内不再重复清单名）、勾选（完成移入分组 / 撤销 / 失败保留）、日历（完成行不计数、左方框勾选与撤销、失败提示、行文字是详情入口：弹框、fetch 动作与正文）、快速添加（位置与目标清单、优先级 chips 四档单选默认全不选、选中档位随动作发 `p:` 段、待办与日历两处、成功后档位复位）、图例、排序按钮（显示当前规则名）与四种模式、单清单范围不再提供「按清单」、恢复「全部」、日期标签的位置与日历视图隐藏、开始按钮（唯一焦点 / 切换 / 停止 / 不调插件动作 / 不自动计时 / 怀表默认 15 分钟）、改到期日（按钮无障碍名、可选过去日期、写入命名空间动作、清除、失败回退与行内错误、已完成行没有）、详情弹框（行文字可点、fetch 动作、正文与子任务、空态与失败、Escape / 关闭 / 点外部收起）、正文编辑（textarea 上限、整段正文进动作 id、空正文清除、已保存确认、Enter 保存收起 / IME 与 Shift+Enter 不保存、失败草稿保留、已完成行只读）、搜索与作用域（图标按钮展开 / 收起、无障碍名、位置、标题关键词过滤、正文关键词匹配、无匹配提示与清除、恢复全部行、当前筛选 / 全部清单切换、空结果放宽按钮、关闭搜索重置作用域）、时间编辑（默认全天与当前日期、取消全天出时刻输入、未选时刻保存禁用、动作 id 带日期与时刻、失败行内错误、点外部收起）、重复编辑（预设按当前规则预填、星期几多选、锚点默认按到期日、动作 id 带锚点与规则、clear 动作、无规则的行没有清除按钮、失败行内错误）、手动同步（工具栏按钮、aria-label、点击发出 sync 动作、已配置插件块都有按钮） |
 | 优先级回归（18 检查 × 中英） | `tests/regression/plugin-priority.tsx` | 高 / 中 / 低显示短标记、「无」不画、标记是标题行内的内联小块且有带标题的 `aria-label`、默认顺序不变、切「优先级」后高在前且逾期仍置顶、优先级 chips 任一档可筛（含「无」档）、全取消恢复全部 |
 | 默认视图回归（14 检查 × 中英） | `tests/regression/plugin-view.tsx` | 出厂书签未按下、保存组合进存储（按插件 id）、改筛选书签弹起但存储保留、重开自动套用、再点清除并删存储、重开回出厂 |
 | 默认视图单测（3 个） | `tests/unit/plugin-view-default.test.mjs`（`pnpm check` 中的 `node --test`） | 损坏组合按字段回退出厂值、清单 key 去重去空、按插件 id 的存储剔除损坏条目、两份组合忽略集合顺序的比较 |
@@ -685,7 +699,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | 前端总检查 | `pnpm check` + `pnpm build` | 类型、lint、行数、单测 |
 | Rust 检查 | `cargo test --manifest-path src-tauri/Cargo.toml` + `pnpm tauri build --no-bundle` | 宿主与桌面配置 |
 
-判据：R01–R34 的手工步骤全过 + 自动项全绿，才算一次「需求完整交付」；只过自动项不算。
+判据：R01–R35 的手工步骤全过 + 自动项全绿，才算一次「需求完整交付」；只过自动项不算。
 
 注意：release 构建把前端资源**编译时嵌入** `fly-island.exe`，改完前端只跑 `pnpm build` 不会进到已安装的岛里，手工验收前必须重跑 `pnpm tauri build --no-bundle`（或改用 `pnpm tauri dev`）。插件同理——`plugins/dida365/dida365.exe` 要重新编译并覆盖，且宿主会立刻用旧镜像重启，替换前得先结束运行中的插件进程。
 
@@ -743,6 +757,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | v2.28 | 2026-11-30 | 新增 R32 立即同步：插件页工具栏「立即同步」按钮发 `sync` 动作，插件直接跑一轮完整 `poll_ticktick` 并 publish（不重置轮询计时之外的任何状态），前端刷新快照；请求期间按钮禁用、图标旋转。manifest 加 `sync` 动作（`0.2.6`）。插件页回归补同步按钮检查。 |
 | v2.29 | 2026-12-01 | 新增 R33 日历视图也能打开详情框：日历右栏的行文字变成详情入口（`TodoDayRow` 新增可选 `onTitleClick`，标题渲染成按钮），点它弹出与待办视图同一个详情框、动作仍是 `detail.<pid>.<tid>.fetch`；插件端零改动（每行本就有 `actionPrefixes`），没声明 `detail.` 前缀的插件在日历里仍是纯文本行。插件页回归 203 → 209 检查。 |
 | v2.30 | 2026-12-01 | 日历板块打磨（R34）：月历圆点含已完成灰点、详情关闭后焦点回退到打开行、日历行标题前显示优先级短标记、补齐内置日历的农历/节日/休息日标记与日期格悬停提示。插件端零改动。 |
+| v2.31 | 2026-12-01 | 新增 R35 快速添加可选优先级：快添输入行加四档单选 chips（默认「无」，沿用日期标签样式），动作格式扩展为 `create.<日期>[.p:1|3|5][.list:<id>].<标题>`（省略 `p:` 段行为不变），插件 `create_task` 的请求 body 一律带 `priority`（0 / 1 / 3 / 5）；创建响应缺 `priority` 时内存行按所选档位显示短标记，下一轮轮询以服务方为准；成功后档位复位。插件 `0.2.6` → `0.2.7`；插件单测 35 → 36（新增 `p:` 段解析与写侧请求体检查），插件页回归 212 → 218 检查。真实账号写测未做（写侧 `priority` 取值与社区 OpenAPI spec 一致）。 |
 
 ---
 
@@ -754,7 +769,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | 端点 1 | `GET /open/v1/project` — 清单列表，`kind` 区分 TASK / NOTE |
 | 端点 2 | `GET /open/v1/project/{id}/data` — `{ project, tasks, columns }` |
 | 端点 3 | `POST /open/v1/project/{projectId}/task/{taskId}/complete` — 完成写操作 |
-| 端点 4 | `POST /open/v1/task` — 新建任务；body `{title, dueDate: "<日期>T00:00:00±HHMM", isAllDay, projectId?}`，不带 `projectId` 进收集箱；`dueDate` 是时间点，偏移要写本机时区（写死 `+0000` 在负时区会落早一天） |
+| 端点 4 | `POST /open/v1/task` — 新建任务；body `{title, dueDate: "<日期>T00:00:00±HHMM", isAllDay, priority, projectId?}`，不带 `projectId` 进收集箱；`priority` 取 0 / 1 / 3 / 5（无 / 低 / 中 / 高，社区 spec 与官方文档一致，附录 A 附录已实测读侧；写侧按同值发送）；`dueDate` 是时间点，偏移要写本机时区（写死 `+0000` 在负时区会落早一天） |
 | 端点 5 | `POST /open/v1/task/{tid}` — 通用更新，**撤销完成**用它：body `{id, projectId, status: 0}`，缺 `projectId` 返回 404 `task not found`（实测 200，任务回到 `/data`）。同一端点做部分更新可改到期日：只发 `{id, projectId, isAllDay, dueDate, startDate}`，未发送的字段保持原值 |
 | 端点 6 | `GET /open/v1/project/{pid}/task/{tid}` — 单条任务，**能读到已完成**（`status: 2` + 真实 `completedTime`），是唯一可靠来源 |
 | 已完成批量端点 | **不存在**：`GET /project/{id}/task/completed` → 404 `task not found: completed`（路由把它当 taskId）、POST → 405；`/project/{id}/completed`、`/completedTask`、`/task/completedByDay`、`/completed/list` 全 404；`/open/v2/...` → 403；`/data` 加 `status=2` / `completed=true` / `includeCompleted=true` / `from&to` 参数被忽略，始终只回 `status 0` |
@@ -771,14 +786,14 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 
 | 文件 | 行数 | 职责 |
 |---|---|---|
-| `plugins/dida365/src/main.rs` | 40 | 接线：SDK 生命周期、poll / action 回调、token 读取 |
-| `plugins/dida365/src/model.rs` | 202 | 任务行与状态：`TaskEntry` / `DoneEntry` / `PluginState`、日期与时间字段解析（`parse_local_due_date` / `parse_epoch_millis`）、分桶（`task_bucket_for_due`）、`entry_from_task`、优先级（`parse_priority`） |
-| `plugins/dida365/src/api.rs` | 191 | 滴答 Open API 调用：清单与清单任务、单条复核（`fetch_task`，404/410 为终态）、完成 / 撤销 / 新建 / 改到期日（`update_due_date`）/ 改详情正文（`update_task_body`）/ 设置时刻（`update_task_time`）/ 设置与清除重复（`update_repeat`）、本机时区 `dueDate`（`all_day_due`） |
-| `plugins/dida365/src/sessions.rs` | 140 | 发布行：`build_sessions`（含 `bucket`、原始 `repeatRule` / `repeatFrom` 与每行的 `due.` / `detail.` / `save.` / `repeat.` / `time.` 前缀，未完成行 `status = running`）/ `done_row` / `append_done` / `snapshot_from_memory`、200 / 50 额度 |
-| `plugins/dida365/src/poll.rs` | 212 | 轮询：每批 8 个线程并行拉取、消失任务复核（`Verified` / `verified_task`）、`republish` / `refresh` / `refresh_list` |
-| `plugins/dida365/src/actions.rs` | 396 | 动作 id 解析（`parse_create_action` / `parse_id_action` / `parse_due_action` / `parse_detail_action` / `parse_save_action` / `parse_search_action` / `parse_time_action` / `parse_repeat_action`）与分发（`create` / `reopen` / `complete` / `due` / `detail` / `save` / `time` / `repeat`、「测试连接」）、详情载荷 `detail_payload` |
-| `plugins/dida365/src/tests.rs` | 361 | 35 个单测（日期换算、重复归今天与 `bucket`、完成时间、复核结果判定、内存快照只含已发布行、`reopen` 动作、200 额度、创建解析、全天日期往返本机日期、优先级档位、改期动作与前缀、时间 / 重复动作解析、行发布原始重复字段） |
-| `plugins/dida365/fly-island-plugin.json` | 34 | id / 名称 / 图标 / 权限 / 设置 / 动作（`0.2.6`，动作 `test` = 测试连接、`sync` = 立即同步） |
+| `plugins/dida365/src/main.rs` | 44 | 接线：SDK 生命周期、poll / action 回调、token 读取 |
+| `plugins/dida365/src/model.rs` | 251 | 任务行与状态：`TaskEntry` / `DoneEntry` / `PluginState`、日期与时间字段解析（`parse_local_due_date` / `parse_epoch_millis`）、分桶（`task_bucket_for_due`）、`entry_from_task`、优先级（`parse_priority`） |
+| `plugins/dida365/src/api.rs` | 196 | 滴答 Open API 调用：清单与清单任务、单条复核（`fetch_task`，404/410 为终态）、完成 / 撤销 / 新建 / 改到期日（`update_due_date`）/ 改详情正文（`update_task_body`）/ 设置时刻（`update_task_time`）/ 设置与清除重复（`update_repeat`）、本机时区 `dueDate`（`all_day_due`） |
+| `plugins/dida365/src/sessions.rs` | 142 | 发布行：`build_sessions`（含 `bucket`、原始 `repeatRule` / `repeatFrom` 与每行的 `due.` / `detail.` / `save.` / `repeat.` / `time.` 前缀，未完成行 `status = running`）/ `done_row` / `append_done` / `snapshot_from_memory`、200 / 50 额度 |
+| `plugins/dida365/src/poll.rs` | 180 | 轮询：每批 8 个线程并行拉取、消失任务复核（`Verified` / `verified_task`）、`republish` / `refresh` / `refresh_list` |
+| `plugins/dida365/src/actions.rs` | 430 | 动作 id 解析（`parse_create_action` / `parse_id_action` / `parse_due_action` / `parse_detail_action` / `parse_save_action` / `parse_search_action` / `parse_time_action` / `parse_repeat_action`）与分发（`create` / `reopen` / `complete` / `due` / `detail` / `save` / `time` / `repeat`、「测试连接」）、详情载荷 `detail_payload` |
+| `plugins/dida365/src/tests.rs` | 387 | 36 个单测（日期换算、重复归今天与 `bucket`、完成时间、复核结果判定、内存快照只含已发布行、`reopen` 动作、200 额度、创建解析、全天日期往返本机日期、优先级档位、改期动作与前缀、时间 / 重复动作解析、行发布原始重复字段） |
+| `plugins/dida365/fly-island-plugin.json` | 34 | id / 名称 / 图标 / 权限 / 设置 / 动作（`0.2.7`，动作 `test` = 测试连接、`sync` = 立即同步） |
 | `plugins/sdk/src/lib.rs` | 317 | `task()` 构造器（含 `listId` / `repeat` / `priority` / `bucket` / `actionPrefixes`）、`run()` 生命周期（含失败缓存与 `stale()`）、`interval` 读取、发布裁剪、action 错误透传 |
 | `src-tauri/src/plugin_host/protocol.rs` | 204 | 会话字段与校验（`kind` / `due` / `listId` / `repeat` / `priority` / `bucket` / `actionPrefixes`）、`composer` 与 `stale` 字段 |
 | `src-tauri/src/plugin_host/manifest.rs` | 137 | manifest 的 `icon` 等字段 |
@@ -805,11 +820,11 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | `src/features/plugins/pluginPriority.ts` | 29 | 服务方优先级 → `none / low / medium / high` 与排序权重；0 / 1 / 3 / 5，其他值当「无」 |
 | `src/features/plugins/PluginSortMenu.tsx` | 138 | 工具栏排序按钮（图标 + 当前规则名）与 fixed 菜单（四项，标题 + 说明两行、打勾、外部点击 / 岛折叠 / Escape 关闭） |
 | `src/features/plugins/PluginTasksPanel.css` | 434 | 插件页与任务行样式（含切换行下的输入区、日期标签、清单筛选按钮与菜单、已完成分组、stale 与空态提示、排序按钮与菜单、开始按钮与计时） |
-| `src/features/plugins/PluginQuickAdd.tsx` | 90 | 快速添加输入框（原生 `todo-form` 结构 + 日期选择、Enter 提交、IME 组合态不提交、超限与失败提示） |
-| `src/features/plugins/PluginQuickAdd.css` | 8 | 快速添加输入框的行内错误样式 |
+| `src/features/plugins/PluginQuickAdd.tsx` | 133 | 快速添加输入框（原生 `todo-form` 结构 + 日期选择与优先级四档 chips、Enter 提交、IME 组合态不提交、超限与失败提示、成功后档位复位） |
+| `src/features/plugins/PluginQuickAdd.css` | 29 | 快速添加的优先级 chips 组与行内错误样式 |
 | `src/features/plugins/PluginCalendar.tsx` | 223 | 日历视图：月历、图例、右栏「N 条待办」与快速添加（跟随清单筛选）；行首方框即勾选（可完成 / 撤销），完成行划线但不计数；行文字是详情入口（声明了 `detail.` 前缀时） |
 | `src/features/plugins/PluginIcon.tsx` | 13 | `ticktick` → 官方 SVG |
-| `src/i18n/sections/plugins.ts` | 198 | 插件页中英文案（含图例、`addTaskFor` 占位、`titleTooLong`、到期详情、收集箱、三空态、`completedGroup` / `reopenTask`、`sortMode` / `sortModes`、`changeDueDate` / `noDueDate`） |
+| `src/i18n/sections/plugins.ts` | 307 | 插件页中英文案（含图例、`addTaskFor` 占位、`titleTooLong`、到期详情、收集箱、三空态、`completedGroup` / `reopenTask`、`sortMode` / `sortModes`、`changeDueDate` / `noDueDate`） |
 | `src/features/todos/TodoDatePicker.tsx` / `TodoDatePopover.tsx` / `datePickerCalendar.ts` | 90 / 97 / 37 | 与内置待办共用的日期选择：可选的按钮文案与无障碍名、允许过去日期、选日映射（新建 → 今天及更早归当前清单；改期 → 原样保留 / 空值清除） |
 | `src/features/plugins/errors.ts` | 26 | 失败分流：市场 / 安装错误码（`pluginFailureCode`）与插件自己的动作错误（`pluginFailureDetail`，宿主错误不误当原文） |
 | `src/windows/settings/PluginSettingsGroup.tsx` | 121 | 插件设置分组：独立栏目用页首简介 + 设置 / 动作两张卡片 + 折叠权限；共用页面仍是单卡片（设置、动作、版本 / 状态 / 权限与错误显示） |
@@ -820,7 +835,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | `tests/unit/plugin-sort.test.mjs` | 87 | 三种排序模式、`bucket` 优先级与 `sortModesFor()` 的单元测试 |
 | `tests/unit/plugin-date-filter.test.mjs` | 81 | 日期窗口与 `bucket` 覆盖日期的单元测试 |
 | `tests/unit/plugin-focus.test.mjs` | 66 | 焦点存储归一化、时长范围、任务消失判定与 unknown 保留 |
-| `tests/regression/plugin-tasks.tsx` | 333 | 插件页回归（212 检查：快速添加、清单筛选、完成/撤销、日历勾选与详情入口、排序、开始按钮、改到期日、详情弹框等；检查内容见 7.3） |
+| `tests/regression/plugin-tasks.tsx` | 373 | 插件页回归（218 检查：快速添加与优先级、清单筛选、完成/撤销、日历勾选与详情入口、排序、开始按钮、改到期日、详情弹框等；检查内容见 7.3） |
 | `docs/plugins/api.md` | — | `composer` / `listId` / `create.*` 动作的对外契约（第 52、61、63 行） |
 | `docs/design/island.md` | — | 插件页设计的权威描述（第 121 行） |
 
