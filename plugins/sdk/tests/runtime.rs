@@ -1,4 +1,4 @@
-use fly_island_plugin_sdk::{json, publish, run, run_with_action_refresh, session, stale, ActionRefresh, Value};
+use fly_island_plugin_sdk::{json, publish, run, run_with_action_refresh, run_with_background_refresh, session, stale, ActionRefresh, Value};
 use std::{
     io::Write,
     process::{Command, Stdio},
@@ -6,6 +6,7 @@ use std::{
 };
 
 const CHILD_ENV: &str = "FLY_ISLAND_SDK_RUNTIME_TEST_CHILD";
+const BACKGROUND_MODE: &str = "background";
 
 fn snapshot(id: &str) -> Value {
     json!({"sessions": [session(id, id, None, "running", 1, None, None)]})
@@ -36,7 +37,19 @@ fn stdio_child() {
             Ok(json!(id))
     };
     let interval = Duration::from_secs(3600);
-    if mode == "policy" {
+    if mode == BACKGROUND_MODE {
+        run_with_background_refresh(interval, poll, action, |id| if id == "sync" {
+            Some(Box::new(move |_: &Value| {
+                std::thread::sleep(Duration::from_millis(50));
+                Ok(snapshot("sync-result"))
+            }) as Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>)
+        } else {
+            None
+        }, |id, _| match id {
+            "sync" => ActionRefresh::KeepScheduled,
+            _ => ActionRefresh::Now,
+        }).unwrap();
+    } else if mode == "policy" {
         run_with_action_refresh(interval, poll, action, |id, _| match id {
             "search.example" => ActionRefresh::KeepScheduled,
             "sync" => ActionRefresh::AfterInterval,
@@ -75,7 +88,11 @@ fn exchange_with_mode(actions: &[Value], mode: &str) -> Vec<Value> {
                 json!({"jsonrpc":"2.0","id":index + 1,"method":"action","params":params})
             )
             .unwrap();
+            if params["id"] == "sync" {
+                std::thread::sleep(Duration::from_millis(100));
+            }
         }
+        writeln!(input, "{}", json!({"jsonrpc":"2.0","method":"shutdown"})).unwrap();
         writeln!(input, "{}", json!({"jsonrpc":"2.0","method":"shutdown"})).unwrap();
     }
     let output = child.wait_with_output().unwrap();
@@ -166,6 +183,13 @@ fn failed_poll_resends_latest_fresh_action_publish() {
             ("write", true),
         ]
     );
+}
+
+#[test]
+fn background_action_acknowledges_then_publishes() {
+    let messages = exchange_with_mode(&[json!({"id":"sync"})], BACKGROUND_MODE);
+    assert_eq!(reply(&messages, 1)["result"], true);
+    assert_eq!(published(&messages), vec![("poll", false), ("sync-result", false)]);
 }
 
 #[test]

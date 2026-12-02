@@ -11,7 +11,7 @@ use crate::sessions::{append_done, build_sessions, done_row, snapshot_from_memor
 use crate::tests::write_consistency::{run_action, Server};
 use chrono::{Duration, Local, NaiveDate};
 use fly_island_plugin_sdk::json;
-use std::cell::RefCell;
+use std::sync::Mutex;
 
 fn open_task(id: &str, title: &str, due: Option<NaiveDate>, modified_at: i64) -> TaskEntry {
     TaskEntry {
@@ -414,7 +414,7 @@ fn a_delete_forgets_the_row_from_every_place_memory_keeps_it() {
     state.done.push(done_entry("p1:t2", "做完也要删的活", now_millis()));
     state.detail.insert("p1:t2".into(), &json!({"title": "做完也要删的活", "kind": "TEXT", "content": "正文", "desc": "", "items": []}), 1).unwrap();
     state.verify_misses.insert("p1:t2".into(), 2);
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     let (result, published) = run_action("delete.p1.t1.remove", &server, &state);
     assert_eq!(result, Ok(json!(true)));
     // The open row is gone from the republished snapshot, and the done group is untouched.
@@ -426,8 +426,8 @@ fn a_delete_forgets_the_row_from_every_place_memory_keeps_it() {
     assert_eq!(result, Ok(json!(true)));
     let published = published.expect("published snapshot");
     assert!(published["sessions"].as_array().is_none_or(Vec::is_empty));
-    assert!(state.borrow().last_open.is_empty() && state.borrow().done.is_empty()
-        && state.borrow().detail.iter().next().is_none() && state.borrow().verify_misses.is_empty());
+    assert!(state.lock().unwrap_or_else(|error| error.into_inner()).last_open.is_empty() && state.lock().unwrap_or_else(|error| error.into_inner()).done.is_empty()
+        && state.lock().unwrap_or_else(|error| error.into_inner()).detail.iter().next().is_none() && state.lock().unwrap_or_else(|error| error.into_inner()).verify_misses.is_empty());
     // A task the provider already forgot settles as deleted rather than an error.
     let gone = Server::new(|_| Some(("404 Not Found", "")));
     let (result, _) = run_action("delete.p1.t3.remove", &gone, &state);

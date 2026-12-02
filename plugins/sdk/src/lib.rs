@@ -231,9 +231,22 @@ pub fn run(interval: Duration, poll: impl FnMut(&Value) -> Result<Value, String>
 }
 
 pub fn run_with_action_refresh(
+    interval: Duration,
+    poll: impl FnMut(&Value) -> Result<Value, String>,
+    action: impl FnMut(&str, &Value) -> Result<Value, String>,
+    refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
+) -> Result<(), String> {
+    run_with_background_refresh(interval, poll, action, |_| None, refresh)
+}
+/// Like [`run_with_action_refresh`], with one kind of action answered at once and executed in the
+/// background. The background callback receives the action id and returns the work to run; the
+/// SDK acknowledges the action at once and the worker publishes the result itself, so a long
+/// refresh never eats the host's reply window.
+pub fn run_with_background_refresh(
     mut interval: Duration,
     mut poll: impl FnMut(&Value) -> Result<Value, String>,
     mut action: impl FnMut(&str, &Value) -> Result<Value, String>,
+    background: impl Fn(&str) -> Option<Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>>,
     mut refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
 ) -> Result<(), String> {
     struct RuntimeGuard;
@@ -281,7 +294,19 @@ pub fn run_with_action_refresh(
                             Some(None) => Err((-32602, "Invalid startByMs".into())),
                             _ => {
                                 let action_id = params["id"].as_str().unwrap_or_default();
-                                let result = action(action_id, &settings);
+                                let result = match background(action_id) {
+                                    None => action(action_id, &settings),
+                                    Some(work) => {
+                                        let settings = settings.clone();
+                                        std::thread::spawn(move || {
+                                            match work(&settings) {
+                                                Ok(data) => { let _ = publish(data); }
+                                                Err(_) => { let _ = resend_stale(); }
+                                            }
+                                        });
+                                        Ok(json!(true))
+                                    }
+                                };
                                 match refresh(action_id, &result) {
                                     ActionRefresh::KeepScheduled => {}
                                     ActionRefresh::AfterInterval => next = Instant::now() + interval,

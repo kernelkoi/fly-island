@@ -1,6 +1,7 @@
 // Todo-view search checks (R27), run from the detail-check module because the page file itself
 // sits at the 400-line cap. The mock answers live in pluginTasksFixture.ts.
 import type { PluginPageText } from "../../src/i18n/sections/plugins";
+import { setDidaSession } from "./pluginTasksFixture.ts";
 
 type Check = (condition: unknown, label: string) => void;
 
@@ -104,6 +105,17 @@ export async function verifyTaskSearch(
   check(titles().join("|") === "生活清单的活", "全部清单作用域能搜到当前清单之外的任务");
   check(rowOf("生活清单的活").querySelector(".plugin-tasks__detail")?.textContent?.startsWith("生活"),
     "全部清单作用域下行内强制显示清单名");
+  // A refresh that adds a matching row must re-run the body search; the old cached answer would
+  // hide the new row until the user retyped the keyword.
+  await typeQuery("刷新后新加的活");
+  check(titles().length === 0, "新任务出现前搜索无结果");
+  await act(async () => { await setDidaSession("p5:fresh", "刷新后新加的活"); });
+  await wait();
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+  check(titles().join("|") === "刷新后新加的活", "快照刷新后搜索结果自动重算");
+  await act(async () => { await setDidaSession("p5:fresh", null); });
+  await wait();
+  await typeQuery("生活");
   // Switching back narrows again, and the plain scope option does the same both ways.
   await act(async () => scopes()[0].click());
   await wait();

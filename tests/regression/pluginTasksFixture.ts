@@ -91,6 +91,13 @@ export async function setDidaStatus(status: string, stale: boolean) {
   live.dida365.stale = stale;
   await refreshPlugins();
 }
+/** Publish a new row as the plugin would after a refresh, so cached search matches must be redone. */
+export async function setDidaSession(id: string, title: string | null) {
+  const existing = live.dida365.sessions.find((row) => row.id === id);
+  if (title === null) live.dida365.sessions = live.dida365.sessions.filter((row) => row.id !== id);
+  else if (!existing) live.dida365.sessions.push(session(id, title, null, "running", 90, `complete.${id.replace(":", ".")}`));
+  await refreshPlugins();
+}
 export // The page's search mirrors the plugin's memory search: a row matches by title, or by any text
 // of a detail payload (the bodies of tasks opened before).
 const payloadMatches = (payload: unknown, query: string) => {

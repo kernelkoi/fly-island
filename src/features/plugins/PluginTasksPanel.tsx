@@ -106,7 +106,11 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   const allDatesButton = useRef<HTMLButtonElement>(null);
   const canSearchBodies = useMemo(() => controls.search && !isCalendar && configured && available
     && sessions.some((row) => row.actionPrefixes?.includes("search.")), [controls.search, isCalendar, configured, available, sessions]);
-  const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id, controls.search, canSearchBodies);
+  // A new snapshot can change task bodies, so cached search matches must be recomputed. The key
+  // uses only row identity and modification time: opening a popup or filtering locally is not new
+  // data from the plugin, while a refresh that edits a body or removes a row is.
+  const rowsKey = useMemo(() => sessions.map((row) => `${row.id}:${row.updatedAt}`).join("|"), [sessions]);
+  const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id, controls.search, canSearchBodies, rowsKey);
   const { shown, searching, emptyDateFilter } = useMemo(() => isCalendar || !configured
     ? { shown: NO_SESSIONS, searching: false, emptyDateFilter: false }
     : selectPluginTaskRows(sessions, inList, { date: dateFilter, priorities: priorityFilter }, { query: controls.search ? query : "", matched, scope }, today),

@@ -69,9 +69,9 @@ An older plugin without the advertised capability is not covered: the host canno
 
 `startByMs` is a local Unix timestamp in milliseconds. The host sends it only to plugins that advertise `actionStartDeadline: true` in the handshake response. When present, check it before starting the action; at or after the deadline, return `plugin_action_expired` without side effects. Older hosts may omit the field. If a write was sent but its outcome cannot be confirmed, return `plugin_action_unconfirmed` and do not retry automatically.
 
-长时间登录异步启动并立即返回，网络请求有超时。SDK poll/action 在同一个循环中执行，阻塞 poll 同样阻塞下一条 action/shutdown；耗时工作放到可取消 worker，poll 只读缓存。
+长时间登录异步启动并立即返回，网络请求有超时。SDK poll/action 在同一个循环中执行，阻塞 poll 同样阻塞下一条 action/shutdown；耗时工作放到可取消 worker，poll 只读缓存。Rust SDK 的 `run_with_background_refresh` 封装了「先回执、再在 worker 中执行一次刷新并 publish」这一模式，worker 失败时重发 `stale` 快照。
 
-Start long sign-in work asynchronously and respond immediately; bound network timeouts. SDK poll/action share one loop, so blocking poll also delays action/shutdown. Use cancellable workers for long work and return cached data from poll.
+Start long sign-in work asynchronously and respond immediately; bound network timeouts. SDK poll/action share one loop, so blocking poll also delays action/shutdown. Use cancellable workers for long work and return cached data from poll. The Rust SDK's `run_with_background_refresh` implements "reply first, then refresh on a worker and publish": a failed worker resends a stale snapshot.
 
 ## 完整快照 / Complete snapshot
 
@@ -193,6 +193,8 @@ fn main() {
 | SDK 函数 / Function | 行为 / Behavior |
 | --- | --- |
 | `run(interval,poll,action)` | 初始化、poll、action、shutdown/EOF；settings.interval 若为可解析整数字符串则覆盖 interval，夹到 1–3600 秒 / Initialize, poll, action, shutdown/EOF; a parseable integer-string settings.interval overrides interval, clamped to 1–3600 seconds |
+| `run_with_action_refresh(interval,poll,action,refresh)` | 同 `run`，动作结果决定下一次 poll 的排期（`KeepScheduled` / `AfterInterval` / `Now`）/ Same as `run`, with an action choosing the next poll deadline |
+| `run_with_background_refresh(interval,poll,action,background,refresh)` | 为指定动作先回执、再在后台线程执行刷新并自行 publish；后台回调返回捕获了必要状态的 `FnOnce(&settings)`，失败时 SDK 重发 `stale` 快照 / Acknowledge selected actions at once and run their refresh on a worker that publishes itself; failures resend a stale snapshot |
 | `empty()` / `now()` | 空三数组 / Unix 毫秒 / Empty three arrays / Unix milliseconds |
 | `quota(id,label,percent,balance,reset)` | secondary 为 null、updatedAt 为 now，percent 夹到 0–100 / Null secondary, current updatedAt, clamped percentage |
 | `session(id,title,cwd,status,updated,action)` | 使用传入真实时间 / Uses supplied real timestamp |

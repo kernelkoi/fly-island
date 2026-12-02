@@ -2,10 +2,9 @@
 
 use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
-use std::cell::RefCell;
+use std::sync::Mutex;
 use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
 use crate::model::{detail_is_current, entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
-use crate::poll::poll_ticktick;
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// `create.<YYYY-MM-DD>.<title>`: the title may contain dots, so split only after the date.
@@ -273,7 +272,7 @@ pub(crate) fn detail_payload(task: &Value) -> Value {
 pub(crate) fn handle(
     action_id: &str,
     api: &Api<'_>,
-    state: &RefCell<PluginState>,
+    state: &Mutex<PluginState>,
     publish: impl FnOnce(Value),
 ) -> Result<Value, String> {
     if action_id == "test" {
@@ -282,22 +281,7 @@ pub(crate) fn handle(
         fetch_projects(api)?;
         return Ok(json!(true));
     }
-    if action_id == "sync" {
-        // The page's manual refresh: a full poll right now instead of waiting out the interval.
-        // The poll itself publishes the fresh snapshot, so the reply is just an acknowledgement.
-        let mut state = state.borrow_mut();
-        return match poll_ticktick(api, &mut state) {
-            Ok(snapshot) => {
-                publish(snapshot);
-                Ok(json!(true))
-            }
-            Err(error) => {
-                publish(fly_island_plugin_sdk::stale(snapshot_from_memory(&state)));
-                Err(error)
-            }
-        };
-    }
-    let mut state = state.borrow_mut();
+    let mut state = state.lock().unwrap_or_else(|error| error.into_inner());
     if let Some(query) = parse_search_action(action_id) {
         return Ok(search_memory(&state, query));
     }

@@ -3,6 +3,7 @@
 use chrono::{Local, NaiveDate};
 use fly_island_plugin_sdk::{json, Value};
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
 use crate::api::{fetch_project_tasks, fetch_projects, fetch_task, Api};
 use crate::model::{local_date_of, now_millis, parse_epoch_millis, DoneEntry, PluginState};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
@@ -13,6 +14,11 @@ const CHECK_LIMIT: usize = 20;
 /// How many polls a vanished row may fail its single-task lookup before the plugin stops asking.
 /// A provider that keeps failing would otherwise hold a slot in the check budget forever.
 const VERIFY_RETRIES: u8 = 3;
+
+/// A vanished row is worth one request, but a bulk completion must not keep the single SDK
+/// action loop busy past the host's reply window. Each lookup still has its own 10s HTTP timeout;
+/// the shared deadline is what bounds the whole verification phase.
+const VERIFY_WINDOW: Duration = Duration::from_secs(12);
 
 /// What a single-task lookup says about a vanished row.
 pub(crate) enum Verified {
@@ -108,8 +114,17 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
         .filter(|(key, entry)| !open_keys.contains(*key) && !failed_lists.contains(entry.project_id.as_str()))
         .map(|(key, _)| key.clone())
         .collect();
+    let verify_deadline = Instant::now() + VERIFY_WINDOW;
     let mut unchecked: Vec<String> = Vec::new();
-    for key in vanished.iter().take(CHECK_LIMIT) {
+    // The rows this round had no time to check: they keep their place until a later round says
+    // whether they completed.
+    let mut pending: HashSet<String> = vanished.iter().skip(CHECK_LIMIT).cloned().collect();
+    for (index, key) in vanished.iter().take(CHECK_LIMIT).enumerate() {
+        if Instant::now() >= verify_deadline {
+            // The rest of this batch waits for a later round instead of stretching this one.
+            pending.extend(vanished.iter().skip(index).cloned());
+            break;
+        }
         if state.done.iter().any(|entry| &entry.key == key) {
             continue;
         }
@@ -148,9 +163,8 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
             Verified::NotToday => {}
         }
     }
-    // The rows this round had no time to check, plus the ones whose check failed: they stay
-    // listed as they were until a later round can say whether they completed.
-    let pending: HashSet<&String> = vanished.iter().skip(CHECK_LIMIT).chain(unchecked.iter()).collect();
+    // The lookup failures join the rows waiting for a verdict.
+    pending.extend(unchecked.into_iter());
     for (entry, at) in reported_done {
         if local_date_of(at) != Some(today) {
             continue;

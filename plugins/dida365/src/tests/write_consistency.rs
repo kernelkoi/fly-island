@@ -1,7 +1,6 @@
 use super::{done_entry, open_task};
 use crate::{actions, api::Api, model::{now_millis, PluginState}, poll};
 use fly_island_plugin_sdk::{json, Value};
-use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -79,7 +78,7 @@ impl Drop for Server {
     }
 }
 
-pub(super) fn run_action(action: &str, server: &Server, state: &RefCell<PluginState>) -> (Result<Value, String>, Option<Value>) {
+pub(super) fn run_action(action: &str, server: &Server, state: &Mutex<PluginState>) -> (Result<Value, String>, Option<Value>) {
     let mut published = None;
     let result = actions::handle(action, &server.api(), state, |value| published = Some(value));
     (result, published)
@@ -90,7 +89,7 @@ fn confirmed_row_actions_without_memory_leave_refresh_to_the_sdk() {
     let server = Server::new(|request| {
         Some(if request.starts_with("POST ") { ("204 No Content", "") } else { ("503 Unavailable", "") })
     });
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     for action in ["complete.p1.t1", "due.p1.t1.2026-11-20", "reopen.p1.t1"] {
         assert_eq!(run_action(action, &server, &state), (Ok(json!(true)), None));
     }
@@ -110,9 +109,9 @@ fn detail_fetch_serves_the_cache_until_the_task_changes() {
         }
         Some(("204 No Content", ""))
     });
-    let state = RefCell::new(PluginState::default());
-    state.borrow_mut().published.insert("p1:t9".into());
-    state.borrow_mut().last_open.insert("p1:t9".into(), open_task("t9", "有详情的活", None, 100));
+    let state = Mutex::new(PluginState::default());
+    state.lock().unwrap_or_else(|error| error.into_inner()).published.insert("p1:t9".into());
+    state.lock().unwrap_or_else(|error| error.into_inner()).last_open.insert("p1:t9".into(), open_task("t9", "有详情的活", None, 100));
     let get_count = || server.requests().iter().filter(|r| r.starts_with("GET ")).count();
     let (first, published) = run_action("detail.p1.t9.fetch", &server, &state);
     assert_eq!(first.unwrap()["content"], "正文一");
@@ -122,7 +121,7 @@ fn detail_fetch_serves_the_cache_until_the_task_changes() {
     assert_eq!(second.unwrap()["content"], "正文一");
     assert_eq!(get_count(), 1);
     // The task changed somewhere else (the poll moved its modification time): back to the wire.
-    state.borrow_mut().last_open.get_mut("p1:t9").unwrap().modified_at = 200;
+    state.lock().unwrap_or_else(|error| error.into_inner()).last_open.get_mut("p1:t9").unwrap().modified_at = 200;
     assert_eq!(run_action("search.正文一", &server, &state).0, Ok(json!([])));
     let (third, _) = run_action("detail.p1.t9.fetch", &server, &state);
     assert_eq!(third.unwrap()["content"], "正文二");
@@ -151,7 +150,7 @@ fn time_and_repeat_writes_reach_the_wire_with_the_agreed_bodies() {
     let mut state = PluginState::default();
     state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
     state.published.insert("p1:t1".into());
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     for action in ["time.p1.t1.2026-11-20.09:30", "time.p1.t1.2026-11-20.allday", "repeat.p1.t1.1:RRULE:FREQ=DAILY", "repeat.p1.t1.clear"] {
         assert_eq!(run_action(action, &server, &state).0, Ok(json!(true)));
     }
@@ -184,7 +183,7 @@ fn search_matches_titles_and_cached_details_without_any_request() {
         "title": "无正文任务", "kind": "TEXT", "content": "藏在正文里的钥匙词", "desc": "", "items": []
     }), 2).unwrap();
     state.done.push(done_entry("p1:t3", "Finished 钥匙词 task", now_millis()));
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     // Titles match case-insensitively; a keyword found only in a cached body matches that task;
     // a done row's title matches too; a miss leaves the page an empty answer.
     assert_eq!(run_action("search.milk", &server, &state), (Ok(json!(["p1:t1"])), None));
@@ -200,7 +199,7 @@ fn confirmed_row_actions_republish_from_memory() {
     let mut state = PluginState::default();
     state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
     state.published.insert("p1:t1".into());
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     for (action, status, due) in [
         ("due.p1.t1.2026-11-20", "running", json!("2026-11-20")),
         ("complete.p1.t1", "completed", json!("2026-11-20")),
@@ -225,13 +224,13 @@ fn confirmed_reopen_can_republish_a_remembered_row_pending_verification() {
     let mut state = PluginState::default();
     state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
     state.verify_misses.insert("p1:t1".into(), 1);
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     let (result, published) = run_action("reopen.p1.t1", &server, &state);
     assert_eq!(result, Ok(json!(true)));
     let published = published.expect("published snapshot");
     assert_eq!(published["sessions"][0]["id"], "p1:t1");
     assert_eq!(published["sessions"][0]["status"], "running");
-    assert!(state.borrow().verify_misses.is_empty());
+    assert!(state.lock().unwrap_or_else(|error| error.into_inner()).verify_misses.is_empty());
     assert_eq!(server.requests(), ["POST /task/t1"]);
 }
 
@@ -244,7 +243,7 @@ fn quick_add_publishes_the_returned_task_without_refresh_reads() {
     let mut state = PluginState::default();
     state.last_open.insert("p1:old".into(), open_task("old", "Existing task", None, 1));
     state.published.insert("p1:old".into());
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     let (result, published) = run_action("create.2026-11-20.list:p1.New task", &server, &state);
     assert_eq!(result, Ok(json!(true)));
     let published = published.expect("published snapshot");
@@ -266,7 +265,7 @@ fn quick_add_sends_the_priority_and_shows_it_even_when_the_reply_omits_it() {
         "POST /task" => ("201 Created", r#"{"id":"new","projectId":"p1","title":"Picked level","status":0}"#),
         _ => ("503 Unavailable", ""),
     }));
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     let (result, published) = run_action("create.2026-11-20.p:5.Picked level", &server, &state);
     assert_eq!(result, Ok(json!(true)));
     // The provider's four-level scale rides the request body, "none" included.
@@ -278,7 +277,7 @@ fn quick_add_sends_the_priority_and_shows_it_even_when_the_reply_omits_it() {
         "POST /task" => ("201 Created", r#"{"id":"plain","projectId":"p1","title":"Plain","status":0}"#),
         _ => ("503 Unavailable", ""),
     }));
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     let (result, published) = run_action("create.2026-11-20.Plain", &plain, &state);
     assert_eq!(result, Ok(json!(true)));
     assert!(plain.bodies()[0].contains(r#""priority":0"#), "{}", plain.bodies()[0]);
@@ -295,7 +294,7 @@ fn quick_add_confirms_even_with_no_usable_post_body() {
         let server = Server::new(move |request| {
             Some(if request == "POST /task" { (status, body) } else { ("503 Unavailable", "") })
         });
-        let state = RefCell::new(PluginState::default());
+        let state = Mutex::new(PluginState::default());
         assert_eq!(run_action("create.2026-11-20.New task", &server, &state), (Ok(json!(true)), None));
         assert_eq!(server.requests(), ["POST /task"]);
     }
@@ -304,7 +303,7 @@ fn quick_add_confirms_even_with_no_usable_post_body() {
 #[test]
 fn a_lost_post_response_is_unconfirmed_and_not_replayed() {
     let server = Server::new(|_| None);
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     assert_eq!(run_action("create.2026-11-20.New task", &server, &state), (Err("plugin_action_unconfirmed".into()), None));
     assert_eq!(server.requests(), ["POST /task"]);
 }
@@ -321,9 +320,9 @@ fn http_rejection_reports_status_and_ambiguous_status_reports_unconfirmed() {
         let server = Server::new(move |_| Some((status, "fake-test-token or private data")));
         let mut state = PluginState::default();
         state.done.push(done_entry("p1:t1", "Done task", now_millis()));
-        let state = RefCell::new(state);
+        let state = Mutex::new(state);
         assert_eq!(run_action("reopen.p1.t1", &server, &state), (Err(message.into()), None));
-        assert_eq!(state.borrow().done.len(), 1);
+        assert_eq!(state.lock().unwrap_or_else(|error| error.into_inner()).done.len(), 1);
         assert_eq!(server.requests(), ["POST /task/t1"]);
     }
 }
@@ -334,10 +333,10 @@ fn oversized_provider_details_are_rejected_before_caching() {
         json!({"title":"Task", "content":"a".repeat(1024 * 1024)}).to_string()
     });
     let server = Server::new(|_| Some(("200 OK", BODY.as_str())));
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     let (result, _) = run_action("detail.p1.t1.fetch", &server, &state);
     assert_eq!(result.unwrap_err(), "TickTick task payload invalid: response is too large");
-    assert!(state.borrow().detail.iter().next().is_none());
+    assert!(state.lock().unwrap_or_else(|error| error.into_inner()).detail.iter().next().is_none());
 }
 
 #[test]
@@ -348,7 +347,7 @@ fn detail_cache_evicts_the_least_recently_opened_task_at_the_count_limit() {
         let id = format!("t{index}");
         state.last_open.insert(format!("p1:{id}"), open_task(&id, "Task", None, 1));
     }
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     for index in (0..32).chain([0, 32, 0, 1]) {
         let (result, _) = run_action(&format!("detail.p1.t{index}.fetch"), &server, &state);
         assert_eq!(result.unwrap()["content"], "read");
@@ -372,7 +371,7 @@ fn saving_a_larger_body_rechecks_the_shared_detail_budget() {
         let id = format!("t{index}");
         state.last_open.insert(format!("p1:{id}"), open_task(&id, "Task", None, 1));
     }
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     for index in 0..5 {
         assert!(run_action(&format!("detail.p1.t{index}.fetch"), &server, &state).0.is_ok());
     }
@@ -397,11 +396,11 @@ fn a_confirmed_save_drops_a_detail_that_no_longer_fits_the_reply() {
     }));
     let mut state = PluginState::default();
     state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     assert!(run_action("detail.p1.t1.fetch", &server, &state).0.is_ok());
     let body = "中".repeat(15_000);
     assert_eq!(run_action(&format!("save.p1.t1.{body}"), &server, &state).0, Ok(json!(true)));
-    assert!(state.borrow().detail.iter().next().is_none());
+    assert!(state.lock().unwrap_or_else(|error| error.into_inner()).detail.iter().next().is_none());
 }
 
 #[test]
@@ -411,10 +410,10 @@ fn a_provider_detail_that_fits_the_http_limit_can_still_exceed_the_reply_limit()
         json!({"title":"", "content":"\n字".repeat(30 * 1024)}).to_string()
     });
     let server = Server::new(|_| Some(("200 OK", BODY.as_str())));
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     let (result, _) = run_action("detail.p1.t1.fetch", &server, &state);
     assert_eq!(result.err().as_deref(), Some("TickTick task detail is too large to display"));
-    assert!(state.borrow().detail.iter().next().is_none());
+    assert!(state.lock().unwrap_or_else(|error| error.into_inner()).detail.iter().next().is_none());
 }
 
 #[test]
@@ -442,15 +441,15 @@ fn a_poll_reclaims_changed_details_and_preserves_completed_and_failed_list_detai
     state.last_open.insert("p1:failed".into(), open_task("failed", "Task", None, 1));
     state.done.push(done_entry("p1:done", "Task", now_millis()));
     state.done.push(done_entry("p1:old", "Task", now_millis() - chrono::Duration::days(2).num_milliseconds()));
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     for action in ["detail.inbox.open.fetch", "detail.inbox.pending.fetch", "detail.p1.failed.fetch", "detail.p1.done.fetch", "detail.p1.old.fetch"] {
         assert!(run_action(action, &server, &state).0.is_ok());
     }
-    poll::poll_ticktick(&server.api(), &mut state.borrow_mut()).unwrap();
+    poll::poll_ticktick(&server.api(), &mut state.lock().unwrap_or_else(|error| error.into_inner())).unwrap();
     assert_eq!(run_action("search.cached term", &server, &state).0, Ok(json!(["p1:done", "p1:failed"])));
-    let keys: Vec<_> = state.borrow().detail.iter().map(|(key, _, _)| key.to_owned()).collect();
+    let keys: Vec<_> = state.lock().unwrap_or_else(|error| error.into_inner()).detail.iter().map(|(key, _, _)| key.to_owned()).collect();
     assert_eq!(keys, ["p1:failed", "p1:done"]);
-    assert!(state.borrow().last_open.contains_key("inbox:pending"));
+    assert!(state.lock().unwrap_or_else(|error| error.into_inner()).last_open.contains_key("inbox:pending"));
     let requests = server.requests().len();
     for action in ["detail.p1.done.fetch", "detail.p1.failed.fetch"] {
         assert_eq!(run_action(action, &server, &state).0.unwrap()["content"], "cached term");
@@ -467,7 +466,7 @@ fn combined_schedule_writes_one_patch_and_publishes_both_fields() {
         let mut state = PluginState::default();
         state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
         state.published.insert("p1:t1".into());
-        let state = RefCell::new(state);
+        let state = Mutex::new(state);
         let (result, published) = run_action(&action, &server, &state);
         assert_eq!(server.requests(), ["POST /task/t1"]);
         let bodies = server.bodies();
@@ -483,7 +482,7 @@ fn combined_schedule_writes_one_patch_and_publishes_both_fields() {
             assert_eq!(published["sessions"][0]["repeatRule"], "RRULE:FREQ=DAILY;INTERVAL=2");
         } else {
             assert!(result.is_err() && published.is_none());
-            let state = state.borrow();
+            let state = state.lock().unwrap_or_else(|error| error.into_inner());
             assert!(state.last_open["p1:t1"].due_date.is_none());
             assert!(state.last_open["p1:t1"].repeat_rule.is_none());
         }
@@ -496,7 +495,7 @@ fn redirect_to_get_does_not_confirm_the_post() {
         "POST /task/p1" => ("302 Found\r\nLocation: /landing", ""),
         _ => ("200 OK", ""),
     }));
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     assert_eq!(run_action("reopen.p1.p1", &server, &state), (Err("plugin_action_unconfirmed".into()), None));
     assert_eq!(server.requests(), ["POST /task/p1"]);
 }
@@ -548,10 +547,10 @@ fn a_partial_poll_keeps_confirmed_rows_in_the_failed_list_without_verifying_them
         state.last_open.insert(format!("p1:{id}"), open_task(id, "Task", None, 1));
         state.published.insert(format!("p1:{id}"));
     }
-    let state = RefCell::new(state);
+    let state = Mutex::new(state);
     assert_eq!(run_action("due.p1.t1.2026-11-20", &server, &state).0, Ok(json!(true)));
     assert_eq!(run_action("complete.p1.t2", &server, &state).0, Ok(json!(true)));
-    let snapshot = poll::poll_ticktick(&server.api(), &mut state.borrow_mut()).unwrap();
+    let snapshot = poll::poll_ticktick(&server.api(), &mut state.lock().unwrap_or_else(|error| error.into_inner())).unwrap();
     let rows = snapshot["sessions"].as_array().unwrap();
     assert_eq!(rows.len(), 3);
     let row = |id| rows.iter().find(|row| row["id"] == id).unwrap();
@@ -570,13 +569,13 @@ fn a_restarted_plugin_names_unreadable_lists_for_a_host_that_carries_them() {
         "GET /project/inbox/data" => ("200 OK", r#"{"tasks":[{"id":"fresh","title":"Fresh inbox task"}]}"#),
         _ => ("404 Not Found", ""),
     }));
-    let state = RefCell::new(PluginState::default());
+    let state = Mutex::new(PluginState::default());
     // An older host rejects an unknown publish field, so the list ids are only named to a host
     // that advertised support in its reserved settings key.
-    let snapshot = poll::poll_ticktick(&failing.api(), &mut state.borrow_mut()).unwrap();
+    let snapshot = poll::poll_ticktick(&failing.api(), &mut state.lock().unwrap_or_else(|error| error.into_inner())).unwrap();
     assert!(snapshot.get("failedTaskLists").is_none());
-    state.borrow_mut().host_failed_lists = true;
-    let snapshot = poll::poll_ticktick(&failing.api(), &mut state.borrow_mut()).unwrap();
+    state.lock().unwrap_or_else(|error| error.into_inner()).host_failed_lists = true;
+    let snapshot = poll::poll_ticktick(&failing.api(), &mut state.lock().unwrap_or_else(|error| error.into_inner())).unwrap();
     assert_eq!(snapshot["failedTaskLists"], json!(["p1"]));
     assert_eq!(snapshot["sessions"].as_array().unwrap().len(), 1);
     // An action snapshot names the same lists: the host keeps their rows across replies too.
@@ -590,6 +589,6 @@ fn a_restarted_plugin_names_unreadable_lists_for_a_host_that_carries_them() {
         "GET /project/inbox/data" => ("200 OK", r#"{"tasks":[]}"#),
         _ => ("404 Not Found", ""),
     }));
-    let snapshot = poll::poll_ticktick(&healthy.api(), &mut state.borrow_mut()).unwrap();
+    let snapshot = poll::poll_ticktick(&healthy.api(), &mut state.lock().unwrap_or_else(|error| error.into_inner())).unwrap();
     assert!(snapshot.get("failedTaskLists").is_none());
 }
