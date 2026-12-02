@@ -18,6 +18,7 @@
     {
       "key": "interval",
       "label": { "zh-CN": "刷新间隔", "en": "Refresh interval" },
+      "description": { "zh-CN": "岛上最多显示 200 条任务：按逾期、今天、未来和完成状态排序后取前 200 条，其余不会显示。", "en": "The island shows at most 200 tasks: rows are ordered by overdue, today, future and completion, then only the first 200 appear." },
       "type": "select",
       "default": "180",
       "options": [
