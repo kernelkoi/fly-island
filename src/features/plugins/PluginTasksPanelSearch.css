@@ -1,13 +1,24 @@
 /* The plugin page's search row: the input, its clear button, and the scope switch that decides
    where the keyword runs. Shaped like the date chips so the row reads as one control group. */
 
-/* The search rides the todo form's look: the clear button joins as the grid's third column and
-   the scope switch as a fourth; the switch takes the row's leftover width and wraps below the
-   input on the island's narrowest width, so the input line itself never shrinks to a sliver. */
-.plugin-tasks__search {
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
-  row-gap: 4px;
+/* Leave enough space to type before putting the scope alongside the field. */
+.todo-form.plugin-tasks__search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-md);
+  padding-block: 4px;
 }
+
+.plugin-tasks__search-field {
+  display: flex;
+  align-items: center;
+  flex: 1 1 10em;
+  min-width: 0;
+  gap: var(--space-md);
+  font-size: calc(14px * var(--island-font-scale, 1));
+}
+
+.plugin-tasks__search-field > :not(input) { flex: none; }
 
 .plugin-tasks__search-clear {
   display: flex; align-items: center; justify-content: center;
@@ -18,10 +29,12 @@
 .plugin-tasks__search-clear:hover { color: var(--text-1); background: var(--color-white-a08); }
 
 /* The two scope options, shaped like the date chips so the row reads as one control group. */
-.plugin-tasks__scope { grid-column: 4; display: inline-flex; gap: 4px; }
+.plugin-tasks__scope { display: flex; flex: none; flex-wrap: wrap; max-width: 100%; gap: 4px; }
 
 .plugin-tasks__scope-option {
-  height: 20px;
+  min-height: 20px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   flex: none;
   padding: 0 8px;
   border: 0;
@@ -31,7 +44,6 @@
   font-family: var(--font-ui);
   font-size: calc(10px * var(--island-font-scale, 1));
   line-height: 1;
-  white-space: nowrap;
   cursor: pointer;
 }
 

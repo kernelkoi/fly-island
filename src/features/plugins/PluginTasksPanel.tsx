@@ -135,8 +135,10 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   const showSort = controls.sort && openRows.length > 0;
   const showBookmark = controls.bookmark && configured && sessions.length > 0;
   const showSearch = controls.search && !isCalendar && configured && sessions.length > 0;
+  const showSearchInput = configured && !isCalendar && controls.search && searchOpen;
   const showSync = controls.sync && configured;
-  const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showListFilter || showSort || done > 0;
+  const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showSort || done > 0;
+  const showFilters = configured && (hasDateFilter || priorityShown || showListFilter);
   // The bookmark remembers exactly what is on screen: re-setting the same combination would be a
   // no-op, so it clears instead and the page goes back to the factory view on its next opening.
   const currentView: PluginViewDefault = {
@@ -148,41 +150,81 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   const isDefault = savedView !== null && sameViewDefault(currentView, savedView);
   return (
     <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[pluginLocale]}>
-      {showToolbar && <PluginTasksToolbar
-        pluginId={id}
-        viewSwitch={controls.calendar && <TodoViewSwitch pageMode={view} onSelect={setView} views={VIEWS} />}
-        quota={quota.length > 0 ? <PluginQuotaRings items={quota} /> : null}
-        showSync={showSync}
-        available={available}
-        bookmark={showBookmark ? {
-          saved: isDefault,
-          toggle: () => {
-            const next = isDefault ? null : currentView;
-            writeViewDefault(id, next);
-            setSavedView(next);
-          },
-        } : undefined}
-        search={showSearch ? { open: searchOpen, toggle: toggleSearch } : undefined}
-      >
-          {showListFilter && (
-            <PluginListFilter
-              lists={lists}
-              listName={listName}
-              total={openTotal}
-              selected={selectedKeys}
-              onChange={setListKeys}
-            />
-          )}
-          {showSort && (
-            <PluginSortMenu mode={activeSort} modes={sortModes} onChange={setSort} />
-          )}
+      {(showToolbar || showSearchInput || showFilters) && <div className="plugin-tasks__header">
+        {showToolbar && <PluginTasksToolbar
+          pluginId={id}
+          viewSwitch={controls.calendar && <TodoViewSwitch pageMode={view} onSelect={setView} views={VIEWS} />}
+          quota={quota.length > 0 ? <PluginQuotaRings items={quota} /> : null}
+          showSync={showSync}
+          available={available}
+          bookmark={showBookmark ? {
+            saved: isDefault,
+            toggle: () => {
+              const next = isDefault ? null : currentView;
+              writeViewDefault(id, next);
+              setSavedView(next);
+            },
+          } : undefined}
+          search={showSearch ? { open: searchOpen, toggle: toggleSearch } : undefined}
+        >
+          {showSort && <PluginSortMenu mode={activeSort} modes={sortModes} onChange={setSort} />}
           {done > 0 && (
             <span className="plugin-tasks__progress">
               <progress value={done} max={shown.length} aria-label={t.notebook.doneOf(done, shown.length)} />
               <span aria-hidden="true">{done}/{shown.length}</span>
             </span>
           )}
-      </PluginTasksToolbar>}
+        </PluginTasksToolbar>}
+        {showSearchInput && (
+          <div className="todo-form plugin-tasks__search">
+            <div className="plugin-tasks__search-field">
+              <Search size={16} strokeWidth={2.2} aria-hidden="true" />
+              <input
+                value={query}
+                placeholder={t.plugins.searchTasks}
+                aria-label={t.plugins.searchTasks}
+                spellCheck={false}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              {query && (
+                <button className="plugin-tasks__search-clear" type="button" aria-label={t.plugins.clearTaskSearch} data-tip={t.plugins.clearTaskSearch} onClick={() => setQuery("")}>
+                  <X size={12} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {/* The scope rides the same row as the input: where the keyword runs, when the
+                filters on screen may be hiding matches from other lists. */}
+            <div className="plugin-tasks__scope" role="group" aria-label={t.plugins.searchScope}>
+              {(["filtered", "all"] as const).map((option) => (
+                <button
+                  key={option}
+                  className={`plugin-tasks__scope-option${scope === option ? " plugin-tasks__scope-option--active" : ""}`}
+                  type="button"
+                  aria-pressed={scope === option}
+                  onClick={() => setScope(option)}
+                >
+                  {option === "filtered" ? t.plugins.searchScopeFiltered : t.plugins.searchScopeAll}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {showFilters && (
+          <div className="plugin-tasks__windows">
+            {hasDateFilter && <PluginDateChips value={dateFilter} onChange={setDateFilter} allButtonRef={allDatesButton} />}
+            {priorityShown && <PluginPriorityChips selected={priorityFilter} onChange={setPriorityFilter} />}
+            {showListFilter && (
+              <PluginListFilter
+                lists={lists}
+                listName={listName}
+                total={openTotal}
+                selected={selectedKeys}
+                onChange={setListKeys}
+              />
+            )}
+          </div>
+        )}
+      </div>}
       {!configured ? (
         // Secrets still unset: point the way to Settings instead of an empty task list.
         <p className="plugin-tasks__empty">{t.plugins.notConfigured}</p>
@@ -200,49 +242,6 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
               allowSchedule={controls.schedule} onOpenDetail={controls.details ? openDetail : undefined} />
           ) : (
             <>
-              {/* The search narrows the rows below it like the date chips do, and composes with
-                  them; the box rides the todo form's look. */}
-              {controls.search && searchOpen && (
-                <div className="todo-form plugin-tasks__search">
-                  <Search size={16} strokeWidth={2.2} aria-hidden="true" />
-                  <input
-                    value={query}
-                    placeholder={t.plugins.searchTasks}
-                    aria-label={t.plugins.searchTasks}
-                    spellCheck={false}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                  {query && (
-                    <button className="plugin-tasks__search-clear" type="button" aria-label={t.plugins.clearTaskSearch} data-tip={t.plugins.clearTaskSearch} onClick={() => setQuery("")}>
-                      <X size={12} strokeWidth={2.2} aria-hidden="true" />
-                    </button>
-                  )}
-                  {/* The scope rides the same row as the input: where the keyword runs, when the
-                      filters on screen may be hiding matches from other lists. */}
-                  <div className="plugin-tasks__scope" role="group" aria-label={t.plugins.searchScope}>
-                    {(["filtered", "all"] as const).map((option) => (
-                      <button
-                        key={option}
-                        className={`plugin-tasks__scope-option${scope === option ? " plugin-tasks__scope-option--active" : ""}`}
-                        type="button"
-                        aria-pressed={scope === option}
-                        onClick={() => setScope(option)}
-                      >
-                        {option === "filtered" ? t.plugins.searchScopeFiltered : t.plugins.searchScopeAll}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {/* Right above the add box: the windows narrow the rows below it, "and" with the
-                  list filter in the toolbar. The priority chips ride the same row as the date
-                  chips, wrapping below them as a whole on the island's narrowest width. */}
-              {(hasDateFilter || priorityShown) && (
-                <div className="plugin-tasks__windows">
-                  {hasDateFilter && <PluginDateChips value={dateFilter} onChange={setDateFilter} allButtonRef={allDatesButton} />}
-                  {priorityShown && <PluginPriorityChips selected={priorityFilter} onChange={setPriorityFilter} />}
-                </div>
-              )}
               {/* Right under the view switch, in the page's flow: pinned to the bottom it covered
                   the last rows' text, and the list scrolls under it. */}
               {composer && controls.quickAdd && (

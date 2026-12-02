@@ -79,6 +79,14 @@ const snapshot = {
   } },
   live,
 };
+export async function setDidaLayoutRows(rows: { list: string; due: string | null; priority?: number }[]) {
+  live.dida365.quota = [];
+  live.dida365.sessions = rows.map(({ list, due, priority }, index) => ({
+    ...session(`layout${index}:task`, `Task ${index + 1}`, null, "running", index, null, list, due), priority,
+  }));
+  await refreshPlugins();
+}
+
 export const setComposerPriority = async (supported: boolean) => {
   const liveData = live.dida365 as { composerPriority?: boolean };
   if (supported) liveData.composerPriority = true;

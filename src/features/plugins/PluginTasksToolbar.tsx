@@ -3,6 +3,7 @@ import { Bookmark, RefreshCw, Search } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { runPluginAction } from "./api";
 import { refreshPlugins } from "./usePlugins";
+import "./PluginTasksToolbar.css";
 
 export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, available, bookmark, search, children }: {
   pluginId: string;

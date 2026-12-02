@@ -48,7 +48,7 @@ export function PluginListFilter({ lists, listName, total, selected, onChange }:
     const left = Math.min(Math.max(rect.right - size.width, EDGE), window.innerWidth - size.width - EDGE);
     const below = rect.bottom + GAP + size.height <= window.innerHeight - EDGE;
     setPlace({ top: Math.max(EDGE, below ? rect.bottom + GAP : rect.top - GAP - size.height), left });
-  }, [open]);
+  }, [open, label, count]);
 
   // Keep the island open while the menu is: it is a short-lived interaction, like the date picker.
   useLayoutEffect(() => (open ? holdIslandPicker() : undefined), [open]);

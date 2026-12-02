@@ -111,8 +111,9 @@ try {
       && document.querySelector(".plugin-tasks__dates")?.getAttribute("aria-label") === t.filterDates, "日期标签组有无障碍名");
     check(chipOf(t.dateFilters.all).getAttribute("aria-pressed") === "true"
       && chips().filter((chip) => chip.getAttribute("aria-pressed") === "true").length === 1, "默认选中全部，且只选中一个");
-    check(document.querySelector(".plugin-tasks__toolbar")?.nextElementSibling?.classList.contains("plugin-tasks__windows")
-      && document.querySelector(".plugin-tasks__windows")?.nextElementSibling?.classList.contains("plugin-tasks__add"),
+    const dateGroup = document.querySelector(".plugin-tasks__dates")!.getBoundingClientRect();
+    check(document.querySelector(".plugin-tasks__toolbar")!.getBoundingClientRect().bottom <= dateGroup.top
+      && dateGroup.bottom <= document.querySelector(".plugin-tasks__add")!.getBoundingClientRect().top,
       "搜索收起时，日期标签在视图按钮下方、添加框上方");
 
     await pickDate(t.dateFilters.today);

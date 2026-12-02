@@ -1,9 +1,4 @@
-/*
- * The plugins page. Heights are counted by getPluginsExpandedHeight
- * (windows/island/expandedHeight.ts): rows of 40px 6px apart, the view row of 24px,
- * an optional 24px filter row and 10px gaps; keep in step.
- * Laid out like the todo page's own notebook: no card of its own, just the page's padding.
- */
+/* Like the todo notebook, the plugin page scrolls inside the island's existing height. */
 .plugin-tasks {
   height: 100%;
   min-height: 0;
@@ -95,26 +90,27 @@
   flex: 1 1 0;
 }
 
-/* The view switch shares one row with the quota rings and the sort picker. */
-.plugin-tasks__toolbar {
-  min-height: 22px;
+/* Todo operations, open search, and filters each take their own row. The calendar can
+   fit its operations and list picker together because it has no todo-only filters. */
+.plugin-tasks__header {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-md);
+  gap: 6px var(--space-md);
 }
 
-.plugin-tasks__aside {
-  margin-left: auto;
-  /* The row may be tighter than its controls: the completion bar at its end gives up width
-     instead of pushing the toolbar past the island's narrowest width. */
+.plugin-tasks__header > * {
+  flex: 1 1 100%;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  max-width: 100%;
 }
 
-/* The quota ring keeps its shape: it is a picture, not text that can be squeezed. */
-.plugin-tasks__aside .agent-quota__agent { flex: none; }
+.plugin-tasks__plugin--calendar .plugin-tasks__toolbar { flex-basis: auto; }
+.plugin-tasks__plugin--calendar .plugin-tasks__windows {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+}
 
 /* The sort picker sits in the toolbar, left of the progress line. It names the mode in force, so
    the order on screen never has to be guessed from an arrow icon. */
@@ -240,11 +236,11 @@
   border-radius: var(--radius-pill);
 }
 
-/* The list in view and how much of it is still open, as one toolbar button; the other lists are
-   in its menu. It shares the sort picker's shape so the row reads as one group of controls. */
+/* Use the label's width until the picker needs a line of its own. */
 .plugin-tasks__list {
-  max-width: 108px;
-  height: 24px;
+  max-width: 100%;
+  min-height: 24px;
+  margin-inline-start: auto;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -265,10 +261,11 @@
 
 .plugin-tasks__list-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
+
+.plugin-tasks__list > :not(.plugin-tasks__list-name) { flex: none; }
 
 /* The open count supports the name, as on the old chips: it never carries the row alone. */
 .plugin-tasks__list b {
@@ -452,19 +449,26 @@
   font-size: calc(11px * var(--island-font-scale, 1));
 }
 
-/* The date and priority windows above the add box: the priority chips sit to the right of the
-   date chips, wrapping below them as a whole group on the island's narrowest width. */
+/* Keep each chip group together until it needs the full width, then wrap its chips too. */
 .plugin-tasks__windows {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 2px 12px;
-  padding-top: 2px;
+  align-items: center;
+  gap: 4px var(--space-md);
 }
-.plugin-tasks__windows .plugin-tasks__dates { flex: none; display: flex; flex-wrap: wrap; gap: 4px; }
+
+.plugin-tasks__dates {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px;
+}
 
 .plugin-tasks__date {
-  height: 22px;
+  min-height: 22px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   flex: none;
   padding: 0 8px;
   border: 0;
@@ -474,7 +478,6 @@
   font-family: var(--font-ui);
   font-size: calc(11px * var(--island-font-scale, 1));
   line-height: 1;
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -486,15 +489,4 @@
 .plugin-tasks__add {
   padding-top: 2px;
 }
-
-/* The search row and its scope switch live in PluginTasksPanelSearch.css. */
-
-/* The toolbar's icon toggles (search, saved default) share the list and sort buttons' shape; on
-   means highlighted. The sync button and its spinner live in PluginTasksPanelSearch.css. */
-.plugin-tasks__search-toggle, .plugin-tasks__view-default {
-  width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
-  padding: 0; border: 0; border-radius: var(--corner-sm); color: var(--text-2); background: transparent; cursor: pointer;
-}
-.plugin-tasks__search-toggle:hover, .plugin-tasks__search-toggle[aria-pressed="true"],
-.plugin-tasks__view-default:hover, .plugin-tasks__view-default[aria-pressed="true"] { color: var(--text-1); background: var(--color-white-a08); }
 

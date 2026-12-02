@@ -134,6 +134,8 @@ export const PAGES = [
   "translation-window.html?test=1&theme=light",
   "plugin-dates.html",
   "plugin-dates.html?lang=en",
+  "plugin-task-layout.html",
+  "plugin-task-layout.html?lang=en",
   "plugin-focus.html",
   "plugin-collapsed-slot.html",
   "plugin-priority.html",
