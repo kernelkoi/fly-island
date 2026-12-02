@@ -19,6 +19,7 @@ import type { MediaState } from "../../src/features/media/api";
 import type { AgentSession } from "../../src/features/agent-status/session";
 import type { TodoTimer } from "../../src/features/todos/timer";
 import { MAIL_OTP_ENABLED } from "../../src/features/releaseFlags.ts";
+import { setNativePluginInstalled } from "../../src/features/plugins/native";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const automated = new URLSearchParams(location.search).has("test");
@@ -34,7 +35,7 @@ async function update(action: () => void | Promise<void>) {
   if (automated) await act(action);
   else await action();
 }
-const keys = ["fly-island-qq-notifications-enabled", "fly-island-wechat-reminders-enabled", "fly-island-qq-notification-access-requested", "fly-island-qq-mail-settings"];
+const keys = ["fly-island-qq-notifications-enabled", "fly-island-wechat-reminders-enabled", "fly-island-qq-notification-access-requested", "fly-island-qq-mail-settings", "fly-island-native-plugins", "fly-island-native-plugins-disabled"];
 const originals = keys.map((key) => localStorage.getItem(key));
 keys.forEach((key) => localStorage.removeItem(key));
 function restoreStorage() {
@@ -84,6 +85,7 @@ let changeAgentsEnabled: (enabled: boolean) => void;
 let changeAutoCopy: (enabled: boolean) => void;
 let changeNotice: (notice: NoticeSize | null) => void;
 let changeFocus: (timer: TodoTimer | null) => void;
+let hideCountdown: (hidden: boolean) => void;
 let openedPage: string | null = null;
 
 function Fixture() {
@@ -99,7 +101,9 @@ function Fixture() {
   const [agentsEnabled, setAgentsEnabled] = useState(true);
   const [autoCopyOtp, setAutoCopyOtp] = useState(true);
   const [focusTimer, setFocusTimer] = useState<TodoTimer | null>(null);
+  const [countdownHidden, setCountdownHidden] = useState(false);
   changeAutoCopy = setAutoCopyOtp; changeFocus = setFocusTimer;
+  hideCountdown = setCountdownHidden;
   changeAgentCount = setAgentCount; changeAgentsEnabled = setAgentsEnabled;
   const canPreview = mode === "collapsed" && !tucked;
   const qq = useQQNotifications(canPreview);
@@ -111,10 +115,10 @@ function Fixture() {
   changeMode = setMode; changeTucked = setTucked; changeCount = setCount; changeTask = setTask;
   changeWidth = setWidth; changeTitle = setTitle; changeFont = setPixel; changeAgent = setAgent;
   return <div className={`stage${pixel ? " stage--font-pixel" : ""}`} style={{ "--collapsed-island-width": `${notice?.width ?? width}px`, ...(notice ? { "--collapsed-island-height": `${notice.height}px` } : {}) } as CSSProperties}>
-    <IslandShell qqNotifications={qq} wechatReminders={wechat} qqMail={qqMail} preview={preview} notice={notice} batteryDisplay="percent" batteryReadoutStyle="inverted"
+    <IslandShell expandedCtrlDrag={true} qqNotifications={qq} wechatReminders={wechat} qqMail={qqMail} preview={preview} notice={notice} batteryDisplay="percent" batteryReadoutStyle="inverted"
       mode={mode} page="todo" expandedHeight={306} isTucked={tucked} tuckStyle="edge" topEdgeShoulders={false} positionLocked={false} isDetached={true} showTitle={title} brandText={title ? "fly-island" : null} pendingText={null}
       showCollapsedText={true} collapsedTaskTitle={task ?? `剩余${count}个待办`} collapsedTodoCount={null} agentSession={agent} activeAgentSessionCount={agentCount} pluginFocusTimer={focusTimer}
-      collapsedItem={agent ? "agent" : "todo"} collapsedLayout={["pulse", "text", "mail", "shelf", "music", "agents"]} collapsedCover={null} lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 }}
+      collapsedItem={agent ? "agent" : "todo"} collapsedLayout={["pulse", "text", "mail", "shelf", "music", "agents", ...(countdownHidden ? [] : ["offWorkCountdown" as const])]} collapsedCover={null} lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 }}
       pageOrder={["todo", "music", "clipboard", "shelf"]} onPageOrderChange={() => {}}
       pageButtonStyle="capsule"
       material="classic" nativeGlassState="disabled" agentVisualState="idle" agentStatusLabel="AI Agent 空闲或已完成"
@@ -175,6 +179,13 @@ async function runChecks() {
   messages.length = 0;
   try {
     check(incoming().textContent?.includes("剩余3个待办"), "初始待办直接可读，无首次闪动");
+    await update(() => { setNativePluginInstalled("offWorkCountdown", true); });
+    const countdown = () => document.querySelector<HTMLButtonElement>(".island__status-slot .off-work-countdown__collapsed");
+    await update(() => countdown()?.click());
+    check(openedPage === "offWorkCountdown" && !button().contains(countdown()), "倒计时使用独立布局位并可打开插件页");
+    await update(() => hideCountdown(true));
+    check(!countdown(), "隐藏布局位后岛上不渲染倒计时");
+    await update(() => { setNativePluginInstalled("offWorkCountdown", false); hideCountdown(false); openedPage = null; });
     const width = document.querySelector(".island")!.getBoundingClientRect().width;
     await notify("qq", true);
     check(summary().children.length === 2 && summary().firstElementChild?.textContent?.includes("剩余3个待办"), "待办退场时保留原文字");

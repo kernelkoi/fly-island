@@ -28,9 +28,11 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | Windows 通知捕获 | `notification-capture.json` 保存开关和各应用的过滤规则，`notification-history.json` 保存最近 200 条已选择应用的通知，自定义提示音保存为 `capture-sound.*`。文件位于本机应用数据目录 | `notification_capture/` |
 | 设置、预设、各功能开关、语言 | WebView2 的 `localStorage` | 前端各 feature 的 `storage.ts` |
 | 音乐全局快捷键 | 同一 localStorage：`fly-island-music-shortcuts` 保存 `{ playPause, previous, next }`，默认均为空；主窗口启动和修改后同步到 Rust，注册结果仅在原生内存保存 | `features/media/storage.ts`、`useMusicShortcuts.ts`；原生 `media_control/hotkeys.rs` |
+| 折叠岛波形显示 | `fly-island-settings.musicWaveformPlayingOnly`，默认关闭，沿用跨窗口同步 | `features/appearance/storage.ts` |
 | 托盘图标可见性 | 同一 localStorage：`fly-island-tray-visible`，默认显示；主窗口启动时同步到 Rust，托盘菜单隐藏时由事件回写 | `windows/settings/storage.ts`、`windows/island/useTrayIntegration.ts`；原生 `tray.rs` |
 | 岛屿字体、字号、刘海基准尺寸、额度环筛选 | `fly-island-settings`。字体模式为 `fontFamily`，本机字体名称为 `localFontFamily`。其他字段见 [对外契约](contracts.md) | `features/appearance/` |
 | 笔记本电池读数样式 | `fly-island-settings.batteryReadoutStyle`，缺省为经典反色。沿用跨窗口同步，不新增文件或存储 key | `features/battery/preferences.ts`、`features/appearance/storage.ts` |
+| 笔记本电池满电时隐藏 | `fly-island-settings.batteryHideWhenFull`，缺省为开启，沿用跨窗口同步 | `features/battery/preferences.ts`、`features/appearance/storage.ts` |
 | WorkBuddy 官网登录与余额 | `%LOCALAPPDATA%/com.flyisland.app/workbuddy-web/WebView2` 保存独立浏览器配置。同级 `connected` 文件记录已成功连接。积分汇总缓存在内存，有效结果缓存 5 分钟。额度读取成功后，把独立配置里的 WorkBuddy 域 Cookie 备份到 Windows 凭据管理器（`com.flyisland.app.workbuddy-web`），保留过期时间和 Cookie 属性。`cookies-active` 指向 `cookies-0`…`cookies-7` 或 `cookies-alt-0`…`cookies-alt-7` 的完整一组，旧版没有索引时读取 `cookies-0`…`cookies-7`。启动时补回缺失的可用 Cookie。官方登录凭据单独使用 `oauth-login-active` 索引和 `oauth-login-0`…`oauth-login-7` / `oauth-login-alt-0`…`oauth-login-alt-7` 两组分片（每片最多 2400 字节），完整写入后切换索引；兼容旧单条 `oauth-login`，成功保存后清理旧条目。断开时清除浏览数据、凭据管理器副本和连接标记 | `agent_status/workbuddy_connection.rs`、`agent_status/workbuddy_cookie_vault.rs`、`agent_status/workbuddy_usage.rs` |
 | Z Code Coding Plan API Key 与平台 | Windows 凭据管理器（service `com.flyisland.app.zcode-coding-plan`，account `usage`）保存 `{ platform, apiKey }`；平台为 `bigmodel` / `zai`，清除时将 Key 设为 null 并保留平台。Key 不进入 localStorage 或明文文件。API Key 优先查询，未配置时回退到 Z Code 桌面版登录；额度缓存仅在内存保存 5 分钟，设置变化后清除并立即重新查询 | `agent_status/zcode_api_key.rs`、`agent_status/zcode_usage.rs` |
 | 贴边收起样式 | 原有 `fly-island-settings` 对象的 `tuckStyle` 字段：`edge` / `line` / `hidden`，缺失或非法值按 `edge`；沿用跨窗口 storage 同步，不新增文件或 key | `features/appearance/storage.ts`、`settingsDefaults.ts`、`normalizeBehaviorSettings.ts`；通过 `windows/island/useIslandWindow.ts` 同步至原生内存状态 |
@@ -86,7 +88,7 @@ DSH（issue #51）：`agent_status/dsh_sessions.rs` 只读 `%APPDATA%/dsh-deskto
 
 WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插件 id，`fly-island-native-plugins-disabled` 记录已安装但手动关闭的 id。旧配置缺少关闭清单时，已安装的插件均启用。关闭仅暂停功能，保留插件的设置；卸载清除对应的关闭标记，重装时默认启用。
 
-截图使用上述清单的 `screenshot` id，默认未安装。`fly-island-screenshot-settings` 保存快捷键（默认 Alt+A）、快捷键开关、放大镜、窗口自动框选和操作提示，缺失和损坏字段回退安全默认值；关闭或卸载不删除偏好。不新增原生配置文件或密钥，主窗口按偏好同步原生运行状态，截图和识别资源仅在使用时创建。热键注册失败时在同一记录保存 `shortcutIssue: { shortcut, reason }`，修复成功清除；停用时仅为修复保留设置入口。长截图与录屏暂不保存可启用配置。
+截图使用上述清单的 `screenshot` id，默认未安装。`fly-island-screenshot-settings` 保存快捷键（默认 Alt+A）、快捷键开关、放大镜、窗口自动框选和操作提示，缺失和损坏字段回退安全默认值；关闭或卸载不删除偏好。不新增原生配置文件或密钥，主窗口按偏好同步原生运行状态，截图覆盖层在插件启用后预建并常驻（冻结帧像素只在一次截图内持有），识别资源仅在使用时创建。热键注册失败时在同一记录保存 `shortcutIssue: { shortcut, reason }`，修复成功清除；停用时仅为修复保留设置入口。长截图与录屏暂不保存可启用配置。
 
 ## 插件 API v1
 

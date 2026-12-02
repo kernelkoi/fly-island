@@ -30,7 +30,8 @@ import { useMessageNotice } from "./useMessageNotice";
 import { useGameMode } from "./useGameMode";
 import { useMusicGrace } from "./useMusicGrace";
 import { useIslandKeyboard } from "./useIslandKeyboard";
-import { useCtrlWheelPages, wheelPageOrder } from "./useCtrlWheelPages";
+import { useHeaderWheelPages } from "./useHeaderWheelPages";
+import { wheelPageOrder } from "./wheelPages";
 import { useIslandFeatures } from "./useIslandFeatures";
 import { useIslandBattery } from "./useIslandBattery";
 import { useIslandAgentAlerts } from "./useIslandAgentAlerts";
@@ -80,7 +81,7 @@ export function IslandApp() {
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
   const { qqNotifications, wechatReminders, qqMail, telegram, preview, hasMessagePreview } = notices;
   // The output level shows only on the collapsed island (its waveform).
-  const media = useMediaState(settings.musicEnabled, mode === "collapsed");
+  const media = useMediaState(settings.musicEnabled, mode === "collapsed", settings.musicWaveformPlayingOnly);
   const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages } =
     useIslandAgents(settings);
   const quotaAlert = useQuotaAlert(alertUsages, settings.agentStatusEnabled ? settings.agentQuotaAlertPercent : 0, {
@@ -95,7 +96,7 @@ export function IslandApp() {
     if (takeIslandCollapseRequest()) collapseIsland();
   }), [collapseIsland]);
 
-  const battery = useIslandBattery(settings.batteryHistoryEnabled, mode, page, isTucked);
+  const battery = useIslandBattery(settings, mode, page, isTucked);
   const songPlaying = settings.musicEnabled && media.mediaState.playbackStatus === "playing" && Boolean(media.mediaState.title);
   const { lines: collapsedLyrics } = useLyrics(media.mediaState, settings, songPlaying);
   // "Stay out while music plays" follows the media session itself, not the lyric line.
@@ -150,7 +151,7 @@ export function IslandApp() {
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
   const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed);
   const collapsedIslandWidth = widthMotion.width;
-  useIslandTucking({
+  const nativeHoverRef = useIslandTucking({
     settings,
     navigation,
     hasMessagePreview,
@@ -216,6 +217,7 @@ export function IslandApp() {
     collapsedIslandWidth: widthMotion.hitWidth,
     notice: { ...notice.nativeNotice, width: notice.nativeNotice.width === null ? null : widthMotion.hitWidth },
     onCollapse: collapseIsland,
+    nativeHoverRef,
   });
 
   const tuckedHover = useIslandHover({
@@ -235,9 +237,8 @@ export function IslandApp() {
     collapseIsland,
   );
 
-  useCtrlWheelPages({
-    enabled: settings.ctrlWheelPages,
-    headerEnabled: settings.headerWheelPages,
+  useHeaderWheelPages({
+    enabled: settings.headerWheelPages,
     mode,
     page,
     pages: wheelPageOrder(settings.pageOrder, features, settings.clipboardDetached),
@@ -273,6 +274,7 @@ export function IslandApp() {
         topEdgeShoulders={settings.topEdgeShoulders}
         islandCornerShape={settings.islandCornerShape}
         positionLocked={settings.positionLocked}
+        expandedCtrlDrag={settings.expandedCtrlDrag}
         isDetached={isPositionDetached || settings.marginY > 0}
         islandShape={settings.islandShape}
         showTitle={settings.showTitle}
@@ -290,8 +292,9 @@ export function IslandApp() {
         collapsedLyrics={collapsedLyrics}
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden,
+          ...(media.showWaveform ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
-        battery={battery.snapshot}
+        battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}
         batteryDisplay={settings.batteryDisplayMode}
         batteryReadoutStyle={settings.batteryReadoutStyle}

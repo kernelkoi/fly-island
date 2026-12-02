@@ -54,7 +54,7 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  * the new-mail badge, files on the shelf, the music waveform, running Agent sessions (or the tuck
  * dot). Icons before the text sit on its left.
  */
-export type CollapsedSlot = "pulse" | "text" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery";
+export type CollapsedSlot = "pulse" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
 export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history";
 /** A header dot of the expanded island: a built-in page, the messages entry, the shared plugin tasks page, or a plugin's own page. */
@@ -86,6 +86,7 @@ export type IslandSettings = BatteryPreferences & {
   marginY: number;
   /** Prevent moving the island by dragging; explicit position reset still works. */
   positionLocked: boolean;
+  expandedCtrlDrag: boolean;
   islandMonitor: IslandMonitor;
   /** Bottom corner radius (px) of the expanded island; its detached and inner panel radii follow it. */
   islandCornerRadius: number;
@@ -224,6 +225,7 @@ export type IslandSettings = BatteryPreferences & {
    */
   todoEnabled: boolean;
   musicEnabled: boolean;
+  musicWaveformPlayingOnly: boolean;
   agentStatusEnabled: boolean;
   shelfEnabled: boolean;
   /** Off hides the island's translate button and releases the global translation shortcut. */
@@ -275,8 +277,6 @@ export type IslandSettings = BatteryPreferences & {
   gameDoNotDisturb: boolean;
   /** While a full-screen app is in front, the island tucks to the top edge and comes back after. */
   gameAutoTuck: boolean;
-  /** Ctrl + mouse wheel over the expanded island switches its page. */
-  ctrlWheelPages: boolean;
   headerWheelPages: boolean;
   /** Clipboard: rows visible in the island before scrolling (3–8). */
   clipboardVisibleRows: number;

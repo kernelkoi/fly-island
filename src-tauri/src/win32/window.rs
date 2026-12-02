@@ -7,7 +7,7 @@ use windows::{
         Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
         Graphics::{
             Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_USE_IMMERSIVE_DARK_MODE},
-            Gdi::{GetMonitorInfoW, MonitorFromWindow, SetWindowRgn, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+            Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, SetWindowRgn, MONITORINFO, MONITOR_DEFAULTTONEAREST},
         },
         System::Threading::{AttachThreadInput, GetCurrentThreadId},
         UI::{
@@ -15,7 +15,7 @@ use windows::{
             Shell::{Shell_NotifyIconGetRect, NOTIFYICONIDENTIFIER},
             WindowsAndMessaging::{
                 AllowSetForegroundWindow, BringWindowToTop, EnumWindows, FlashWindowEx, IsGUIThread,
-                FLASHWINFO, FLASHWINFO_FLAGS, FLASHW_ALL, FLASHW_STOP, FLASHW_TIMERNOFG, GetClassNameW, GetCursorPos,
+                FLASHWINFO, FLASHWINFO_FLAGS, FLASHW_ALL, FLASHW_STOP, FLASHW_TIMERNOFG, GetClassNameW, GetClientRect, GetCursorPos,
                 GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowPlacement,
                 GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, GetAncestor, IsIconic, IsWindowVisible, SendMessageTimeoutW,
                 SetForegroundWindow, ShowWindow, ShowWindowAsync, GA_ROOTOWNER, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, SMTO_ABORTIFHUNG,
@@ -212,6 +212,22 @@ pub(crate) fn window_rect(window: HWND) -> Option<RECT> {
     Some(rect)
 }
 
+pub(crate) fn client_screen_rect(window: HWND) -> Option<RECT> {
+    let mut rect = RECT::default();
+    let mut origin = POINT::default();
+    // SAFETY: The APIs validate the window handle and only write to the supplied RECT and POINT.
+    unsafe {
+        GetClientRect(window, &mut rect).ok()?;
+        ClientToScreen(window, &mut origin).ok().ok()?;
+    }
+    Some(RECT {
+        left: origin.x,
+        top: origin.y,
+        right: origin.x + rect.right,
+        bottom: origin.y + rect.bottom,
+    })
+}
+
 /// Full rectangle of the monitor `window` is mostly on (taskbar included); `None`
 /// when it cannot be read.
 pub(crate) fn monitor_rect(window: HWND) -> Option<RECT> {
@@ -223,6 +239,21 @@ pub(crate) fn monitor_rect(window: HWND) -> Option<RECT> {
     // GetMonitorInfoW writes only into the local `info`, whose cbSize is set.
     unsafe {
         let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(monitor, &mut info).as_bool().then_some(info.rcMonitor)
+    }
+}
+
+/// Full rectangle of the monitor under the cursor (taskbar included), or the nearest one.
+pub(crate) fn cursor_monitor_rect() -> Option<RECT> {
+    let cursor = cursor_position()?;
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: MonitorFromPoint with DEFAULTTONEAREST always returns a monitor;
+    // GetMonitorInfoW writes only into the local `info`, whose cbSize is set.
+    unsafe {
+        let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
         GetMonitorInfoW(monitor, &mut info).as_bool().then_some(info.rcMonitor)
     }
 }

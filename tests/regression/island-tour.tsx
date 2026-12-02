@@ -1,4 +1,3 @@
-// Run pnpm dev and open /tests/regression/island-tour.html for the island against a mock desktop.
 // ?media=playing|paused|nocover|long|nolyrics|none, ?lyrics=0, ?empty=1, ?lang=en, ?detached=1, ?capsule=1 and ?test=1 configure the tour.
 import { checkClockWeatherIsland, clockWeatherMock, collapsedBarOrder } from "./clockWeatherIsland";
 import { act, StrictMode } from "react";
@@ -9,9 +8,12 @@ import "../../src/styles/base.css";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { trackIslandTopEdge } from "../../src/windows/island/topEdge";
 import { checkIslandTourPageButtons } from "./islandTourPageButtons";
+import { checkExpandedIslandGestures, dragIslandFrom } from "./islandTourGestures";
+import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
 import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape";
 import { checkCollapsedItemSwitch } from "./islandTourCollapsedItem"; import { checkIslandAutoWidth } from "./islandTourAutoWidth";
+import { checkMusicWaveform } from "./islandTourMusicWaveform";
 import { checkClassicShoulders, checkGlassShoulders, checkMaterial, checkTone } from "./islandTourTheme";
 import { prepareTourGlassBackdrop, runShoulderFixture } from "./islandTourShoulders";
 import { installTourPlugins, tourOffice } from "./islandTourOffice";
@@ -20,7 +22,7 @@ import { prepareBatteryTour, runBatteryTour, tourBattery } from "./islandTourBat
 const query = new URLSearchParams(location.search);
 const automated = query.has("test");
 const empty = query.has("empty");
-const media = (query.get("media") ?? "playing") as TourMedia;
+let media = (query.get("media") ?? "playing") as TourMedia;
 const customNotch = query.has("notch");
 const fontPercent = Number(query.get("font")) || 100;
 // ?theme=dark|light|system picks the colour scheme; ?bg=FFFFFF sets the background and ?material=classic|liquidGlass|frostedGlass the material.
@@ -59,6 +61,7 @@ localStorage.setItem("fly-island-settings", JSON.stringify({
   topEdgeShoulders: query.has("shoulders") || query.has("shoulderSweep") || query.has("shapePerf"), topEdgeShoulderSize: 20,
   ...(query.has("capsule") ? { islandShape: "capsule" } : {}),
   tuckStyle,
+  headerWheelPages: true, ctrlWheelPages: true,
   pageButtonStyle: query.get("pageButtons") === "iconLabel" ? "iconLabel" : "capsule",
   // The waiting session would pop the Agent page open at a random moment and race the geometry checks.
   agentAlertWaiting: false, agentAlertCompleted: false, agentAlertFailed: false,
@@ -73,7 +76,7 @@ if (query.has("bg")) localStorage.setItem("fly-island-color-refresh-v1", "1");
 if (query.has("detached")) localStorage.setItem("fly-island-position", JSON.stringify({ x: 300, y: 60 }));
 
 let revision = 0;
-let windowDrags = 0;
+const windowDrags: Record<string, unknown>[] = [];
 let interaction: Record<string, unknown> = {};
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
@@ -83,6 +86,7 @@ mockIPC((command, payload) => {
     case "get_office_im_state": case "set_office_im_enabled": case "clear_office_im": return tourOffice(empty);
     case "plugin:app|version": return "3.0.9";
     case "get_media_diagnostics": return { players: [] };
+    case "get_media_shortcut_errors": return {};
     case "get_launch_at_startup": return false;
     case "get_default_todo_save_directory": return "D:\\Notes";
     case "get_clipboard_history": return empty ? { ...TOUR_CLIPBOARD, items: [] } : TOUR_CLIPBOARD;
@@ -98,12 +102,12 @@ mockIPC((command, payload) => {
     case "get_media_state":
     case "media_play_pause":
     case "media_next":
-    case "media_previous": return tourMediaState(empty ? "none" : media);
+    case "media_previous": return tourMediaState(empty ? "none" : media, query.has("musicWaveform"));
     case "get_audio_level": return { active: media !== "paused" && media !== "none" && !empty, peak: 0.4 + Math.random() * 0.4, updatedAt: Date.now() };
     case "get_lyrics": return (args.query as { title?: string } | undefined)?.title === "晴天" ? { source: "lrclib", lrc: TOUR_LRC } : null;
     case "get_foreground_fullscreen": return { active: false, onIslandMonitor: false };
     case "set_island_interaction": interaction = args; return "disabled";
-    case "start_island_drag": windowDrags++; return null;
+    case "start_island_drag": windowDrags.push(args); return null;
     case "get_island_top_attachment": return !query.has("detached");
     case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
     case "get_captured_notifications": case "get_notification_history": case "list_notification_app_entries": return [];
@@ -131,7 +135,6 @@ trackIslandTopEdge();
 
 const root = createRoot(document.getElementById("root")!);
 const mount = () => root.render(<StrictMode><I18nProvider><IslandApp /></I18nProvider></StrictMode>);
-
 const results = document.getElementById("results")!;
 const messages: string[] = [];
 const check = (condition: unknown, message: string) => {
@@ -186,8 +189,12 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (query.get("pageButtons") === "iconLabel") {
   await checkIslandTourPageButtons({ mount, click, settle, check, results, messages }).finally(restore);
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
-} else if (query.has("autoWidth")) {
-  try { await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check }); results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed"; }
+} else if (query.has("autoWidth") || query.has("musicWaveform")) {
+  try {
+    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; } });
+    else await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check });
+    results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed";
+  }
   catch (error) { results.textContent = `${messages.join("\n")}\nFAIL ${String(error)}`; results.dataset.result = "failed"; } finally { restore(); }
 } else {
   try {
@@ -351,13 +358,13 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     check(priority().join() === expectedPriority && savedPriority?.join() === (query.has("centeredClock") ? expectedPriority : `${expectedPriority},centeredClock`), "按方向键调整顺序并保存");
     // Appearance → On the island: the music waveform moved left of the light and the text sits on
     // the collapsed island's left.
-    for (let step = 0; step < 4; step++) {
+    for (let step = 0; step < (query.has("centeredClock") ? 5 : 4); step++) {
       await act(async () => {
         document.querySelector<HTMLElement>(".collapsed-layout__slot--music")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
       });
     }
     const savedLayout = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").collapsedLayout as string[] | undefined;
-    check(savedLayout?.join() === "music,pulse,text,mail,shelf,agents,clock,weather,battery" && collapsedBarOrder().startsWith("music-wave-button,island__agent-light,island__text-slot"),
+    check(savedLayout?.filter((slot) => slot !== "centeredClock" && slot !== "offWorkCountdown").join() === "music,pulse,text,mail,shelf,agents,clock,weather,battery" && collapsedBarOrder().startsWith("music-wave-button,island__agent-light,island__text-slot"),
       `岛上的排列：音乐波形移到文字左边，收起的岛也跟着变（${collapsedBarOrder()}）`);
     await click(".settings-sidebar__item[data-category='general']");
     const lockSwitch = () => [...document.querySelectorAll<HTMLElement>(".settings-row")]
@@ -366,29 +373,22 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     check(interaction.positionLocked === true, "锁定位置同步到原生窗口");
     await click(".island__collapse-target");
     checkShapeMotion(0.38);
-    const dragIsland = async (ctrlKey = false) => {
-      const button = document.querySelector<HTMLElement>(".island__open-button")!;
-      // Synthetic pointers do not have OS capture; the real hook still handles the events.
-      button.setPointerCapture = () => {};
-      button.hasPointerCapture = () => false;
-      await act(async () => {
-        button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9, button: 0, buttons: 1, clientX: 20, ctrlKey }));
-        button.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 9, button: 0, buttons: 1, clientX: 40, ctrlKey }));
-        button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9, button: 0 }));
-      });
-    };
-    await dragIsland();
-    await dragIsland(true);
-    check(windowDrags === 0 && (query.has("capsule") || !island().classList.contains("island--detached")), "锁定后普通拖动和 Ctrl 拖动都不会移动或改变小岛的贴顶状态");
+    await dragIslandFrom(".island__open-button");
+    await dragIslandFrom(".island__open-button", true);
+    check(windowDrags.length === 0 && (query.has("capsule") || !island().classList.contains("island--detached")), "锁定后普通拖动和 Ctrl 拖动都不会移动或改变小岛的贴顶状态");
     await click(".island__open-button");
     check(island().classList.contains("island--expanded"), "锁定位置仍可点击展开小岛");
+    await dragIslandFrom(".island__content", true);
+    check(windowDrags.length === 0, "锁定位置后展开内容区也不能用 Ctrl 拖动");
     await click(".island-settings-button");
     await click(".settings-sidebar__item[data-category='general']");
     await act(async () => { lockSwitch().click(); });
     check(interaction.positionLocked === false, "解除锁定同步到原生窗口");
     await click(".island__collapse-target");
-    await dragIsland();
-    check(windowDrags === 1, "解除锁定后可以再次拖动小岛");
+    await dragIslandFrom(".island__open-button");
+    check(windowDrags.length === 1, "解除锁定后可以再次拖动小岛");
+    await checkExpandedIslandGestures(click, check, windowDrags);
+    if (fontPercent === 120) await checkAgentVisibleRows(click, check);
     results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`;
     results.dataset.result = "passed";
   } catch (error) {

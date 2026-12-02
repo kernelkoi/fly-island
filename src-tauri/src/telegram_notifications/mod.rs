@@ -6,18 +6,17 @@ use std::{
     process::Command,
     sync::{mpsc, Mutex},
     thread,
-    time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use windows::UI::Notifications::{
     KnownNotificationBindings,
-    Management::{UserNotificationListener, UserNotificationListenerAccessStatus},
-    NotificationKinds, UserNotification,
+    Management::UserNotificationListenerAccessStatus,
+    UserNotification,
 };
+use crate::win32::notification_access::{ToastListener, TOAST_RETRY_INTERVAL};
 
 const EVENT_NAME: &str = "telegram-notifications-changed";
-const POLL_INTERVAL: Duration = Duration::from_secs(1);
 const MAX_ITEMS: usize = 50;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -202,18 +201,33 @@ pub async fn open_telegram() -> Result<(), String> {
 
 fn monitor(app: AppHandle, receiver: mpsc::Receiver<()>) {
     let service = app.state::<Service>();
+    let mut listener = None;
     loop {
         let (enabled, generation) = match service.state.lock() {
             Ok(state) => (state.snapshot.enabled, state.generation),
             Err(_) => return,
         };
         if !enabled {
+            listener = None;
             if receiver.recv().is_err() {
                 return;
             }
             continue;
         }
-        let result = read_toasts();
+        let result = match listener.as_mut() {
+            Some(client) => read_toasts(client),
+            None => ToastListener::open().and_then(|mut client| {
+                let result = read_toasts(&mut client);
+                listener = Some(client);
+                result
+            }),
+        };
+        let listening = matches!(&result, Ok((Status::Listening, _)));
+        if let Some(client) = listener.as_mut().filter(|_| listening) {
+            client.subscribe(service.wake.clone());
+        } else if result.is_err() {
+            listener = None;
+        }
         let change = {
             let Ok(mut state) = service.state.lock() else {
                 return;
@@ -229,7 +243,11 @@ fn monitor(app: AppHandle, receiver: mpsc::Receiver<()>) {
                 .is_some_and(|window| window.is_visible().unwrap_or(false));
             publish(&app, snapshot, newest_id.filter(|_| visible));
         }
-        if receiver.recv_timeout(POLL_INTERVAL) == Err(mpsc::RecvTimeoutError::Disconnected) {
+        let connected = match listener.as_mut() {
+            Some(client) => client.wait_for_refresh(&receiver, listening),
+            None => receiver.recv_timeout(TOAST_RETRY_INTERVAL) != Err(mpsc::RecvTimeoutError::Disconnected),
+        };
+        if !connected {
             return;
         }
     }
@@ -287,11 +305,9 @@ impl MonitorState {
     }
 }
 
-fn read_toasts() -> Result<(Status, Vec<Notice>), String> {
-    let result = || -> windows::core::Result<_> {
-        let _apartment = crate::win32::com::WinRtApartment::multithreaded()?;
-        let listener = UserNotificationListener::Current()?;
-        let status = match listener.GetAccessStatus()? {
+fn read_toasts(client: &mut ToastListener) -> Result<(Status, Vec<Notice>), String> {
+    let mut result = || -> windows::core::Result<_> {
+        let status = match client.listener.GetAccessStatus()? {
             UserNotificationListenerAccessStatus::Allowed => Status::Listening,
             UserNotificationListenerAccessStatus::Denied => Status::PermissionDenied,
             _ => Status::PermissionRequired,
@@ -299,9 +315,11 @@ fn read_toasts() -> Result<(Status, Vec<Notice>), String> {
         if status != Status::Listening {
             return Ok((status, Vec::new()));
         }
-        let items = pollster::block_on(listener.GetNotificationsAsync(NotificationKinds::Toast)?)?
+        let items = client
+            .toasts()?
             .into_iter()
-            .filter_map(|item| read_toast(&item).ok().flatten())
+            .filter(|(app_id, _)| is_telegram_app_id(app_id))
+            .filter_map(|(app_id, item)| read_toast(app_id, &item).ok())
             .collect();
         Ok((status, items))
     };
@@ -322,11 +340,7 @@ fn is_telegram_app_id(app_id: &str) -> bool {
             })
 }
 
-fn read_toast(item: &UserNotification) -> windows::core::Result<Option<Notice>> {
-    let app_id = item.AppInfo()?.AppUserModelId()?.to_string_lossy();
-    if !is_telegram_app_id(&app_id) {
-        return Ok(None);
-    }
+fn read_toast(app_id: String, item: &UserNotification) -> windows::core::Result<Notice> {
     let windows_id = item.Id()?;
     let ticks = item.CreationTime()?.UniversalTime;
     let elements = item
@@ -342,7 +356,7 @@ fn read_toast(item: &UserNotification) -> windows::core::Result<Option<Notice>> 
         .map(|text| text.to_string_lossy())
         .collect::<Vec<_>>()
         .join("\n");
-    Ok(Some(Notice {
+    Ok(Notice {
         target: ToastId {
             app_id,
             windows_id,
@@ -352,7 +366,7 @@ fn read_toast(item: &UserNotification) -> windows::core::Result<Option<Notice>> 
         title: title.chars().take(120).collect(),
         body: body.chars().take(1000).collect(),
         created_at: ticks / 10_000 - 11_644_473_600_000,
-    }))
+    })
 }
 
 #[tauri::command]
