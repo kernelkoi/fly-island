@@ -25,6 +25,11 @@ const visible = (selector: string) => get(selector)?.checkVisibility() === true 
 const sameRow = (a: string, b: string) => Math.abs(
   (rect(a).top + rect(a).bottom) / 2 - (rect(b).top + rect(b).bottom) / 2,
 ) <= 1;
+const apart = (a: string, b: string) => {
+  const first = rect(a), second = rect(b);
+  return first.right <= second.left + 1 || second.right <= first.left + 1
+    || first.bottom <= second.top + 1 || second.bottom <= first.top + 1;
+};
 const withinBlock = (selector: string) => {
   const bounds = block().getBoundingClientRect();
   return [...block().querySelectorAll<HTMLElement>(selector)].every((element) => {
@@ -64,16 +69,27 @@ try {
     const addWithoutHeader = rect(add).top;
     await setControls(true, "listFilter");
     check(visible(list) && !visible(date) && rect(add).top - addWithoutHeader < 40, "List-only layout adds just one row");
+    await setControls(true, "calendar");
+    check(visible(".todo-view-switch") && visible(list) && sameRow(list, ".todo-view-switch")
+      && Math.abs(rect(list).right - block().getBoundingClientRect().right) <= 1,
+      "List-only filters join the operations row instead of taking a new one");
+    await setControls(false, "calendar");
 
     await setControls(true, "dateFilter", "priorityFilter", "calendar", "search", "sync", "bookmark", "sort");
     check([".todo-view-switch", ".plugin-tasks__sync", ".plugin-tasks__view-default", ".plugin-tasks__sort", ".plugin-tasks__search-toggle", priority, date, list].every(visible)
-      && rect(toolbar).bottom <= rect(date).top && withinBlock(`${toolbar}, ${date}, ${priority}, ${list}`), "Operations and filters occupy separate rows and fit");
+      && withinBlock(`${toolbar}, ${date}, ${priority}, ${list}`)
+      && apart(toolbar, date) && apart(date, list), "All controls pack into rows without overlap or overflow");
     const closedTop = rect(add).top;
     await click(".plugin-tasks__search-toggle");
-    check(visible(`${search} input`) && rect(search).top >= rect(toolbar).bottom && rect(search).bottom <= rect(date).top
-      && rect(add).top > closedTop, "Opening search inserts the input above the filters");
+    check(visible(`${search} input`) && Math.abs(rect(search).width - block().getBoundingClientRect().width) <= 2
+      && rect(search).bottom <= rect(date).top && rect(add).top > closedTop,
+      "Opening search takes a full row above the filters");
     await click(".plugin-tasks__search-toggle");
     check(!visible(search) && Math.abs(rect(add).top - closedTop) <= 1, "Closing search recovers its space");
+    fixture.style.width = "260px";
+    check(rect(".plugin-tasks__header").height >= 48 && withinBlock(`${toolbar}, ${date}, ${priority}, ${list}`),
+      "Narrow width wraps the packed controls onto another row");
+    fixture.style.width = "460px";
 
     await click(".plugin-tasks__search-toggle");
     fixture.style.width = "260px";

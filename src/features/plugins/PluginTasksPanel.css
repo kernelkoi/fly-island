@@ -90,8 +90,8 @@
   flex: 1 1 0;
 }
 
-/* Todo operations, open search, and filters each take their own row. The calendar can
-   fit its operations and list picker together because it has no todo-only filters. */
+/* Controls pack like blocks: left to right, next line only when the row runs out. Each group
+   keeps its own wrapping inside, and a group with nothing in it is not mounted at all. */
 .plugin-tasks__header {
   display: flex;
   flex: none;
@@ -100,17 +100,14 @@
   gap: 6px var(--space-md);
 }
 
-.plugin-tasks__header > * {
-  flex: 1 1 100%;
-  min-width: 0;
-  max-width: 100%;
-}
+.plugin-tasks__header > .plugin-tasks__toolbar { flex: 0 1 auto; min-width: 0; }
 
-.plugin-tasks__plugin--calendar .plugin-tasks__toolbar { flex-basis: auto; }
-.plugin-tasks__plugin--calendar .plugin-tasks__windows {
-  flex: 0 1 auto;
-  margin-inline-start: auto;
-}
+/* The open search needs typing room, so it takes the whole line and pushes filters below it. */
+.plugin-tasks__header > .plugin-tasks__search { flex: 1 1 100%; min-width: 0; }
+
+/* Filters keep a readable width: the list picker alone still sits on the operations row,
+   while chips take a line of their own rather than squeezing into a sliver. */
+.plugin-tasks__header > .plugin-tasks__windows { flex: 1 1 12em; min-width: 0; }
 
 /* The sort picker sits in the toolbar, left of the progress line. It names the mode in force, so
    the order on screen never has to be guessed from an arrow icon. */
