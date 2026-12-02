@@ -294,6 +294,7 @@ const es: Translations = {
     collapsedLyricsLabel: "Letras",
     calendar: "Calendario",
     shelfCount: (count) => (count === 1 ? "1 archivo en el estante" : `Archivos ${count} en el estante`),
+    dida365Slot: (count) => (count === 1 ? "Queda 1 tarea de TickTick, abre la página del complemento" : `Quedan ${count} tareas de TickTick, abre la página del complemento`),
     layoutEditor: "editor de diseño",
   },
   battery: {
@@ -1764,6 +1765,7 @@ const es: Translations = {
             battery: "Batería del portátil",
             centeredClock: "Reloj centrado",
             offWorkCountdown: "Cuenta atrás de la jornada",
+            dida365: "Tareas de TickTick",
           },
           textSample: "Tarea de muestra",
           moveLabel: (name) => `Mover "${name}": arrastre o presione las teclas de flecha izquierda y derecha; la flecha hacia abajo lo saca de la isla`,

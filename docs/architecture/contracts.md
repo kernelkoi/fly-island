@@ -32,6 +32,8 @@ Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCom
 
 收起岛排列新增 `centeredClock` 和 `offWorkCountdown`。旧布局缺少时，把居中时钟加在文字位后，下班倒计时加在末尾。两项均可保存到 `collapsedHidden`，插件安装、启用及页面入口独立保存。
 
+收起岛排列新增 `dida365`（滴答清单，市场插件）。默认排在末尾；旧布局缺少时按 `normalizeOrder` 追加到末尾，无需迁移。它只在插件已安装并启用、且发布了未完成任务行时显示，以品牌图标加未完成数计入自动宽度；未安装或没有未完成任务时不占位。可保存到 `collapsedHidden`，其显示/隐藏与插件安装、启用、独立页面和后台刷新彼此独立。
+
 `fly-island-settings.messagePreviewSeconds` 为岛上通知停留时长，3–30 的整数秒，默认 5；旧记录缺失或非法值回退到 5。
 
 `fly-island-settings` 的待办轮换字段兼容旧记录：`rotateTodos` 默认 false、`showIdleTodoCount` 默认 true、`todoRotationSeconds` 默认 5（1–60）、`todoRotationMode` 默认 `switch`（`switch` / `scroll`）、`todoScrollSpeed` 默认 20（10–40 逻辑像素/秒）。`todoRotationCount` 已移除，旧记录中的该字段忽略且不再写回。轮换候选为全部已开始且未完成的普通待办，按列表顺序显示；缺失或非法设置由 normalize 回退。

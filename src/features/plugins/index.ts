@@ -1,4 +1,6 @@
 export { usePlugins } from "./usePlugins";
+export { dida365OpenCount } from "./dida365SlotCount";
+export { useDida365Slot } from "./useDida365Slot";
 export { PluginTasksPanel } from "./PluginTasksPanel";
 export { PluginIcon } from "./PluginIcon";
 export { PLUGINS_ENABLED } from "../releaseFlags.ts";

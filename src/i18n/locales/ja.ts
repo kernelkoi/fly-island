@@ -294,6 +294,7 @@ const ja: Translations = {
     collapsedLyricsLabel: "歌詞",
     calendar: "カレンダー",
     shelfCount: (count) => (count === 1 ? "棚にファイルが 1 つあります" : `シェルフ上の ${count} ファイル`),
+    dida365Slot: (count) => `TickTick のタスクがあと ${count} 件、プラグインページを開く`,
     layoutEditor: "レイアウトエディター",
   },
   battery: {
@@ -1764,6 +1765,7 @@ const ja: Translations = {
             battery: "ノートPCバッテリー",
             centeredClock: "中央時計",
             offWorkCountdown: "退勤までのカウントダウン",
+            dida365: "TickTick の未完了",
           },
           textSample: "サンプルタスク",
           moveLabel: (name) => `「${name}」を移動: ドラッグするか、左右の矢印キーを押します。下矢印を押すと島から外れます`,

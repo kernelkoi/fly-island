@@ -7,7 +7,7 @@ import { moveItem } from "../../utils/order.ts";
 import { WeatherIcon, useClockWeather } from "../weather";
 import { BatteryReadout } from "../battery/BatteryReadout";
 import { useCenteredClock } from "../centered-clock";
-import { useNativePluginStates } from "../plugins";
+import { useNativePluginStates, PluginIcon, usePlugins } from "../plugins";
 import { useWorkCountdownSettings } from "../off-work-countdown";
 import { placeCollapsedLayout, visibleCollapsedSlots } from "./collapsedLayout";
 import { COLLAPSED_SLOTS } from "./settingsLimits";
@@ -32,7 +32,7 @@ function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
     shelf: settings.shelfEnabled && settings.shelfShowCount,
     music: settings.musicEnabled,
     agents: true, clock: false, weather: false,
-    battery: true, centeredClock: false, offWorkCountdown: false,
+    battery: true, centeredClock: false, offWorkCountdown: false, dida365: false,
   };
 }
 
@@ -60,11 +60,15 @@ export function CollapsedLayoutEditor({
   const centeredClockActive = centeredClock.installed && (centeredClock.settings.showTime || centeredClock.settings.showDate);
   const { installed, enabled } = useNativePluginStates();
   const offWork = useWorkCountdownSettings();
+  // TickTick is a market plugin, so its install state comes from the plugin snapshot, not the native one.
+  const dida365 = usePlugins().registry.installed["dida365"];
+  const dida365On = dida365?.enabled === true;
   // Plugin slots exist once their plugin is installed; until then they keep their saved places.
   const absent = useMemo<readonly CollapsedSlot[]>(
     () => [...(installed.clockWeather ? [] : CLOCK_WEATHER_SLOTS), ...(installed.battery ? [] : ["battery" as const]),
-      ...(installed.centeredClock ? [] : ["centeredClock" as const]), ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const])],
-    [installed],
+      ...(installed.centeredClock ? [] : ["centeredClock" as const]), ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const]),
+      ...(dida365 ? [] : ["dida365" as const])],
+    [dida365, installed],
   );
   const arrangement = useMemo<SlotArrangement>(() => ({
     shown: visibleCollapsedSlots(settings.collapsedLayout, settings.collapsedHidden).filter((slot) => !absent.includes(slot)),
@@ -79,7 +83,8 @@ export function CollapsedLayoutEditor({
   const { shown, hidden } = drag.current;
   const on = { ...slotsOn(settings), clock: enabled.clockWeather && clockWeather.settings.showClock && (!centeredClockActive || hidden.includes("centeredClock")),
     weather: enabled.clockWeather && clockWeather.settings.showWeather && clockWeather.settings.location !== null,
-    battery: enabled.battery, centeredClock: centeredClockActive, offWorkCountdown: enabled.offWorkCountdown && offWork.settings.showCountdown };
+    battery: enabled.battery, centeredClock: centeredClockActive, offWorkCountdown: enabled.offWorkCountdown && offWork.settings.showCountdown,
+    dida365: dida365On };
   const isDefault = settings.collapsedLayout.join() === COLLAPSED_SLOTS.join() && settings.collapsedHidden.length === 0;
 
   // A slot moved with the keys between the island and the box is a new button: keep it focused.
@@ -122,6 +127,7 @@ export function CollapsedLayoutEditor({
     battery: <BatteryReadout level={BATTERY_SAMPLE} value="72%" readoutStyle={settings.batteryReadoutStyle} />,
     centeredClock: "12:34",
     offWorkCountdown: "01:23:45",
+    dida365: <><PluginIcon icon="ticktick" size={13} />3</>,
   };
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",

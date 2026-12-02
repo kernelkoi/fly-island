@@ -33,6 +33,8 @@ import { CollapsedCenteredClock, useCenteredClock } from "../../features/centere
 import { useTranslation } from "../../i18n";
 import { TodoCountdown } from "../../features/todos/TodoCountdown";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
+import { Dida365CollapsedSlot } from "../../features/plugins/Dida365CollapsedSlot";
+import { useDida365Slot } from "../../features/plugins/useDida365Slot";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
@@ -150,6 +152,7 @@ export function IslandCollapsedBar({
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
   const offWork = useWorkCountdownSettings();
+  const dida365Count = useDida365Slot();
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
   const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock")
@@ -228,6 +231,8 @@ export function IslandCollapsedBar({
     centeredClock: !centerClock && clock,
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
+    // The plugin's own open-task count; null while nothing is open, so the slot takes no room.
+    dida365: dida365Count !== null && !preview && !quotaAlert && !batteryAlert && <Dida365CollapsedSlot count={dida365Count} onOpen={() => onOpenPage("plugins")} />,
     weather: weatherOn && weather && clockWeather.settings.location
       ? <CollapsedWeather location={clockWeather.settings.location} reading={weather} /> : null,
     text: (

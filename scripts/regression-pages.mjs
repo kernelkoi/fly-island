@@ -135,6 +135,7 @@ export const PAGES = [
   "plugin-dates.html",
   "plugin-dates.html?lang=en",
   "plugin-focus.html",
+  "plugin-collapsed-slot.html",
   "plugin-priority.html",
   "plugin-priority.html?lang=en",
   "plugin-view.html",

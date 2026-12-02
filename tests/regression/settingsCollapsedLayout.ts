@@ -1,5 +1,7 @@
 import { act } from "react";
 import { setNativePluginInstalled } from "../../src/features/plugins/native";
+import { refreshPlugins } from "../../src/features/plugins/usePlugins";
+import { pluginMock } from "./settingsMocks";
 
 const saved = () => JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}") as { collapsedLayout?: string[]; collapsedHidden?: string[] };
 
@@ -106,6 +108,53 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
   const reset = editor.closest(".settings-group")!.querySelector<HTMLButtonElement>(".settings-link-button, .settings-link");
   await act(async () => { reset?.click(); });
   check(order().startsWith("pulse,text,mail") && hiddenOrder() === "", "Reset puts every slot back on the island in the default order");
+  // TickTick is a market plugin: its slot appears once the plugin is installed, and hiding it is
+  // its own arrangement decision, separate from switching the plugin off.
+  const dida365Manifest = {
+    manifest: { id: "dida365", name: { "zh-CN": "滴答清单", en: "TickTick" }, description: { "zh-CN": "滴答清单", en: "TickTick" },
+      icon: "ticktick", version: "0.2.7", apiVersion: 1, runtime: { command: "dida365.exe" },
+      permissions: ["network", "sessions"], contributes: ["sessions"], settings: [], actions: [] },
+    enabled: true, directory: "plugins/dida365", development: true, settings: {},
+  };
+  let dida365Installed = false;
+  const previousPluginMock = pluginMock.handle;
+  pluginMock.handle = (command, args) => {
+    if (command === "get_plugins") return {
+      registry: { developerMode: false, indexUrl: "", installed: dida365Installed ? { dida365: dida365Manifest } : {} },
+      live: {},
+    };
+    return previousPluginMock?.(command, args);
+  };
+  const setPluginInstalled = async (installed: boolean) => {
+    dida365Installed = installed;
+    await act(async () => { await refreshPlugins(); });
+    await frames();
+  };
+  await setPluginInstalled(false);
+  check(!island().querySelector("[data-slot='dida365']"), "An uninstalled TickTick has no slot of its own");
+  await setPluginInstalled(true);
+  check(island().querySelector("[data-slot='dida365']") !== null, "The installed TickTick gets a slot of its own");
+  await drag("dida365", centre(box()));
+  check(hiddenOrder() === "dida365" && saved().collapsedHidden?.includes("dida365"),
+    "Dragging TickTick to the hidden box saves only its layout visibility");
+  await setPluginInstalled(false);
+  check(island().querySelector("[data-slot='dida365']") === null && hiddenOrder() === ""
+    && saved().collapsedHidden?.includes("dida365"),
+    "Uninstalling the plugin hides its slot but keeps its saved hidden state");
+  await setPluginInstalled(true);
+  check(hiddenOrder() === "dida365" && island().querySelector("[data-slot='dida365']") === null,
+    "The installed plugin comes back where it was left: hidden");
+  const slotBox = island().getBoundingClientRect();
+  await drag("dida365", [slotBox.left + 2, slotBox.top + slotBox.height / 2]);
+  check(hiddenOrder() === "" && order().startsWith("dida365,"), `Dragged back, TickTick returns to the island (${order()})`);
+  // The plugin leaves again: its slot goes off the island, and the rest keeps its places.
+  await setPluginInstalled(false);
+  check(order().startsWith("pulse,text") && !order().includes("dida365"), `With the plugin gone, the rest keeps its places (${order()})`);
+  pluginMock.handle = previousPluginMock;
+  // The hidden box is empty again, so the countdown check below starts from a clean slate.
+  const resetAfterPlugin = editor.closest(".settings-group")!.querySelector<HTMLButtonElement>(".settings-link-button, .settings-link");
+  await act(async () => { resetAfterPlugin?.click(); });
+  check(hiddenOrder() === "" && order().startsWith("pulse,text,mail"), "The reset also takes the plugin's slot out of the hidden box");
   if (!clockWeather) return;
   await act(async () => { setNativePluginInstalled("offWorkCountdown", true); setNativePluginInstalled("centeredClock", true); });
   check(order().includes("centeredClock") && order().endsWith("offWorkCountdown"), "Installed countdown and centered clock get their own layout slots");

@@ -62,4 +62,6 @@ function subscribe(listener: () => void) {
 }
 
 const getSnapshot = () => current;
-export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot); }
+// The same snapshot answers the server renderer: the settings search indexes pages with
+// renderToStaticMarkup, which needs a getServerSnapshot or every page using this hook fails.
+export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot, getSnapshot); }
