@@ -8,11 +8,12 @@ import { PluginSettingRow } from "../../features/plugins/PluginSettingRow";
 import { runPluginAction, setPluginSetting, type InstalledPlugin, type PluginManifest } from "../../features/plugins/api";
 import { pluginFailureCode, pluginFailureDetail } from "../../features/plugins/errors";
 import { visiblePluginSettings } from "../../features/plugins/pluginSettings";
-import type { NativePluginId } from "../../features/plugins/native/catalog";
+import { hasPluginTaskControlPreferences, type NativePluginId } from "../../features/plugins/native/catalog";
 import { pluginsOnPage, type PlacedPlugin, type PluginPageCategory } from "../../features/plugins/placement.ts";
 import { refreshPlugins, usePlugins } from "../../features/plugins/usePlugins";
 import { usePlacedPlugins, usePluginName } from "../../features/plugins/usePlacedPlugins";
 import { useLocale, useTranslation } from "../../i18n";
+import { PluginTaskControlsSettings } from "./PluginTaskControlsSettings";
 import "./PluginSettingsGroup.css";
 
 /** Where a group's own message belongs once settings and actions are shown as separate cards. */
@@ -90,24 +91,29 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
   const actionRows = actions.map((action) => <SettingsRow key={action.id} title={action.label[pluginLocale]} control={
     <SettingsLinkButton disabled={busy} ariaLabel={action.label[pluginLocale]}
       onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true, "actions", t.actionDone); }}>{t.runAction}</SettingsLinkButton>} />);
+  const taskControls = home && hasPluginTaskControlPreferences(plugin.id) && <PluginTaskControlsSettings pluginId={plugin.id} />;
   // The page title already names a standalone plugin, so it opens with the plugin's identity
   // instead of repeating the name, and its actions sit in a card of their own.
   if (plugin.standalone) return <>
     <PluginIntro manifest={manifest} name={name} status={status} anchor={plugin.id} />
     {settingsRows.length > 0 && <SettingsGroup footer={feedbackNode("settings")}>{settingsRows}</SettingsGroup>}
     {actionRows.length > 0 && <SettingsGroup title={t.actions} footer={feedbackNode("actions")}>{actionRows}</SettingsGroup>}
+    {taskControls}
     {manifest.permissions.length > 0 && <PluginPermissions permissions={manifest.permissions} />}
   </>;
-  return <SettingsGroup anchor={plugin.id} title={name}
-    icon={<PluginIcon id={plugin.id} size={16} panelIcon={manifest.panel?.icon} />} footer={feedbackNode()}>
-    {settingsRows}
-    {actionRows}
-    {home && <SettingsRow description={`${manifest.version} · ${t.status[status] ?? ""}`}
-      title={<span className="plugin-group__permissions"><ShieldCheck size={14} aria-hidden="true" />{t.permissions}</span>}>
-      <div className="plugin-group__permissions">{manifest.permissions.map((permission) =>
-        <span key={permission} className="plugin-group__permission">{t.permission[permission] ?? permission}</span>)}</div>
-    </SettingsRow>}
-  </SettingsGroup>;
+  return <>
+    <SettingsGroup anchor={plugin.id} title={name}
+      icon={<PluginIcon id={plugin.id} size={16} panelIcon={manifest.panel?.icon} />} footer={feedbackNode()}>
+      {settingsRows}
+      {actionRows}
+      {home && <SettingsRow description={`${manifest.version} · ${t.status[status] ?? ""}`}
+        title={<span className="plugin-group__permissions"><ShieldCheck size={14} aria-hidden="true" />{t.permissions}</span>}>
+        <div className="plugin-group__permissions">{manifest.permissions.map((permission) =>
+          <span key={permission} className="plugin-group__permission">{t.permission[permission] ?? permission}</span>)}</div>
+      </SettingsRow>}
+    </SettingsGroup>
+    {taskControls}
+  </>;
 }
 
 /**

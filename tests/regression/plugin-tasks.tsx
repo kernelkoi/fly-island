@@ -9,6 +9,7 @@ import { verifyTaskDetail } from "./pluginDetailChecks.ts";
 import { verifyTaskEdit } from "./pluginEditChecks.ts";
 import { verifyCalendarEdit } from "./pluginCalendarChecks.ts";
 import { verifyListMenu } from "./pluginListChecks.ts";
+import { verifyTaskControls } from "./pluginTaskControlChecks.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import "../../src/features/plugins/PluginTasksPanel.css";
@@ -383,6 +384,7 @@ try {
     await pickList(t.allLists);
     check((await openSort()).length === 4, "回到全部后按清单又出现了");
     await act(async () => sortButton!.click()); await wait();
+    await verifyTaskControls(check, pickList, wait);
   }
   await act(async () => root.unmount());
   document.documentElement.dataset.testResult = "passed";

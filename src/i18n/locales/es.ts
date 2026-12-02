@@ -1262,6 +1262,16 @@ const es: Translations = {
       guide: "Guía de desarrollo de complementos",
       guideHint: "Qué es un complemento, cómo cambiar la fuente de la isla, la demostración y los detalles que necesita un PR, y cómo funcionan la revisión y el lanzamiento.",
       readGuide: "Leer guía",
+      taskControls: {
+        title: "Mostrar en la isla",
+        hint: "Elige los controles visibles en la página de tareas de la isla. Ocultarlos no modifica tus tareas ni tus listas.",
+        labels: {
+          calendar: "Vista de calendario", sync: "Sincronizar ahora", search: "Buscar tareas", bookmark: "Guardar vista predeterminada",
+          listFilter: "Filtrar por lista", dateFilter: "Filtrar por fecha", priorityFilter: "Filtrar por prioridad", sort: "Ordenar",
+          quickAdd: "Añadir tareas rápidamente", quickAddDate: "Elegir fecha", quickAddPriority: "Elegir prioridad",
+          details: "Detalles de la tarea", editBody: "Editar descripción", schedule: "Editar programación", focus: "Concentración", deleteTask: "Eliminar tarea",
+        },
+      },
       openGuideFailed: "No se pudo abrir la guía. Por favor inténtalo de nuevo.",
       empty: "Aún no hay complementos",
       installed: "Instalado",

@@ -12,6 +12,7 @@ import {
   type PluginFocusController,
 } from "./pluginFocus";
 import { pluginsLoaded, usePlugins } from "./usePlugins";
+import { usePluginTaskControls } from "./usePluginTaskControls";
 
 /**
  * The plugin task the user is working on.
@@ -67,12 +68,15 @@ export function usePluginFocus(): PluginFocusController {
 
   // The task is gone (finished, deleted, or its plugin is off): stop naming it. Until a snapshot
   // has arrived the plugin state is unknown, so a stored focus survives an app restart.
-  const focus = store.focus;
+  const focusEnabled = usePluginTaskControls(store.focus?.pluginId ?? "").focus;
+  const focus = focusEnabled ? store.focus : null;
   const loaded = pluginsLoaded();
   const resolved = useMemo(() => resolvePluginFocus(focus, snapshot, loaded), [focus, loaded, snapshot]);
   useEffect(() => {
-    if (focus && resolved?.status === "gone") setStore((current) => ({ ...current, focus: null }));
-  }, [focus, resolved]);
+    if (store.focus && (!focusEnabled || resolved?.status === "gone")) {
+      setStore((current) => current.focus === store.focus ? { ...current, focus: null } : current);
+    }
+  }, [store.focus, focusEnabled, resolved]);
 
   // The countdown ends: the island keeps naming the task, but the timer is over.
   useEffect(() => {

@@ -9,7 +9,7 @@ export type PluginSearchScope = "filtered" | "all";
  * in, the plugin's id answer while it is current, and the debounced fetch behind it. Split out of
  * the panel component so the panel stays within its size caps as the search grows.
  */
-export function usePluginSearch(pluginId: string) {
+export function usePluginSearch(pluginId: string, enabled: boolean, canSearchBodies: boolean) {
   // The keyword narrowing the rows below. The plugin answers which ids match — titles, plus the
   // bodies of tasks opened before — without touching the provider; until its answer lands (and
   // for a plugin without a search namespace) the typed text still narrows the rows by title.
@@ -21,8 +21,15 @@ export function usePluginSearch(pluginId: string) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [scope, setScope] = useState<PluginSearchScope>("filtered");
   useEffect(() => {
+    if (enabled) return;
+    setQuery("");
+    setScope("filtered");
+    setSearchOpen(false);
+    setMatched(null);
+  }, [enabled]);
+  useEffect(() => {
     const q = query.trim();
-    if (!q) { setMatched(null); return; }
+    if (!canSearchBodies || !q || Array.from(q).length > 200) { setMatched(null); return; }
     let alive = true;
     const timer = window.setTimeout(() => {
       runPluginAction(pluginId, `search.${q}`)
@@ -33,7 +40,7 @@ export function usePluginSearch(pluginId: string) {
         .catch(() => { if (alive) setMatched(null); });
     }, 300);
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [pluginId, query]);
+  }, [pluginId, query, canSearchBodies]);
   /** Fold the search away and reset the keyword and scope with it. */
   const closeSearch = () => {
     setQuery("");

@@ -30,7 +30,7 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
  * either the day is resolved at submit, so a window left open overnight does not add to the
  * previous day.
  */
-export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false, explicitMetadata = false }: {
+export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false, explicitMetadata = false, allowDate, allowPriority }: {
   pluginId: string;
   date?: string;
   target: PluginQuickAddTarget;
@@ -40,6 +40,8 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
   disabled?: boolean;
   /** The peer supports the v2 handshake and needs both metadata segments explicit. */
   explicitMetadata?: boolean;
+  allowDate: boolean;
+  allowPriority: boolean;
 }) {
   const t = useTranslation().plugins;
   const targetId = useId();
@@ -51,7 +53,7 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
   const [error, setError] = useState<string | null>(null);
   const today = getLocalDateString();
   // The calendar hands in its selected day; only the list view picks one here.
-  const picksDate = date === undefined;
+  const picksDate = date === undefined && allowDate;
   const busy = adding || disabled;
 
   const add = async () => {
@@ -61,13 +63,15 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
       setError(t.titleTooLong);
       return;
     }
-    const day = date ?? chosenDate ?? today;
+    const day = date ?? (picksDate ? chosenDate : null) ?? getLocalDateString();
+    const selectedPriority = allowPriority ? priority : "none";
     const listPrefix = target.id && target.id !== "inbox" ? `list:${target.id}.` : "";
     // An explicit `p:` and `list:` pair keeps a title starting with either prefix unambiguous.
     // Legacy peers still receive the R35 form with the optional `p:` segment.
-    const legacyPriority = priority === "none" ? "" : `p:${PRIORITY_NUMBERS[priority]}.`;
+    const number = PRIORITY_NUMBERS[selectedPriority];
+    const legacyPriority = number === 0 ? "" : `p:${number}.`;
     const metadata = explicitMetadata
-      ? `p:${PRIORITY_NUMBERS[priority]}.list:${target.id ?? "inbox"}.`
+      ? `p:${number}.list:${target.id ?? "inbox"}.`
       : `${legacyPriority}${listPrefix}`;
     setAdding(true);
     setError(null);
@@ -87,7 +91,7 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
     <div className={className || undefined}>
       <p className="plugin-quick-add__target" id={targetId} data-tip={targetLabel}>{targetLabel}</p>
       <form
-        className={`todo-form plugin-quick-add__form${picksDate ? " todo-form--dated" : ""}`}
+        className={`todo-form plugin-quick-add__form${picksDate ? " todo-form--dated" : ""}${allowPriority ? " plugin-quick-add__form--priority" : ""}`}
         onSubmit={(event) => {
           event.preventDefault();
           void add();
@@ -114,7 +118,7 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
           // the month opened from the calendar's bottom row.
           <TodoDatePicker value={chosenDate} today={today} disabled={busy} onChange={setChosenDate} popoverPlacement="fixed" />
         )}
-        <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />
+        {allowPriority && <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />}
       </form>
       {error && <p className="plugin-quick-add__error" role="alert">{error}</p>}
     </div>

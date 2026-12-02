@@ -36,9 +36,11 @@ const BODY_MAX_CHARS = 20_000;
  * keeps a newline; an IME-composing Enter never saves). Opening a task again answers from the
  * plugin's cache when the task is unchanged, so a reopen does not wait on the provider.
  */
-export function PluginTaskDetail({ pluginId, session, onClose }: {
+export function PluginTaskDetail({ pluginId, session, allowEdit, allowDelete, onClose }: {
   pluginId: string;
   session: PluginSession;
+  allowEdit: boolean;
+  allowDelete: boolean;
   onClose: () => void;
 }) {
   const t = useTranslation().plugins;
@@ -53,7 +55,7 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
   const closeRef = useRef<HTMLButtonElement>(null);
   const id = useId();
   const prefix = detailPrefix(session);
-  const savePrefix = savePrefixOf(session);
+  const savePrefix = allowEdit ? savePrefixOf(session) : undefined;
 
   useEffect(() => {
     if (!prefix) { setFailed(t.detailUnavailable); return; }
@@ -144,7 +146,7 @@ export function PluginTaskDetail({ pluginId, session, onClose }: {
           <span className="plugin-detail__title">{session.title}</span>
           {/* Deleting from the detail is the clearer door: the user is looking at the task itself.
               A confirmed delete republishes and the row is gone, so the popup closes with it. */}
-          <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} tooltips={false} confirmationContainer={cardRef} />
+          {allowDelete && <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} tooltips={false} confirmationContainer={cardRef} />}
           <PluginTooltips>
             <button ref={closeRef} className="plugin-detail__close" type="button" aria-label={t.detailClose} data-tip={t.detailClose} onClick={onClose}>
               <X size={14} strokeWidth={2.2} aria-hidden="true" />

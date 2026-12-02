@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
@@ -17,7 +17,7 @@ import "../todos/calendar-marks/calendar-marks.css";
 type CalendarItem = CalendarTodo & { session: PluginSession };
 
 /** The month beside the chosen day's tasks, using the todo page's own calendar parts. */
-export function PluginCalendar({ pluginId, sessions, composer, composerPriority, addTarget, available, onOpenDetail }: {
+export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions, composer, composerPriority, addTarget, available, allowQuickAddPriority, allowSchedule, onOpenDetail }: {
   pluginId: string;
   sessions: PluginSession[];
   /** Whether the plugin accepts `create.<day>.<title>` actions for new tasks. */
@@ -27,7 +27,9 @@ export function PluginCalendar({ pluginId, sessions, composer, composerPriority,
   /** False while the worker is restarting: the box stays, but sends nothing until it is back. */
   available: boolean;
   /** Opens a day's task in the plugin's own detail popup; rows without one stay plain text. */
-  onOpenDetail: (session: PluginSession, opener: HTMLButtonElement) => void;
+  onOpenDetail?: (session: PluginSession, opener: HTMLButtonElement) => void;
+  allowQuickAddPriority: boolean;
+  allowSchedule: boolean;
 }) {
   const t = useTranslation();
   const { locale } = useLocale();
@@ -164,6 +166,8 @@ export function PluginCalendar({ pluginId, sessions, composer, composerPriority,
             date={selected}
             target={addTarget}
             explicitMetadata={composerPriority}
+            allowDate={false}
+            allowPriority={allowQuickAddPriority}
             placeholder={t.plugins.addTaskFor(dayHeading(selected, today, t.notebook))}
             className="plugin-quick-add--calendar"
             disabled={!available}
@@ -190,6 +194,7 @@ export function PluginCalendar({ pluginId, sessions, composer, composerPriority,
                   .finally(() => setPendingAction(null));
               }}
               onOpenDetail={onOpenDetail}
+              allowSchedule={allowSchedule}
             />
           );
         })}
@@ -197,4 +202,4 @@ export function PluginCalendar({ pluginId, sessions, composer, composerPriority,
       </TodoDayDetail>
     </div>
   );
-}
+});

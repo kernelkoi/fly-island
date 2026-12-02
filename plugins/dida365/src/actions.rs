@@ -4,7 +4,7 @@ use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
 use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
-use crate::model::{entry_from_task, now_millis, pretty_task_title, DetailCache, DoneEntry, PluginState, TaskEntry};
+use crate::model::{detail_is_current, entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
 use crate::poll::poll_ticktick;
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
@@ -209,12 +209,11 @@ fn contains_ignore_case(text: &str, needle: &str) -> bool {
 }
 
 /// A cached detail matches when any text it shows does: the body (whichever field the task's kind
-/// uses) or a step's title. Details the popup never fetched simply cannot match — that is the
-/// boundary of searching without a network round trip per task.
-fn detail_matches(detail: &DetailCache, needle: &str) -> bool {
+/// uses) or a step's title. Only current details still in the cache participate.
+fn detail_matches(payload: &Value, needle: &str) -> bool {
     ["content", "desc"].iter().any(|field| {
-        detail.payload[field].as_str().is_some_and(|text| contains_ignore_case(text, needle))
-    }) || detail.payload["items"].as_array().is_some_and(|items| {
+        payload[field].as_str().is_some_and(|text| contains_ignore_case(text, needle))
+    }) || payload["items"].as_array().is_some_and(|items| {
         items.iter().any(|item| item["title"].as_str().is_some_and(|text| contains_ignore_case(text, needle)))
     })
 }
@@ -234,9 +233,12 @@ fn search_memory(state: &PluginState, query: &str) -> Value {
             keys.push(entry.key.clone());
         }
     }
-    for (key, detail) in &state.detail {
-        if detail_matches(detail, &needle) && !keys.contains(key) {
-            keys.push(key.clone());
+    for (key, payload, read_at) in state.detail.iter() {
+        if detail_is_current(key, read_at, &state.last_open, &state.done)
+            && !keys.iter().any(|matched| matched == key)
+            && detail_matches(payload, &needle)
+        {
+            keys.push(key.to_owned());
         }
     }
     keys.sort();
@@ -301,22 +303,17 @@ pub(crate) fn handle(
     }
     if let Some((project_id, task_id)) = parse_detail_action(action_id) {
         let key = format!("{project_id}:{task_id}");
-        // An unchanged task opens instantly from the cache instead of waiting on the wire: the
-        // copy is trusted while the entry's modification time is the one it was read at. A poll
-        // that sees the task changed somewhere else moves that time and sends the next fetch
-        // back to the provider. Completed rows are frozen, so their copy always serves.
-        if let Some(cached) = state.detail.get(&key) {
-            let unchanged = state.last_open.get(&key).is_some_and(|entry| entry.modified_at == cached.read_at)
-                || state.done.iter().any(|entry| entry.key == key);
-            if unchanged {
-                return Ok(cached.payload.clone());
-            }
+        let state = &mut *state;
+        if let Some(payload) = state.detail.open(&key, |read_at| {
+            detail_is_current(&key, read_at, &state.last_open, &state.done)
+        }) {
+            return Ok(payload);
         }
         // A read, not a write: the popup gets the provider's own answer and nothing republishes.
         let task = fetch_task(api, project_id, task_id)?.ok_or("TickTick task not found")?;
         let payload = detail_payload(&task);
         let read_at = state.last_open.get(&key).map_or_else(now_millis, |entry| entry.modified_at);
-        state.detail.insert(key, DetailCache { payload: payload.clone(), read_at });
+        state.detail.insert(key, &payload, read_at)?;
         return Ok(payload);
     }
     if action_id.starts_with("detail.") {
@@ -325,19 +322,22 @@ pub(crate) fn handle(
     if let Some((project_id, task_id, body)) = parse_save_action(action_id) {
         // Which field is the body depends on the task's own kind, so read it once: a CHECKLIST
         // task describes itself in `desc`, the rest keeps its body in `content`.
-        let task = fetch_task(api, project_id, task_id)?.ok_or("TickTick task not found")?;
+        let mut task = fetch_task(api, project_id, task_id)?.ok_or("TickTick task not found")?;
         let field = if task["kind"].as_str().is_some_and(|kind| kind.eq_ignore_ascii_case("CHECKLIST")) { "desc" } else { "content" };
         // An empty body sends "" — a `null` would read as "no change" and the provider keeps
         // the old text, so a clear has to be a value the endpoint actually stores.
-        update_task_body(api, project_id, task_id, field, body.unwrap_or(""))?;
+        let body = body.unwrap_or("");
+        update_task_body(api, project_id, task_id, field, body)?;
         // The write changes the task's modification time, which the page sorts by; publish what
         // memory can show so the row moves without waiting for the next poll.
         let key = format!("{project_id}:{task_id}");
         let modified_at = now_millis();
-        // Keep the popup's copy in step, so reopening the task shows the saved body at once.
-        if let Some(cached) = state.detail.get_mut(&key) {
-            cached.payload[field] = json!(body.unwrap_or(""));
-            cached.read_at = modified_at;
+        let was_cached = state.detail.remove(&key);
+        if let (true, Some(fields)) = (was_cached, task.as_object_mut()) {
+            // Rebuild from the task we just read so a save does not revive stale checklist steps.
+            // A payload that no longer fits the cache never turns a confirmed write into an error.
+            fields.insert(field.to_owned(), json!(body));
+            let _ = state.detail.insert(key.clone(), &detail_payload(&task), modified_at);
         }
         if let Some(entry) = state.last_open.get_mut(&key) {
             entry.modified_at = modified_at;
@@ -449,6 +449,7 @@ pub(crate) fn handle(
     if let Some((project_id, task_id)) = parse_id_action(action_id, "reopen.") {
         reopen_task(api, project_id, task_id)?;
         let key = format!("{project_id}:{task_id}");
+        state.detail.remove(&key);
         let modified_at = now_millis();
         if let Some(index) = state.done.iter().position(|entry| entry.key == key) {
             let entry = state.done.remove(index);
@@ -501,7 +502,9 @@ pub(crate) fn handle(
         return Err("Unknown TickTick action".to_owned());
     };
     complete_task(api, project_id, task_id)?;
+    let state = &mut *state;
     let key = format!("{project_id}:{task_id}");
+    state.detail.retain_current(&state.last_open, &state.done);
     if let Some(entry) = state.last_open.remove(&key) {
         state.published.remove(&key);
         state.verify_misses.remove(&key);
@@ -509,7 +512,8 @@ pub(crate) fn handle(
         state.done.push(DoneEntry::from_task(&entry, now_millis()));
         state.done.sort_by_key(|entry| std::cmp::Reverse(entry.completed_at));
         state.done.truncate(DONE_CAP);
-        publish(snapshot_from_memory(&state));
+        state.detail.retain_current(&state.last_open, &state.done);
+        publish(snapshot_from_memory(state));
     }
     Ok(json!(true))
 }

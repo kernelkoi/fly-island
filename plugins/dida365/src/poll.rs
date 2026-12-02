@@ -97,6 +97,8 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     state.published.retain(|key| state.last_open.get(key)
         .is_some_and(|entry| failed_lists.contains(entry.project_id.as_str())));
     state.published.extend(open_keys.iter().cloned());
+    // Discard already stale copies before promoting any open rows to the frozen done group.
+    state.detail.retain_current(&state.last_open, &state.done);
     // A row that vanished from the open list either completed or was deleted, and only the
     // provider can say which. Verifying a few of them per poll keeps a bulk delete from turning
     // into a burst of requests. The ones not checked yet stay in `last_open`, so a bulk
@@ -134,6 +136,9 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
             // The list hid the row but the provider still calls it open: the two may simply be
             // catching up. Retry a few rounds before forgetting it, so a completion is not lost.
             Verified::StillOpen => {
+                if parse_epoch_millis(&task["modifiedTime"]).is_some_and(|at| at != known.modified_at) {
+                    state.detail.remove(key);
+                }
                 let misses = state.verify_misses.entry(key.clone()).or_insert(0);
                 *misses = misses.saturating_add(1);
                 if *misses < VERIFY_RETRIES {
@@ -170,8 +175,8 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     // takes its count with it.
     let waiting: HashSet<String> = state.last_open.keys().cloned().collect();
     state.verify_misses.retain(|key, _| waiting.contains(key));
-    // Details are only useful while the task is still around; drop the rest each poll.
-    state.detail.retain(|key, _| state.last_open.contains_key(key) || state.done.iter().any(|entry| entry.key == *key));
+    // A successful list can invalidate its changed or vanished tasks. Failed lists kept their rows.
+    state.detail.retain_current(&state.last_open, &state.done);
     // The host keeps the rows it last showed for these lists: a process restarted after a crash
     // has no memory of them, and only the host still has them.
     state.failed_lists = failed_lists;

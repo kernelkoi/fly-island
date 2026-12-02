@@ -1262,6 +1262,16 @@ const ko: Translations = {
       guide: "플러그인 개발 가이드",
       guideHint: "플러그인이 무엇인지, 섬의 소스를 변경하는 방법, PR에 필요한 데모 및 세부 정보, 검토 및 릴리스 작동 방식을 살펴보세요.",
       readGuide: "가이드 읽기",
+      taskControls: {
+        title: "아일랜드에 표시",
+        hint: "아일랜드의 작업 페이지에 표시할 기능을 선택하세요. 숨겨도 작업이나 목록은 변경되지 않습니다.",
+        labels: {
+          calendar: "캘린더 보기", sync: "지금 동기화", search: "작업 검색", bookmark: "기본 보기 저장",
+          listFilter: "목록으로 필터링", dateFilter: "날짜로 필터링", priorityFilter: "우선순위로 필터링", sort: "정렬 방식",
+          quickAdd: "작업 빠르게 추가", quickAddDate: "날짜 선택", quickAddPriority: "우선순위 선택",
+          details: "작업 세부 정보", editBody: "본문 편집", schedule: "일정 편집", focus: "집중", deleteTask: "작업 삭제",
+        },
+      },
       openGuideFailed: "가이드를 열 수 없습니다. 다시 시도해 주세요.",
       empty: "아직 플러그인이 없습니다",
       installed: "설치됨",

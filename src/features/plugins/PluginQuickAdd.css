@@ -10,11 +10,11 @@
 
 /* The input row takes one more column for the priority button: the flag stays inside the form
  * (the todo form's own grid), after the date picker when there is one. */
-.plugin-quick-add__form {
+.plugin-quick-add__form--priority {
   grid-template-columns: 20px minmax(0, 1fr) auto;
 }
 
-.plugin-quick-add__form.todo-form--dated {
+.plugin-quick-add__form--priority.todo-form--dated {
   grid-template-columns: 20px minmax(0, 1fr) auto auto;
 }
 

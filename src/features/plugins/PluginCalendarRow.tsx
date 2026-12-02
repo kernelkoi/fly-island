@@ -32,14 +32,15 @@ function priorityBadge(session: PluginSession, t: PluginsText): ReactNode {
  * A failed write stays on this row and says why, the way the list's rows do. The row's own
  * check keeps going through the page's shared action state, so the two never fight.
  */
-export function PluginCalendarRow({ pluginId, session, completed, checkPending, onCheck, onOpenDetail }: {
+export function PluginCalendarRow({ pluginId, session, completed, checkPending, onCheck, allowSchedule, onOpenDetail }: {
   pluginId: string;
   session: PluginSession;
   completed: boolean;
   /** The page's shared complete / reopen action is in flight. */
   checkPending: boolean;
   onCheck: () => void;
-  onOpenDetail: (session: PluginSession, opener: HTMLButtonElement) => void;
+  allowSchedule: boolean;
+  onOpenDetail?: (session: PluginSession, opener: HTMLButtonElement) => void;
 }) {
   const t = useTranslation().plugins;
   const [writing, setWriting] = useState(false);
@@ -47,14 +48,14 @@ export function PluginCalendarRow({ pluginId, session, completed, checkPending, 
   const action = session.action;
   // A row opens its detail popup only when the plugin declared the namespace for it; an older
   // plugin build keeps the plain text row.
-  const opens = detailPrefix(session);
+  const opens = onOpenDetail && detailPrefix(session);
   return (
     <TodoDayRow
       title={session.title}
       completed={completed}
       beforeTitle={priorityBadge(session, t)}
       error={error}
-      onTitleClick={opens ? {
+      onTitleClick={opens && onOpenDetail ? {
         label: t.taskDetail(session.title),
         onClick: (opener) => onOpenDetail(session, opener),
       } : undefined}
@@ -64,14 +65,14 @@ export function PluginCalendarRow({ pluginId, session, completed, checkPending, 
         pending: checkPending || writing,
         onClick: onCheck,
       } : undefined}
-      action={completed ? undefined : (
+      action={allowSchedule && !completed ? (
         <PluginScheduleEditor
           pluginId={pluginId}
           session={session}
           onPendingChange={setWriting}
           onError={setError}
         />
-      )}
+      ) : undefined}
     />
   );
 }

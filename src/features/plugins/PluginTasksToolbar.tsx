@@ -4,11 +4,11 @@ import { useTranslation } from "../../i18n";
 import { runPluginAction } from "./api";
 import { refreshPlugins } from "./usePlugins";
 
-export function PluginTasksToolbar({ pluginId, viewSwitch, quota, configured, available, bookmark, search, children }: {
+export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, available, bookmark, search, children }: {
   pluginId: string;
   viewSwitch: ReactNode;
   quota: ReactNode;
-  configured: boolean;
+  showSync: boolean;
   available: boolean;
   bookmark?: { saved: boolean; toggle: () => void };
   search?: { open: boolean; toggle: () => void };
@@ -32,7 +32,7 @@ export function PluginTasksToolbar({ pluginId, viewSwitch, quota, configured, av
       {viewSwitch}
       <div className="plugin-tasks__aside">
         {quota}
-        {configured && (
+        {showSync && (
           <button className="plugin-tasks__sync" type="button" disabled={!available || syncing}
             aria-label={syncLabel} data-tip={syncLabel} onClick={() => { void sync(); }}>
             <RefreshCw size={14} strokeWidth={2.2} aria-hidden="true" className={syncing ? "plugin-tasks__sync-icon--spin" : undefined} />

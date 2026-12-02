@@ -223,6 +223,7 @@
 - 开发者模式下加载、目录里没有的插件按清单的 `contributes` 归类：含 `quota` 或 `sessions` → AI 会话；否则含 `notifications` → 消息；否则独立栏目。
 - 已知但还没上架的外部插件（滴答清单这类）在目录的 `EXTERNAL_PLUGIN_PLACEMENTS` 里声明 `settings`，优先于按 `contributes` 归类；声明只影响设置页位置，不会给插件市场加卡片。
 - 外部进程插件的设置项来自清单 `settings`，仍用 `PluginSettingRow` / `PluginNumberSettingRow` 渲染，归类只改位置，不改协议。
+- 滴答清单的独立栏目另有「岛上显示」卡片，沿用原生开关及缩进表示父子关系。仅控制岛上任务入口的显示与可用状态，由插件目录声明，切换即时生效。
 
 ### 图标
 

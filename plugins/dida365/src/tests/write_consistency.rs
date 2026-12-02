@@ -1,5 +1,5 @@
 use super::{done_entry, open_task};
-use crate::{actions, api::Api, model::{now_millis, DetailCache, PluginState}, poll};
+use crate::{actions, api::Api, model::{now_millis, PluginState}, poll};
 use fly_island_plugin_sdk::{json, Value};
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -123,6 +123,7 @@ fn detail_fetch_serves_the_cache_until_the_task_changes() {
     assert_eq!(get_count(), 1);
     // The task changed somewhere else (the poll moved its modification time): back to the wire.
     state.borrow_mut().last_open.get_mut("p1:t9").unwrap().modified_at = 200;
+    assert_eq!(run_action("search.正文一", &server, &state).0, Ok(json!([])));
     let (third, _) = run_action("detail.p1.t9.fetch", &server, &state);
     assert_eq!(third.unwrap()["content"], "正文二");
     assert_eq!(get_count(), 2);
@@ -179,10 +180,9 @@ fn search_matches_titles_and_cached_details_without_any_request() {
     let mut state = PluginState::default();
     state.last_open.insert("p1:t1".into(), open_task("t1", "Buy Milk", None, 1));
     state.last_open.insert("p1:t2".into(), open_task("t2", "无正文任务", None, 2));
-    state.detail.insert("p1:t2".into(), DetailCache {
-        payload: json!({"title": "无正文任务", "kind": "TEXT", "content": "藏在正文里的钥匙词", "desc": "", "items": []}),
-        read_at: 2,
-    });
+    state.detail.insert("p1:t2".into(), &json!({
+        "title": "无正文任务", "kind": "TEXT", "content": "藏在正文里的钥匙词", "desc": "", "items": []
+    }), 2).unwrap();
     state.done.push(done_entry("p1:t3", "Finished 钥匙词 task", now_millis()));
     let state = RefCell::new(state);
     // Titles match case-insensitively; a keyword found only in a cached body matches that task;
@@ -337,7 +337,125 @@ fn oversized_provider_details_are_rejected_before_caching() {
     let state = RefCell::new(PluginState::default());
     let (result, _) = run_action("detail.p1.t1.fetch", &server, &state);
     assert_eq!(result.unwrap_err(), "TickTick task payload invalid: response is too large");
-    assert!(state.borrow().detail.is_empty());
+    assert!(state.borrow().detail.iter().next().is_none());
+}
+
+#[test]
+fn detail_cache_evicts_the_least_recently_opened_task_at_the_count_limit() {
+    let server = Server::new(|_| Some(("200 OK", r#"{"title":"Task","content":"read"}"#)));
+    let mut state = PluginState::default();
+    for index in 0..33 {
+        let id = format!("t{index}");
+        state.last_open.insert(format!("p1:{id}"), open_task(&id, "Task", None, 1));
+    }
+    let state = RefCell::new(state);
+    for index in (0..32).chain([0, 32, 0, 1]) {
+        let (result, _) = run_action(&format!("detail.p1.t{index}.fetch"), &server, &state);
+        assert_eq!(result.unwrap()["content"], "read");
+    }
+    assert_eq!(server.requests().len(), 34);
+    assert_eq!(&server.requests()[32..], ["GET /project/p1/task/t32", "GET /project/p1/task/t1"]);
+}
+
+#[test]
+fn saving_a_larger_body_rechecks_the_shared_detail_budget() {
+    static BODY: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        json!({"title":"Task", "desc":"a".repeat(200 * 1024)}).to_string()
+    });
+    let server = Server::new(|request| Some(if request.starts_with("POST ") {
+        ("204 No Content", "")
+    } else {
+        ("200 OK", BODY.as_str())
+    }));
+    let mut state = PluginState::default();
+    for index in 0..5 {
+        let id = format!("t{index}");
+        state.last_open.insert(format!("p1:{id}"), open_task(&id, "Task", None, 1));
+    }
+    let state = RefCell::new(state);
+    for index in 0..5 {
+        assert!(run_action(&format!("detail.p1.t{index}.fetch"), &server, &state).0.is_ok());
+    }
+    let body = "中".repeat(15_000);
+    assert_eq!(run_action(&format!("save.p1.t0.{body}"), &server, &state).0, Ok(json!(true)));
+    assert_eq!(run_action("detail.p1.t0.fetch", &server, &state).0.unwrap()["content"], body);
+    assert_eq!(server.requests().len(), 7);
+    assert!(run_action("detail.p1.t1.fetch", &server, &state).0.is_ok());
+    assert_eq!(server.requests().len(), 8);
+    assert_eq!(server.requests().last().unwrap(), "GET /project/p1/task/t1");
+}
+
+#[test]
+fn a_confirmed_save_drops_a_detail_that_no_longer_fits_the_reply() {
+    static BODY: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        json!({"title":"Task", "content":"old", "desc":"a".repeat(240 * 1024)}).to_string()
+    });
+    let server = Server::new(|request| Some(if request.starts_with("POST ") {
+        ("204 No Content", "")
+    } else {
+        ("200 OK", BODY.as_str())
+    }));
+    let mut state = PluginState::default();
+    state.last_open.insert("p1:t1".into(), open_task("t1", "Task", None, 1));
+    let state = RefCell::new(state);
+    assert!(run_action("detail.p1.t1.fetch", &server, &state).0.is_ok());
+    let body = "中".repeat(15_000);
+    assert_eq!(run_action(&format!("save.p1.t1.{body}"), &server, &state).0, Ok(json!(true)));
+    assert!(state.borrow().detail.iter().next().is_none());
+}
+
+#[test]
+fn a_provider_detail_that_fits_the_http_limit_can_still_exceed_the_reply_limit() {
+    static BODY: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        // An empty title repeats the escaped body as a display title in the reply.
+        json!({"title":"", "content":"\n字".repeat(30 * 1024)}).to_string()
+    });
+    let server = Server::new(|_| Some(("200 OK", BODY.as_str())));
+    let state = RefCell::new(PluginState::default());
+    let (result, _) = run_action("detail.p1.t1.fetch", &server, &state);
+    assert_eq!(result.err().as_deref(), Some("TickTick task detail is too large to display"));
+    assert!(state.borrow().detail.iter().next().is_none());
+}
+
+#[test]
+fn a_poll_reclaims_changed_details_and_preserves_completed_and_failed_list_details() {
+    let checked_pending = std::sync::atomic::AtomicBool::new(false);
+    let server = Server::new(move |request| Some(match request {
+        "GET /project" => ("200 OK", r#"[{"id":"p1"}]"#),
+        "GET /project/p1/data" => ("503 Unavailable", ""),
+        "GET /project/inbox/data" => ("200 OK", r#"{"tasks":[{"id":"open","title":"Modified","modifiedTime":200}]}"#),
+        "GET /project/inbox/task/pending" if checked_pending.swap(true, std::sync::atomic::Ordering::Relaxed) => {
+            ("200 OK", r#"{"title":"Task","content":"updated body","status":0,"modifiedTime":200}"#)
+        }
+        "GET /project/inbox/task/pending" => ("200 OK", r#"{"title":"Task","content":"cached term","status":0,"modifiedTime":100}"#),
+        "GET /project/inbox/task/open" | "GET /project/p1/task/failed" | "GET /project/p1/task/done" | "GET /project/p1/task/old" => {
+            ("200 OK", r#"{"title":"Task","content":"cached term"}"#)
+        }
+        _ => ("404 Not Found", ""),
+    }));
+    let mut state = PluginState::default();
+    for id in ["open", "pending"] {
+        let mut changed = open_task(id, "Task", None, 100_000);
+        changed.project_id = "inbox".into();
+        state.last_open.insert(format!("inbox:{id}"), changed);
+    }
+    state.last_open.insert("p1:failed".into(), open_task("failed", "Task", None, 1));
+    state.done.push(done_entry("p1:done", "Task", now_millis()));
+    state.done.push(done_entry("p1:old", "Task", now_millis() - chrono::Duration::days(2).num_milliseconds()));
+    let state = RefCell::new(state);
+    for action in ["detail.inbox.open.fetch", "detail.inbox.pending.fetch", "detail.p1.failed.fetch", "detail.p1.done.fetch", "detail.p1.old.fetch"] {
+        assert!(run_action(action, &server, &state).0.is_ok());
+    }
+    poll::poll_ticktick(&server.api(), &mut state.borrow_mut()).unwrap();
+    assert_eq!(run_action("search.cached term", &server, &state).0, Ok(json!(["p1:done", "p1:failed"])));
+    let keys: Vec<_> = state.borrow().detail.iter().map(|(key, _, _)| key.to_owned()).collect();
+    assert_eq!(keys, ["p1:failed", "p1:done"]);
+    assert!(state.borrow().last_open.contains_key("inbox:pending"));
+    let requests = server.requests().len();
+    for action in ["detail.p1.done.fetch", "detail.p1.failed.fetch"] {
+        assert_eq!(run_action(action, &server, &state).0.unwrap()["content"], "cached term");
+    }
+    assert_eq!(server.requests().len(), requests);
 }
 
 #[test]

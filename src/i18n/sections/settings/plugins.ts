@@ -1,5 +1,6 @@
 import type { MarketPluginId } from "../../../features/plugins/native/catalog";
 import type { PluginFailure } from "../../../features/plugins/errors";
+import type { PluginTaskControl } from "../../../features/plugins/task-controls/storage";
 
 import { zhCN as clockWeatherZh, en as clockWeatherEn, type ClockWeatherText } from "./clockWeather.ts";
 import { zhCN as centeredClockZh, en as centeredClockEn, type CenteredClockText } from "./centeredClock.ts";
@@ -7,6 +8,7 @@ import { zhCN as centeredClockZh, en as centeredClockEn, type CenteredClockText 
 export type SettingsPluginsText = {
   clockWeather: ClockWeatherText;
   centeredClock: CenteredClockText;
+  taskControls: { title: string; hint: string; labels: Record<PluginTaskControl, string> };
   empty: string; installed: string; available: string; install: string; update: string;
   uninstall: string; enabled: string; permissions: string; retry: string; save: string;
   developer: string; developerMode: string; develop: string; unavailable: string; index: string; directory: string; load: string; secret: string;
@@ -35,7 +37,18 @@ export const zhCN: SettingsPluginsText = {
   clockWeather: clockWeatherZh,
   centeredClock: centeredClockZh,
   checkUpdate: "检查更新", runAction: "执行", actionDone: "操作成功", actions: "操作", openSettings: "打开设置", guide: "插件开发规范", guideHint: "插件是什么、怎么改造小岛源码、提交 PR 要附的演示和信息，以及审核上线流程。",
-  readGuide: "查看规范", openGuideFailed: "没能打开开发规范，请再试一次。",
+  readGuide: "查看规范",
+  taskControls: {
+    title: "岛上显示",
+    hint: "选择岛上任务页显示的控件。关闭开关不会更改任务或清单。",
+    labels: {
+      calendar: "日历视图", sync: "立即同步", search: "搜索任务", bookmark: "保存默认视图",
+      listFilter: "按清单筛选", dateFilter: "按日期筛选", priorityFilter: "按优先级筛选", sort: "排序方式",
+      quickAdd: "快速添加任务", quickAddDate: "选择日期", quickAddPriority: "选择优先级",
+      details: "任务详情", editBody: "编辑正文", schedule: "编辑日程", focus: "专注", deleteTask: "删除任务",
+    },
+  },
+  openGuideFailed: "没能打开开发规范，请再试一次。",
   empty: "暂无插件", installed: "已安装", available: "可安装", install: "安装", update: "更新",
   uninstall: "卸载", enabled: "启用", permissions: "权限", retry: "刷新", save: "保存",
   developer: "开发者", developerMode: "开发者模式", develop: "开发插件", unavailable: "暂无可安装插件", index: "插件索引", directory: "本地插件目录", load: "加载", secret: "输入以替换凭据",
@@ -101,7 +114,18 @@ export const en: SettingsPluginsText = {
   clockWeather: clockWeatherEn,
   centeredClock: centeredClockEn,
   checkUpdate: "Check for updates", runAction: "Run", actionDone: "Done", actions: "Actions", openSettings: "Open settings", guide: "Plugin development guide", guideHint: "What a plugin is, how to change the island's source, the demo and details a PR needs, and how review and release work.",
-  readGuide: "Read guide", openGuideFailed: "Could not open the guide. Please try again.",
+  readGuide: "Read guide",
+  taskControls: {
+    title: "Show on the island",
+    hint: "Choose which controls appear on the island’s task page. Hiding controls doesn’t change your tasks or lists.",
+    labels: {
+      calendar: "Calendar view", sync: "Sync now", search: "Search tasks", bookmark: "Save default view",
+      listFilter: "Filter by list", dateFilter: "Filter by date", priorityFilter: "Filter by priority", sort: "Sort order",
+      quickAdd: "Quick add", quickAddDate: "Choose a date", quickAddPriority: "Choose a priority",
+      details: "Task details", editBody: "Edit task description", schedule: "Edit schedule", focus: "Focus", deleteTask: "Delete tasks",
+    },
+  },
+  openGuideFailed: "Could not open the guide. Please try again.",
   empty: "No plugins yet", installed: "Installed", available: "Available", install: "Install", update: "Update",
   uninstall: "Uninstall", enabled: "Enable", permissions: "Permissions", retry: "Refresh", save: "Save",
   developer: "Developer", developerMode: "Developer mode", develop: "Develop plugins", unavailable: "No plugins available", index: "Plugin index", directory: "Local plugin folder", load: "Load", secret: "Enter to replace credential",

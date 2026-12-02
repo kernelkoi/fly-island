@@ -4,7 +4,7 @@ use crate::actions::{detail_payload, parse_create_action, parse_delete_action, p
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_priority,
-    task_bucket_for_due, DetailCache, DoneEntry, PluginState, TaskEntry,
+    task_bucket_for_due, DoneEntry, PluginState, TaskEntry,
 };
 use crate::poll::{verified_task, Verified};
 use crate::sessions::{append_done, build_sessions, done_row, snapshot_from_memory, ROW_CAP};
@@ -412,7 +412,7 @@ fn a_delete_forgets_the_row_from_every_place_memory_keeps_it() {
     state.published.insert("p1:t1".into());
     state.last_open.insert("p1:t1".into(), open_task("t1", "要删的活", None, 1));
     state.done.push(done_entry("p1:t2", "做完也要删的活", now_millis()));
-    state.detail.insert("p1:t2".into(), DetailCache { payload: json!({"title": "做完也要删的活", "kind": "TEXT", "content": "正文", "desc": "", "items": []}), read_at: 1 });
+    state.detail.insert("p1:t2".into(), &json!({"title": "做完也要删的活", "kind": "TEXT", "content": "正文", "desc": "", "items": []}), 1).unwrap();
     state.verify_misses.insert("p1:t2".into(), 2);
     let state = RefCell::new(state);
     let (result, published) = run_action("delete.p1.t1.remove", &server, &state);
@@ -427,7 +427,7 @@ fn a_delete_forgets_the_row_from_every_place_memory_keeps_it() {
     let published = published.expect("published snapshot");
     assert!(published["sessions"].as_array().is_none_or(Vec::is_empty));
     assert!(state.borrow().last_open.is_empty() && state.borrow().done.is_empty()
-        && state.borrow().detail.is_empty() && state.borrow().verify_misses.is_empty());
+        && state.borrow().detail.iter().next().is_none() && state.borrow().verify_misses.is_empty());
     // A task the provider already forgot settles as deleted rather than an error.
     let gone = Server::new(|_| Some(("404 Not Found", "")));
     let (result, _) = run_action("delete.p1.t3.remove", &gone, &state);

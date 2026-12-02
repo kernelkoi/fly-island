@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 import { TodoViewSwitch, type TodoView } from "../todos/TodoViewSwitch";
@@ -8,7 +8,7 @@ import { PluginPriorityChips } from "./PluginPriorityChips";
 import { PluginTaskDetail } from "./PluginTaskDetail";
 import { PluginTooltips } from "./PluginTooltips";
 import { PluginTasksToolbar } from "./PluginTasksToolbar";
-import { selectPluginTaskRows } from "./pluginTaskViewRows";
+import { filterPluginTaskLists, selectPluginTaskRows } from "./pluginTaskViewRows";
 import { PluginListFilter } from "./PluginListFilter";
 import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
@@ -20,12 +20,18 @@ import { listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLis
 import { readViewDefault, sameViewDefault, writeViewDefault, type PluginViewDefault } from "./pluginViewDefault";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
 import { usePluginSearch } from "./usePluginSearch";
+import { usePluginTaskControls } from "./usePluginTaskControls";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
 import { type PluginQuota, type PluginSession, type Localized } from "./api";
 import { usePlugins } from "./usePlugins";
 import "./PluginTasksPanel.css";
 import "./PluginTasksPanelSearch.css";
+
+const NO_SESSIONS: PluginSession[] = [];
+const NO_LISTS: PluginTaskList[] = [];
+const NO_PRIORITIES: PluginPriority[] = [];
+const VIEWS: TodoView[] = ["today", "calendar"];
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
 function PluginBlock({ id, name, quota, composer, composerPriority, sessions, stale, configured, available }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean }) {
@@ -36,73 +42,97 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   const focus = usePluginFocusOrNone();
   // The combination this page opens with: the saved default when there is one, the factory view
   // when not. It is read once — later changes are the user's, never re-applied underneath them.
+  const controls = usePluginTaskControls(id);
+  const knownLists = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox), [sessions, t.plugins.inbox]);
   const [savedView, setSavedView] = useState<PluginViewDefault | null>(() => readViewDefault(id));
-  const [view, setView] = useState<TodoView>(() => savedView?.view ?? "today");
-  const [dateFilter, setDateFilter] = useState<PluginDateFilter>(() => savedView?.dateFilter ?? "all");
-  const [priorityFilter, setPriorityFilter] = useState<PluginPriority[]>(() => savedView?.priorities ?? []);
-  // The lists in view, as full entries rather than keys: a list whose last task vanishes while a
-  // draft is open keeps its name here, so quick add still lands in the right place.
-  const [pickedState, setPicked] = useState<PluginTaskList[]>(() => {
-    const keys = savedView?.lists ?? [];
-    if (keys.length === 0) return [];
-    const all = pluginTaskLists(sessions, t.plugins.inbox);
-    return keys.map((key) => all.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry));
-  });
+  const [pickedView, setView] = useState<TodoView>(() => controls.calendar ? savedView?.view ?? "today" : "today");
+  const [pickedDate, setDateFilter] = useState<PluginDateFilter>(() => controls.dateFilter ? savedView?.dateFilter ?? "all" : "all");
+  const [pickedPriorities, setPriorityFilter] = useState<PluginPriority[]>(() => controls.priorityFilter ? savedView?.priorities ?? NO_PRIORITIES : NO_PRIORITIES);
+  // Keep a picked destination after the last visible task in it is gone.
+  const [pickedLists, setPicked] = useState<PluginTaskList[]>(() => controls.listFilter ? (savedView?.lists ?? [])
+    .map((key) => knownLists.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry)) : NO_LISTS);
   const [sort, setSort] = useState<PluginSortMode>("due");
-  // The keyword, its scope and the plugin's id answer, kept by their own hook.
-  const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id);
-  // The task whose detail popup is open, and the row that opened it, so closing the popup can
-  // return the keyboard there. One popup per page at a time.
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
   const detailOpener = useRef<HTMLButtonElement | null>(null);
-  const openDetail = (session: PluginSession, opener: HTMLButtonElement) => {
+  const openDetail = useCallback((session: PluginSession, opener: HTMLButtonElement) => {
     detailOpener.current = opener;
     setDetailFor(session);
-  };
-  const allDatesButton = useRef<HTMLButtonElement>(null);
-  const today = getLocalDateString();
-  const byList = pluginTaskLists(sessions, t.plugins.inbox);
-  // The last visible task can disappear while a draft is open. Keep the picked destinations.
-  for (const pick of pickedState) if (!byList.has(pick.key)) byList.set(pick.key, { ...pick, count: 0 });
-  const lists = [...byList.values()].sort((a, b) => a.name.localeCompare(b.name, locale) || a.key.localeCompare(b.key));
-  const picked = pickedState.map((pick) => byList.get(pick.key) ?? pick);
+  }, []);
+  const closeDetail = useCallback(() => {
+    setDetailFor(null);
+    const opener = detailOpener.current;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    if (!controls.calendar) setView("today");
+    if (!controls.listFilter) setPicked(NO_LISTS);
+    if (!controls.dateFilter) setDateFilter("all");
+    if (!controls.priorityFilter) setPriorityFilter(NO_PRIORITIES);
+    if (!controls.sort) setSort("due");
+    if (!controls.details) setDetailFor(null);
+  }, [controls]);
+
+  const view = controls.calendar ? pickedView : "today";
+  const isCalendar = view === "calendar";
+  const dateFilter = controls.dateFilter ? pickedDate : "all";
+  const priorityFilter = controls.priorityFilter ? pickedPriorities : NO_PRIORITIES;
+  const picks = controls.listFilter ? pickedLists : NO_LISTS;
+  const selectedKeys = useMemo(() => picks.map((entry) => entry.key), [picks]);
+  const byList = useMemo(() => {
+    if (picks.every((entry) => knownLists.has(entry.key))) return knownLists;
+    const kept = new Map(knownLists);
+    for (const pick of picks) if (!kept.has(pick.key)) kept.set(pick.key, { ...pick, count: 0 });
+    return kept;
+  }, [knownLists, picks]);
+  const lists = useMemo(() => controls.listFilter
+    ? [...byList.values()].sort((a, b) => a.name.localeCompare(b.name, locale) || a.key.localeCompare(b.key))
+    : NO_LISTS, [controls.listFilter, byList, locale]);
   const setListKeys = (keys: string[]) => setPicked(
     keys.map((key) => byList.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry)),
   );
   const listName = (entry: PluginTaskList) => entry.id && lists.some((other) => other.key !== entry.key && other.name === entry.name)
     ? `${entry.name} (${entry.id})`
     : entry.name;
-  const activeList = picked.length === 1 ? picked[0] : null;
-  const activeListName = activeList ? listName(activeList) : null;
-  const addTarget = activeList?.id ? { id: activeList.id, name: listName(activeList) } : { id: null, name: t.plugins.inbox };
-  const openTotal = sessions.filter((session) => session.status !== "completed").length;
-  const selectedKeys = pickedState.map((pick) => pick.key);
-  const { inList, shown, searching, emptyDateFilter } = selectPluginTaskRows(
-    sessions, { lists: selectedKeys, date: dateFilter, priorities: priorityFilter }, { query, matched, scope }, today,
-  );
-  const priorityShown = sessions.some((session) => pluginPriority(session) !== "none") || priorityFilter.length > 0;
-  const hasDateFilter = dateFilter !== "all" || sessions.some((session) => session.due);
-  // Grouping by list only reorders rows while several lists are on screen; with one list picked it
-  // would do nothing, so the menu leaves it out and a stale pick falls back to the default order.
-  const sortModes = sortModesFor(picked.length === 1 ? 1 : lists.length);
-  const activeSort = sortModes.includes(sort) ? sort : "due";
-  // Rows name their list only while more than one is in view: once exactly one list is picked,
-  // repeating its name on every row is noise next to the filter button that already says it. An
-  // all-lists search is that case's opposite: every row must say where it came from.
-  const showList = scope === "all" && searching || picked.length !== 1 && lists.length > 1;
+  const activeList = picks.length === 1 ? byList.get(picks[0].key) ?? picks[0] : null;
+  const activeListName = activeList && listName(activeList);
+  const addListId = activeList?.id ?? null;
+  const addListName = addListId && activeListName ? activeListName : t.plugins.inbox;
+  const addTarget = useMemo(() => ({ id: addListId, name: addListName }), [addListId, addListName]);
+  const showListFilter = configured && controls.listFilter && (lists.length > 1 || picks.length > 0);
+  const openTotal = useMemo(() => showListFilter ? sessions.reduce((count, row) => count + Number(row.status !== "completed"), 0) : 0, [sessions, showListFilter]);
+  const inList = useMemo(() => filterPluginTaskLists(sessions, selectedKeys), [sessions, selectedKeys]);
+  const today = getLocalDateString();
+  const todayMillis = Date.parse(today);
+  const allDatesButton = useRef<HTMLButtonElement>(null);
+  const canSearchBodies = useMemo(() => controls.search && !isCalendar && configured && available
+    && sessions.some((row) => row.actionPrefixes?.includes("search.")), [controls.search, isCalendar, configured, available, sessions]);
+  const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id, controls.search, canSearchBodies);
+  const { shown, searching, emptyDateFilter } = useMemo(() => isCalendar || !configured
+    ? { shown: NO_SESSIONS, searching: false, emptyDateFilter: false }
+    : selectPluginTaskRows(sessions, inList, { date: dateFilter, priorities: priorityFilter }, { query: controls.search ? query : "", matched, scope }, today),
+  [isCalendar, configured, sessions, inList, dateFilter, priorityFilter, controls.search, query, matched, scope, today]);
+  const priorityShown = !isCalendar && controls.priorityFilter && (priorityFilter.length > 0 || sessions.some((session) => pluginPriority(session) !== "none"));
+  const hasDateFilter = !isCalendar && controls.dateFilter && (dateFilter !== "all" || sessions.some((session) => session.due));
+  const sortModes = sortModesFor(picks.length === 1 ? 1 : byList.size);
+  const activeSort = controls.sort && sortModes.includes(sort) ? sort : "due";
+  const showList = scope === "all" && searching || picks.length !== 1 && byList.size > 1;
   const emptySearch = searching && shown.length === 0;
-  const done = shown.filter((session) => session.status === "completed").length;
-  // Finished rows leave the open list but stay visible in a group of their own at the bottom, so a
-  // mis-tap is one click away from being undone instead of a task silently vanishing.
-  const openRows = sortOpenSessions(
-    shown.filter((session) => session.status !== "completed"),
-    activeSort,
-    today,
-    (session) => listLabel(session, t.plugins.inbox) ?? "",
-    locale,
-  );
-  const doneRows = shown.filter((session) => session.status === "completed").sort((a, b) => b.updatedAt - a.updatedAt);
-  const isCalendar = view === "calendar";
+  const { openRows, doneRows } = useMemo(() => {
+    if (shown.length === 0) return { openRows: NO_SESSIONS, doneRows: NO_SESSIONS };
+    const open: PluginSession[] = [];
+    const done: PluginSession[] = [];
+    for (const row of shown) (row.status === "completed" ? done : open).push(row);
+    return {
+      openRows: sortOpenSessions(open, activeSort, today, (row) => listLabel(row, t.plugins.inbox) ?? "", locale),
+      doneRows: done.sort((a, b) => b.updatedAt - a.updatedAt),
+    };
+  }, [shown, activeSort, today, t.plugins.inbox, locale]);
+  const done = doneRows.length;
+  const showSort = controls.sort && openRows.length > 0;
+  const showBookmark = controls.bookmark && configured && sessions.length > 0;
+  const showSearch = controls.search && !isCalendar && configured && sessions.length > 0;
+  const showSync = controls.sync && configured;
+  const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showListFilter || showSort || done > 0;
   // The bookmark remembers exactly what is on screen: re-setting the same combination would be a
   // no-op, so it clears instead and the page goes back to the factory view on its next opening.
   const currentView: PluginViewDefault = {
@@ -114,13 +144,13 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   const isDefault = savedView !== null && sameViewDefault(currentView, savedView);
   return (
     <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[pluginLocale]}>
-      <PluginTasksToolbar
+      {showToolbar && <PluginTasksToolbar
         pluginId={id}
-        viewSwitch={<TodoViewSwitch pageMode={view} onSelect={setView} views={["today", "calendar"]} />}
+        viewSwitch={controls.calendar && <TodoViewSwitch pageMode={view} onSelect={setView} views={VIEWS} />}
         quota={quota.length > 0 ? <PluginQuotaRings items={quota} /> : null}
-        configured={configured}
+        showSync={showSync}
         available={available}
-        bookmark={configured && sessions.length > 0 ? {
+        bookmark={showBookmark ? {
           saved: isDefault,
           toggle: () => {
             const next = isDefault ? null : currentView;
@@ -128,9 +158,9 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
             setSavedView(next);
           },
         } : undefined}
-        search={configured && sessions.length > 0 ? { open: searchOpen, toggle: toggleSearch } : undefined}
+        search={showSearch ? { open: searchOpen, toggle: toggleSearch } : undefined}
       >
-          {configured && (lists.length > 1 || pickedState.length > 0) && (
+          {showListFilter && (
             <PluginListFilter
               lists={lists}
               listName={listName}
@@ -139,16 +169,16 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
               onChange={setListKeys}
             />
           )}
-          {!isCalendar && openRows.length > 0 && (
+          {showSort && (
             <PluginSortMenu mode={activeSort} modes={sortModes} onChange={setSort} />
           )}
-          {!isCalendar && done > 0 && (
+          {done > 0 && (
             <span className="plugin-tasks__progress">
               <progress value={done} max={shown.length} aria-label={t.notebook.doneOf(done, shown.length)} />
               <span aria-hidden="true">{done}/{shown.length}</span>
             </span>
           )}
-      </PluginTasksToolbar>
+      </PluginTasksToolbar>}
       {!configured ? (
         // Secrets still unset: point the way to Settings instead of an empty task list.
         <p className="plugin-tasks__empty">{t.plugins.notConfigured}</p>
@@ -161,12 +191,14 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
           {isCalendar ? (
             // The calendar follows the list filter so quick add lands in it too; the date chips
             // belong to the list — the month grid is already a view of every day.
-            <PluginCalendar pluginId={id} sessions={inList} composer={composer} composerPriority={composerPriority} addTarget={addTarget} available={available} onOpenDetail={openDetail} />
+            <PluginCalendar pluginId={id} sessions={inList} composer={composer && controls.quickAdd} composerPriority={composerPriority}
+              addTarget={addTarget} available={available} allowQuickAddPriority={controls.quickAddPriority}
+              allowSchedule={controls.schedule} onOpenDetail={controls.details ? openDetail : undefined} />
           ) : (
             <>
               {/* The search narrows the rows below it like the date chips do, and composes with
                   them; the box rides the todo form's look. */}
-              {searchOpen && (
+              {controls.search && searchOpen && (
                 <div className="todo-form plugin-tasks__search">
                   <Search size={16} strokeWidth={2.2} aria-hidden="true" />
                   <input
@@ -209,19 +241,21 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
               )}
               {/* Right under the view switch, in the page's flow: pinned to the bottom it covered
                   the last rows' text, and the list scrolls under it. */}
-              {composer && (
+              {composer && controls.quickAdd && (
                 <div className="plugin-tasks__add">
                   <PluginQuickAdd
                     pluginId={id}
                     target={addTarget}
                     explicitMetadata={composerPriority}
+                    allowDate={controls.quickAddDate}
+                    allowPriority={controls.quickAddPriority}
                     placeholder={t.plugins.addTaskFor(t.notebook.dayToday)}
                     disabled={!available}
                   />
                 </div>
               )}
               {openRows.map((session) => (
-                <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={(opener) => openDetail(session, opener)} />
+                <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} todayMillis={todayMillis} focus={focus} controls={controls} onOpenDetail={openDetail} />
               ))}
               {emptySearch ? (
                 <div className="plugin-tasks__filter-empty">
@@ -253,7 +287,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
                 <div className="plugin-tasks__done" role="group" aria-label={t.plugins.completedGroup(doneRows.length)}>
                   <p className="plugin-tasks__done-head">{t.plugins.completedGroup(doneRows.length)}</p>
                   {doneRows.map((session) => (
-                    <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} focus={focus} onOpenDetail={(opener) => openDetail(session, opener)} />
+                    <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} todayMillis={todayMillis} focus={focus} controls={controls} onOpenDetail={openDetail} />
                   ))}
                 </div>
               )}
@@ -263,12 +297,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
       )}
       {/* Keyed by the task: opening a different row remounts with clean state instead of
           showing the previous task's body until its fetch answers. */}
-      {detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor} onClose={() => {
-        setDetailFor(null);
-        // Put the keyboard back on the row that opened the popup, if it is still on screen.
-        const opener = detailOpener.current;
-        if (opener?.isConnected) opener.focus({ preventScroll: true });
-      }} />}
+      {controls.details && detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor}
+        allowEdit={controls.editBody} allowDelete={controls.deleteTask} onClose={closeDetail} />}
     </section>
   );
 }

@@ -12,10 +12,12 @@ import { SettingsWindow } from "../../src/windows/settings/SettingsWindow";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { PLUGINS_EVENT, type InstalledPlugin, type PluginManifest } from "../../src/features/plugins/api";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
+import { PLUGIN_TASK_CONTROLS_KEY, type PluginTaskControl } from "../../src/features/plugins/task-controls/storage";
 import { pluginMock } from "./settingsMocks";
 import eyeCare from "../../plugins/eye-care/fly-island-plugin.json";
 import minimax from "../../plugins/minimax/fly-island-plugin.json";
 import deviceBattery from "../../plugins/device-battery/fly-island-plugin.json";
+import dida365 from "../../plugins/dida365/fly-island-plugin.json";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -29,12 +31,12 @@ const restore = () => {
 };
 window.addEventListener("beforeunload", restore);
 localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-for (const key of [NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, "fly-island-settings"]) localStorage.removeItem(key);
+for (const key of [NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, PLUGIN_TASK_CONTROLS_KEY, "fly-island-settings"]) localStorage.removeItem(key);
 
 const t = TRANSLATIONS[locale].settings;
 const market = t.plugins.market;
 const testAction = { id: "check", label: { "zh-CN": "检查配置", en: "Check setup" } };
-const manifests = [eyeCare, minimax, deviceBattery].map((raw) => ({
+const manifests = [eyeCare, minimax, deviceBattery, dida365].map((raw) => ({
   actions: [], ...raw,
   // Eye care gets one action and no panel here only, to check that a standalone page keeps
   // actions and settings in cards of their own.
@@ -227,6 +229,49 @@ if (!query.has("test")) {
   check(!group("minimax"), "Uninstalling removes the connection group");
   await open("messages");
   check(!group("dingtalk") && !group("telegram"), "Uninstalling removes the message groups");
+
+  const taskText = t.plugins.taskControls;
+  const taskGroup = () => groups().find((item) => item.querySelector("h2")?.textContent === taskText.title);
+  const taskSwitch = (key: PluginTaskControl) => [...(taskGroup()?.querySelectorAll<HTMLInputElement>("input[role=switch]") ?? [])]
+    .find((input) => input.labels?.[0]?.textContent === taskText.labels[key])!;
+  await act(async () => {
+    pluginMock.handle?.("install_plugin", { id: dida365.id, enable: true });
+    await emit(PLUGINS_EVENT);
+  });
+  await wait();
+  await open("plugins");
+  check(!taskGroup(), "TickTick's display controls are absent from the Plugins page");
+  await open("plugin:dida365");
+  check(title() === dida365.name[locale] && taskGroup()?.querySelectorAll("input[role=switch]").length === 16
+    && (Object.keys(taskText.labels) as PluginTaskControl[]).every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled),
+  "TickTick's own page shows sixteen localized, independent switches, all on by default");
+  await act(async () => taskSwitch("quickAddDate").click());
+  await act(async () => taskSwitch("quickAdd").click());
+  await act(async () => taskSwitch("details").click());
+  check(taskSwitch("quickAddDate").disabled && !taskSwitch("quickAddDate").checked
+    && taskSwitch("quickAddPriority").disabled && taskSwitch("quickAddPriority").checked
+    && taskSwitch("editBody").disabled && taskSwitch("editBody").checked && taskSwitch("schedule").checked,
+  "Turning off the parents disables child switches without changing their saved values or unrelated controls");
+  await open("plugins");
+  await open("plugin:dida365");
+  await act(async () => taskSwitch("quickAdd").click());
+  check(!taskSwitch("quickAddDate").disabled && !taskSwitch("quickAddDate").checked && taskSwitch("quickAddPriority").checked,
+    "Reopening settings and re-enabling quick add restores the previous child choices");
+
+  const otherWindow = document.createElement("iframe");
+  otherWindow.hidden = true;
+  document.body.append(otherWindow);
+  try {
+    await act(async () => {
+      const storage = otherWindow.contentWindow!.localStorage;
+      storage.setItem(PLUGIN_TASK_CONTROLS_KEY, JSON.stringify({ dida365: { bookmark: false } }));
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    });
+    check(!taskSwitch("bookmark").checked && taskSwitch("quickAddDate").checked && !taskSwitch("editBody").disabled,
+      "A storage change from another same-origin browsing context updates mounted settings without reopening");
+  } finally {
+    otherWindow.remove();
+  }
 
   await act(async () => root.unmount());
   document.getElementById("results")!.textContent = [...messages, "ALL PASS"].join("\n");

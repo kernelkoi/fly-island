@@ -81,10 +81,16 @@ export type MarketPluginId = NativePluginId | PackagedMarketId;
  * External plugins that are not in the market yet but still say where their settings go. Without
  * an entry here a plugin the catalog does not know follows the manifest's contributes.
  */
-export const EXTERNAL_PLUGIN_PLACEMENTS = [
+export const EXTERNAL_PLUGIN_PLACEMENTS: readonly {
+  id: string; settings: PluginSettingsPlacement; taskControls?: boolean;
+}[] = [
   // TickTick is a task list beside the island's own todos, not an AI Agent feature.
-  { id: "dida365", settings: { placement: "standalone" } },
-] as const satisfies readonly { id: string; settings: PluginSettingsPlacement }[];
+  { id: "dida365", settings: { placement: "standalone" }, taskControls: true },
+];
+
+export function hasPluginTaskControlPreferences(pluginId: string): boolean {
+  return EXTERNAL_PLUGIN_PLACEMENTS.some((plugin) => plugin.id === pluginId && plugin.taskControls === true);
+}
 
 const approvedPackages = new Set(marketPackageIds);
 export const MARKET_PACKAGES = PACKAGED_MARKET_PLUGINS.filter(({ id }) => approvedPackages.has(id));

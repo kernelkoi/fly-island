@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
 use fly_island_plugin_sdk::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Debug)]
@@ -64,13 +64,73 @@ impl DoneEntry {
     }
 }
 
-/// A task's detail payload, kept for instant reopens. `read_at` is the open entry's
-/// `modified_at` at the moment the payload was read: when a poll sees the task changed somewhere
-/// else, the entry's time moves off it and the next fetch goes back to the provider.
-#[derive(Clone, Debug)]
-pub(crate) struct DetailCache {
-    pub(crate) payload: Value,
-    pub(crate) read_at: i64,
+const DETAIL_COUNT_LIMIT: usize = 32;
+const DETAIL_CACHE_BYTES: usize = 1024 * 1024;
+// The SDK's 256 KiB line limit includes the JSON-RPC envelope, numeric id and newline.
+const DETAIL_REPLY_BYTES: usize = 256 * 1024 - 128;
+
+struct CachedDetail {
+    key: String,
+    payload: Value,
+    bytes: usize,
+    // The open row's modified_at when we fetched or saved the payload.
+    read_at: i64,
+}
+
+/// Ordered from least to most recently opened or saved. With at most 32 entries, scans are cheap.
+#[derive(Default)]
+pub(crate) struct DetailCache(VecDeque<CachedDetail>);
+
+impl DetailCache {
+    fn take(&mut self, key: &str) -> Option<CachedDetail> {
+        let index = self.0.iter().position(|detail| detail.key == key)?;
+        self.0.remove(index)
+    }
+
+    pub(crate) fn remove(&mut self, key: &str) -> bool {
+        self.take(key).is_some()
+    }
+
+    pub(crate) fn open(&mut self, key: &str, is_current: impl FnOnce(i64) -> bool) -> Option<Value> {
+        let detail = self.take(key).filter(|detail| is_current(detail.read_at))?;
+        let payload = detail.payload.clone();
+        self.0.push_back(detail);
+        Some(payload)
+    }
+
+    pub(crate) fn insert(&mut self, key: String, payload: &Value, read_at: i64) -> Result<(), String> {
+        self.remove(&key);
+        let bytes = payload.to_string().len();
+        if bytes > DETAIL_REPLY_BYTES {
+            return Err("TickTick task detail is too large to display".to_owned());
+        }
+        let mut total_bytes = bytes + self.0.iter().map(|detail| detail.bytes).sum::<usize>();
+        while self.0.len() >= DETAIL_COUNT_LIMIT || total_bytes > DETAIL_CACHE_BYTES {
+            let Some(oldest) = self.0.pop_front() else { break };
+            total_bytes -= oldest.bytes;
+        }
+        self.0.push_back(CachedDetail { key, payload: payload.clone(), bytes, read_at });
+        Ok(())
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &Value, i64)> {
+        self.0.iter().map(|detail| (detail.key.as_str(), &detail.payload, detail.read_at))
+    }
+
+    pub(crate) fn retain_current(&mut self, last_open: &HashMap<String, TaskEntry>, done: &[DoneEntry]) {
+        self.0.retain(|detail| detail_is_current(&detail.key, detail.read_at, last_open, done));
+    }
+}
+
+/// Open rows use their modification time. Completed rows keep their last readable detail.
+pub(crate) fn detail_is_current(
+    key: &str,
+    read_at: i64,
+    last_open: &HashMap<String, TaskEntry>,
+    done: &[DoneEntry],
+) -> bool {
+    last_open.get(key).is_some_and(|entry| entry.modified_at == read_at)
+        || done.iter().any(|entry| entry.key == key)
 }
 
 /// What the plugin remembers between polls. The list endpoint never returns completed tasks, so
@@ -79,8 +139,8 @@ pub(crate) struct DetailCache {
 pub(crate) struct PluginState {
     pub(crate) last_open: HashMap<String, TaskEntry>,
     pub(crate) done: Vec<DoneEntry>,
-    /// Details fetched so far, keyed by "project:task". Pruned to known tasks after each poll.
-    pub(crate) detail: HashMap<String, DetailCache>,
+    /// Recently read details, keyed by "project:task".
+    pub(crate) detail: DetailCache,
     /// Failed lookups per vanished row, dropped once the row settles or `VERIFY_RETRIES` is hit.
     pub(crate) verify_misses: HashMap<String, u8>,
     /// Keys of the open rows in the last published snapshot. `last_open` also holds vanished rows

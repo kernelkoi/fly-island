@@ -112,6 +112,9 @@ export async function verifyTaskSearch(
   await act(async () => scopes()[1].click());
   await wait();
   check(titles().join("|") === "生活清单的活", "直接点作用域选项也能切换搜索范围");
+  await act(async () => document.querySelector<HTMLButtonElement>(".plugin-tasks__search-clear")!.click());
+  await wait();
+  check(titles().join("|") === "逾期的活|今天要做的活", "清空全部清单搜索的关键词后恢复当前清单筛选");
   // Closing the search resets the scope with the keyword, so reopening starts filtered.
   await act(async () => toggle().click());
   await wait();
