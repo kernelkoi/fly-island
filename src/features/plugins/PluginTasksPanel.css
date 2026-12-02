@@ -105,9 +105,12 @@
 /* The open search needs typing room, so it takes the whole line and pushes filters below it. */
 .plugin-tasks__header > .plugin-tasks__search { flex: 1 1 100%; min-width: 0; }
 
-/* Filters keep a readable width: the list picker alone still sits on the operations row,
-   while chips take a line of their own rather than squeezing into a sliver. */
-.plugin-tasks__header > .plugin-tasks__windows { flex: 1 1 12em; min-width: 0; }
+/* Move the filters to a full row before wrapping any of the controls inside them. */
+.plugin-tasks__header > .plugin-tasks__windows {
+  flex: 1 1 max-content;
+  min-width: 0;
+  max-width: 100%;
+}
 
 /* The sort picker sits in the toolbar, left of the progress line. It names the mode in force, so
    the order on screen never has to be guessed from an arrow icon. */

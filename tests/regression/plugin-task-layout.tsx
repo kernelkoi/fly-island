@@ -79,6 +79,23 @@ try {
     check([".todo-view-switch", ".plugin-tasks__sync", ".plugin-tasks__view-default", ".plugin-tasks__sort", ".plugin-tasks__search-toggle", priority, date, list].every(visible)
       && withinBlock(`${toolbar}, ${date}, ${priority}, ${list}`)
       && apart(toolbar, date) && apart(date, list), "All controls pack into rows without overlap or overflow");
+
+    await click(`${date} button:nth-child(2)`);
+    fixture.style.setProperty("--island-font-scale", "1.5");
+    fixture.style.width = "1200px";
+    check(sameRow(".todo-view-switch", date) && sameRow(date, priority) && sameRow(priority, list),
+      "All controls share a row if there is room for their content");
+    // Give the toolbar's right side less space than the date group needs, while an entire
+    // row still has room for the date and priority groups together.
+    fixture.style.width = `${Math.ceil(rect(toolbar).width + rect(date).width - 12)}px`;
+    check(rect(date).top >= rect(toolbar).bottom && sameRow(date, priority)
+      && [...get(date)!.querySelectorAll("button")].every((chip) => Math.abs(chip.getBoundingClientRect().top - rect(date).top) <= 1)
+      && withinBlock(`${toolbar}, ${date}, ${priority}, ${list}`),
+      "Filters move below operations before dates can split across rows");
+    fixture.style.width = "460px";
+    fixture.style.removeProperty("--island-font-scale");
+    await click(`${date} button:first-child`);
+
     const closedTop = rect(add).top;
     await click(".plugin-tasks__search-toggle");
     check(visible(`${search} input`) && Math.abs(rect(search).width - block().getBoundingClientRect().width) <= 2
