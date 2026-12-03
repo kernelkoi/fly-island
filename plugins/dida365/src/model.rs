@@ -185,21 +185,29 @@ pub(crate) fn parse_epoch_millis(value: &Value) -> Option<i64> {
     None
 }
 
+fn parse_local_due_datetime(raw: &str) -> Option<DateTime<Local>> {
+    DateTime::parse_from_rfc3339(raw)
+        .or_else(|_| DateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S%.f%z"))
+        .or_else(|_| DateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S%z"))
+        .ok()
+        .map(|dt| dt.with_timezone(&Local))
+}
+
 pub(crate) fn parse_local_due_date(raw: &str) -> Option<NaiveDate> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
+    let raw = raw.trim();
+    NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+        .ok()
+        .or_else(|| parse_local_due_datetime(raw).map(|dt| dt.date_naive()))
+}
+
+pub(crate) fn detail_due_time(task: &Value) -> Option<String> {
+    let due = task["dueDate"].as_str()?.trim();
+    match task["isAllDay"].as_bool() {
+        Some(true) => parse_local_due_date(due).map(|_| "allday".to_owned()),
+        Some(false) => parse_local_due_datetime(due).map(|dt| dt.format("%H:%M").to_string()),
+        // A date without a clock can represent an all-day task even without the flag.
+        None => NaiveDate::parse_from_str(due, "%Y-%m-%d").ok().map(|_| "allday".to_owned()),
     }
-    if let Ok(date) = NaiveDate::parse_from_str(trimmed, "%Y-%m-%d") {
-        return Some(date);
-    }
-    if let Ok(dt) = DateTime::parse_from_str(trimmed, "%Y-%m-%dT%H:%M:%S%.f%z") {
-        return Some(dt.with_timezone(&Local).date_naive());
-    }
-    if let Ok(dt) = DateTime::parse_from_str(trimmed, "%Y-%m-%dT%H:%M:%S%z") {
-        return Some(dt.with_timezone(&Local).date_naive());
-    }
-    None
 }
 
 pub(crate) fn task_bucket_for_due(due_date: Option<NaiveDate>, repeat_flag: bool) -> &'static str {

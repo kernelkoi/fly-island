@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
@@ -10,6 +10,7 @@ import { PluginQuickAdd, type PluginQuickAddTarget } from "./PluginQuickAdd";
 import { PluginCalendarRow } from "./PluginCalendarRow";
 import { runPluginAction, type PluginSession } from "./api";
 import { pluginFailureDetail } from "./errors";
+import { usePluginCalendarSchedule } from "./usePluginCalendarSchedule";
 import "../todos/TodoNotebook.css";
 import "../todos/TodoCalendar.css";
 import "../todos/calendar-marks/calendar-marks.css";
@@ -37,6 +38,8 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
   const marksEnabled = useNativePlugins().calendarMarks && locale === "zh-CN";
   const [month, setMonth] = useState(() => monthOf(today));
   const [selected, setSelected] = useState(today);
+  const schedule = usePluginCalendarSchedule(month, setMonth);
+  const calendarLocked = Boolean(schedule.draft && (!schedule.draft.picking || schedule.draft.pending));
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const grid = useMemo(() => getMonthGrid(month), [month]);
@@ -59,6 +62,9 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
   }, [sessions]);
 
   const selectedItems = dayItems.get(selected) ?? [];
+  const { abandon, draft } = schedule;
+  const editDisappeared = Boolean(draft && !draft.pending && (!allowSchedule || !selectedItems.some((item) => item.id === draft.id && !item.completed)));
+  useEffect(() => { if (editDisappeared) abandon(); }, [abandon, editDisappeared]);
   const selectedMark = marksEnabled ? calendarMarkOn(selected, t.notebook.calendarMarks) : null;
   const openSelected = selectedItems.filter((item) => !item.completed).length;
   // Today's finished rows show up struck through, but the numbers stay about work left: how many
@@ -75,6 +81,14 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
     return counts;
   }, [sessions, today]);
   const select = (date: string) => {
+    if (schedule.draft) {
+      if (!calendarLocked) {
+        schedule.pick(date);
+        setMonth(monthOf(date));
+      }
+      return;
+    }
+    schedule.clearDestination();
     setMonth(monthOf(date));
     if (date !== selected) setSelected(date);
   };
@@ -83,18 +97,18 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
     <div className="todo-date-overview todo-calendar plugin-calendar">
       <nav className="todo-date-overview__sidebar" aria-label={t.notebook.pickDate}>
         <div className="todo-calendar__nav">
-          <button type="button" aria-label={t.notebook.previousMonth} data-tip={t.notebook.previousMonth} onClick={() => setMonth(shiftMonth(month, -1))}>
+          <button type="button" aria-label={t.notebook.previousMonth} data-tip={t.notebook.previousMonth} disabled={calendarLocked} onClick={() => setMonth(shiftMonth(month, -1))}>
             <ChevronLeft size={15} strokeWidth={2.2} aria-hidden="true" />
           </button>
           <span className="todo-calendar__title" aria-live="polite">{formats.month.format(toDate(`${month}-01`))}</span>
-          <button type="button" aria-label={t.notebook.nextMonth} data-tip={t.notebook.nextMonth} onClick={() => setMonth(shiftMonth(month, 1))}>
+          <button type="button" aria-label={t.notebook.nextMonth} data-tip={t.notebook.nextMonth} disabled={calendarLocked} onClick={() => setMonth(shiftMonth(month, 1))}>
             <ChevronRight size={15} strokeWidth={2.2} aria-hidden="true" />
           </button>
           <button
             className="todo-calendar__today"
             type="button"
             aria-label={t.notebook.calendarGoToToday}
-            disabled={month === monthOf(today) && selected === today}
+            disabled={calendarLocked || (!schedule.draft && month === monthOf(today) && selected === today)}
             onClick={() => select(today)}
           >
             {t.notebook.dateToday}
@@ -126,7 +140,14 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
                 aria-label={mark?.spoken ? `${dayLabel}${t.notebook.calendarMarks.separator}${mark.spoken}` : dayLabel}
                 title={mark?.spoken || dayLabel}
                 data-date={date}
-                onClick={() => select(date)}
+                data-schedule-target={draft?.date === date && date !== selected ? true : undefined}
+                disabled={calendarLocked}
+                onClick={(event) => {
+                  select(date);
+                  if (draft?.picking && event.detail === 0) {
+                    schedule.target?.querySelector<HTMLButtonElement>(".plugin-schedule-edit__pick")?.focus({ preventScroll: true });
+                  }
+                }}
               >
                 <span className="todo-calendar__number">{Number(date.slice(8))}</span>
                 {!outside && mark?.caption ? (
@@ -140,19 +161,21 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
           })}
         </div>
         {/* The legend belongs under the month grid, not in the day panel. */}
-        <div className="plugin-calendar__legend">
-          <span className="plugin-calendar__legend-item">
-            <i className="plugin-calendar__legend-dot plugin-calendar__legend-dot--overdue" aria-hidden="true" />
-            {t.plugins.legendOverdue} <b>{counts.overdue}</b>
-          </span>
-          <span className="plugin-calendar__legend-item">
-            <i className="plugin-calendar__legend-dot plugin-calendar__legend-dot--today" aria-hidden="true" />
-            {t.plugins.legendToday} <b>{counts.today}</b>
-          </span>
-          <span className="plugin-calendar__legend-item">
-            <i className="plugin-calendar__legend-dot plugin-calendar__legend-dot--undated" aria-hidden="true" />
-            {t.plugins.legendUndated(counts.undated)}
-          </span>
+        <div className="plugin-calendar__legend" aria-live={schedule.draft?.picking ? "polite" : undefined}>
+          {schedule.draft?.picking ? t.plugins.schedulePickHint : <>
+            <span className="plugin-calendar__legend-item">
+              <i className="plugin-calendar__legend-dot plugin-calendar__legend-dot--overdue" aria-hidden="true" />
+              {t.plugins.legendOverdue} <b>{counts.overdue}</b>
+            </span>
+            <span className="plugin-calendar__legend-item">
+              <i className="plugin-calendar__legend-dot plugin-calendar__legend-dot--today" aria-hidden="true" />
+              {t.plugins.legendToday} <b>{counts.today}</b>
+            </span>
+            <span className="plugin-calendar__legend-item">
+              <i className="plugin-calendar__legend-dot plugin-calendar__legend-dot--undated" aria-hidden="true" />
+              {t.plugins.legendUndated(counts.undated)}
+            </span>
+          </>}
         </div>
       </nav>
       <TodoDayDetail
@@ -160,19 +183,29 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
         today={today}
         calendarNote={selectedMark?.detail}
         summary={openSelected > 0 ? t.plugins.taskCount(openSelected) : undefined}
-        footer={composer ? (
-          <PluginQuickAdd
-            pluginId={pluginId}
-            date={selected}
-            target={addTarget}
-            explicitMetadata={composerPriority}
-            allowDate={false}
-            allowPriority={allowQuickAddPriority}
-            placeholder={t.plugins.addTaskFor(dayHeading(selected, today, t.notebook))}
-            className="plugin-quick-add--calendar"
-            disabled={!available}
-          />
-        ) : undefined}
+        footer={<>
+          <div ref={schedule.setTarget} className="plugin-calendar__schedule-host" />
+          {schedule.destination && (
+            <button ref={schedule.jump} type="button" className="plugin-calendar__view-date todo-day-row__button"
+              aria-label={`${t.plugins.scheduleViewDate}: ${dayHeading(schedule.destination, today, t.notebook)}`}
+              onClick={() => { if (schedule.destination) select(schedule.destination); }}>
+              {t.plugins.scheduleViewDate}
+            </button>
+          )}
+          {composer && <div hidden={Boolean(draft)}>
+            <PluginQuickAdd
+              pluginId={pluginId}
+              date={selected}
+              target={addTarget}
+              explicitMetadata={composerPriority}
+              allowDate={false}
+              allowPriority={allowQuickAddPriority}
+              placeholder={t.plugins.addTaskFor(dayHeading(selected, today, t.notebook))}
+              className="plugin-quick-add--calendar"
+              disabled={!available}
+            />
+          </div>}
+        </>}
       >
         {selectedItems.map((item) => {
           const action = item.session.action;
@@ -195,6 +228,7 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
               }}
               onOpenDetail={onOpenDetail}
               allowSchedule={allowSchedule}
+              schedule={schedule.entry(item.id, selected)}
             />
           );
         })}

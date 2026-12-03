@@ -876,7 +876,20 @@ const ko: Translations = {
     lowAlert: (device, percent) => `${percent}%의 ${device} — 충전 시간`,
   },
   // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
-  plugins: pluginPageEn,
+  plugins: {
+    ...pluginPageEn,
+    scheduleChangeDate: "날짜 변경",
+    schedulePickHint: "달력에서 새 날짜를 선택하세요",
+    scheduleViewDate: "새 날짜 보기",
+    scheduleCancel: "취소",
+    scheduleNoRepeat: "반복 안 함",
+    scheduleSetRepeat: "반복 설정",
+    scheduleTimeUnknown: "시간을 불러올 수 없음",
+    scheduleSpecificTime: "시간 지정",
+    scheduleTimeRequired: "새 날짜를 저장하기 전에 종일을 선택하거나 시간을 입력하세요.",
+    scheduleCannotKeepTime: "이 플러그인 버전은 기존 마감 시간을 유지할 수 없습니다. 날짜를 변경하기 전에 업데이트하세요.",
+    scheduleSplitUpdates: "이 플러그인 버전에서는 날짜, 시간, 반복을 함께 저장할 수 없습니다. 따로 변경하세요.",
+  },
   offWorkCountdown: {
     title: "조금만 참아, 퇴근해",
     collapsed: "퇴근 후",

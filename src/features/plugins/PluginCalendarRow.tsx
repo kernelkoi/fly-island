@@ -5,6 +5,7 @@ import { PluginScheduleEditor } from "./PluginScheduleEditor";
 import { detailPrefix } from "./PluginTaskDetail";
 import { pluginPriority } from "./pluginPriority";
 import type { PluginSession } from "./api";
+import type { CalendarScheduleEntry } from "./usePluginCalendarSchedule";
 
 type PluginsText = ReturnType<typeof useTranslation>["plugins"];
 
@@ -32,7 +33,7 @@ function priorityBadge(session: PluginSession, t: PluginsText): ReactNode {
  * A failed write stays on this row and says why, the way the list's rows do. The row's own
  * check keeps going through the page's shared action state, so the two never fight.
  */
-export function PluginCalendarRow({ pluginId, session, completed, checkPending, onCheck, allowSchedule, onOpenDetail }: {
+export function PluginCalendarRow({ pluginId, session, completed, checkPending, onCheck, allowSchedule, onOpenDetail, schedule }: {
   pluginId: string;
   session: PluginSession;
   completed: boolean;
@@ -40,6 +41,7 @@ export function PluginCalendarRow({ pluginId, session, completed, checkPending, 
   checkPending: boolean;
   onCheck: () => void;
   allowSchedule: boolean;
+  schedule: CalendarScheduleEntry;
   onOpenDetail?: (session: PluginSession, opener: HTMLButtonElement) => void;
 }) {
   const t = useTranslation().plugins;
@@ -69,6 +71,7 @@ export function PluginCalendarRow({ pluginId, session, completed, checkPending, 
         <PluginScheduleEditor
           pluginId={pluginId}
           session={session}
+          calendar={schedule}
           onPendingChange={setWriting}
           onError={setError}
         />

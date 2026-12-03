@@ -876,7 +876,20 @@ const ja: Translations = {
     lowAlert: (device, percent) => `${device} ${percent}% — 充電時間`,
   },
   // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
-  plugins: pluginPageEn,
+  plugins: {
+    ...pluginPageEn,
+    scheduleChangeDate: "日付を変更",
+    schedulePickHint: "カレンダーで新しい日付を選択",
+    scheduleViewDate: "新しい日付を表示",
+    scheduleCancel: "キャンセル",
+    scheduleNoRepeat: "繰り返さない",
+    scheduleSetRepeat: "繰り返しを設定",
+    scheduleTimeUnknown: "時刻を取得できません",
+    scheduleSpecificTime: "時刻を指定",
+    scheduleTimeRequired: "新しい日付を保存する前に、終日を選ぶか時刻を入力してください。",
+    scheduleCannotKeepTime: "このバージョンのプラグインでは元の時刻を保持できません。日付を変える前に更新してください。",
+    scheduleSplitUpdates: "このバージョンでは日付・時刻と繰り返しを同時に保存できません。別々に変更してください。",
+  },
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",
     collapsed: "勤務はお休みです",

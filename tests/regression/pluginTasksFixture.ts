@@ -31,13 +31,16 @@ const session = (id: string, title: string, detail: string | null, status: strin
     status, updatedAt, action,
     actionPrefixes: status === "completed"
       ? [`detail.${ids}.`, "search.", `delete.${ids}.`]
-      : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`, `schedule.${ids}.`],
+      : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`, `schedule.${ids}.`]
+        .filter((prefix) => !(id === "p2:study" && prefix.startsWith("schedule."))
+          && !(id === "inbox:quick" && /^(time|schedule)\./.test(prefix))),
     bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
 };
 // What the mock plugin answers for a row's `detail.fetch`. A CHECKLIST task describes itself in
 // `desc` and lists its steps; the inbox row has no body at all.
 const detailPayloads: Record<string, unknown> = {
   "p1:late": { title: "逾期的活", kind: "TEXT", content: "逾期任务的正文", desc: "", items: [] },
+  // The timed and all-day examples below keep their fallback details so search fixtures stay independent.
   "p4:loop": { title: "重复的活", kind: "CHECKLIST", content: "不被清单展示", desc: "每天重复", items: [{ id: "i1", title: "第一步", status: 0 }, { id: "i2", title: "第二步", status: 1 }] },
   "inbox:quick": { title: "收件箱的活", kind: "TEXT", content: "", desc: "", items: [] },
   // A finished task with nothing written: the read-only popup says so instead of blank space.
@@ -153,7 +156,8 @@ mockIPC((command, payload) => {
     }
     if (action.startsWith("detail.") && action.endsWith(".fetch")) {
       const task = action.slice("detail.".length, -".fetch".length).replace(".", ":");
-      return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };
+      const dueTime = task === "p1:today" ? "18:30" : task === "p2:study" ? "allday" : undefined;
+      return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [], dueTime };
     }
     if (action.startsWith("schedule.p1.today.")) throw "TickTick schedule update failed with status 401";
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";

@@ -67,6 +67,17 @@ export type PluginPageText = {
   scheduleEdit: (title: string) => string;
   scheduleHint: string;
   scheduleSave: string;
+  scheduleChangeDate: string;
+  schedulePickHint: string;
+  scheduleViewDate: string;
+  scheduleCancel: string;
+  scheduleNoRepeat: string;
+  scheduleSetRepeat: string;
+  scheduleTimeUnknown: string;
+  scheduleSpecificTime: string;
+  scheduleTimeRequired: string;
+  scheduleCannotKeepTime: string;
+  scheduleSplitUpdates: string;
   /** The schedule popover's repeat section: the common presets, the anchor choice, and the
    *  read-only note for rules the editor cannot spell (provider custom-date rules included). */
   repeatKind: string;
@@ -185,6 +196,17 @@ export const zhCN: PluginPageText = {
   scheduleEdit: (title) => `设置日期与重复：${title}`,
   scheduleHint: "到期日、时刻与重复规则",
   scheduleSave: "保存",
+  scheduleChangeDate: "更改日期",
+  schedulePickHint: "请在左侧日历选择新日期",
+  scheduleViewDate: "查看新日期",
+  scheduleCancel: "取消",
+  scheduleNoRepeat: "不重复",
+  scheduleSetRepeat: "设置重复",
+  scheduleTimeUnknown: "未读取到时刻",
+  scheduleSpecificTime: "指定时刻",
+  scheduleTimeRequired: "请选择全天或填写到期时刻，再保存新日期。",
+  scheduleCannotKeepTime: "此插件版本无法保留原到期时刻。请更新插件后再改期。",
+  scheduleSplitUpdates: "此插件版本不支持同时保存日期、时刻与重复规则。请分开修改。",
   repeatKind: "重复频率",
   repeatKinds: { daily: "每天", weekly: "每周", monthly: "每月" },
   repeatEvery: "每",
@@ -279,6 +301,17 @@ export const en: PluginPageText = {
   scheduleEdit: (title) => `Edit schedule: ${title}`,
   scheduleHint: "Due date, time and repeat",
   scheduleSave: "Save",
+  scheduleChangeDate: "Change date",
+  schedulePickHint: "Pick a new date on the calendar",
+  scheduleViewDate: "View new date",
+  scheduleCancel: "Cancel",
+  scheduleNoRepeat: "Does not repeat",
+  scheduleSetRepeat: "Set repeat",
+  scheduleTimeUnknown: "Time unavailable",
+  scheduleSpecificTime: "Specific time",
+  scheduleTimeRequired: "Choose All day or enter a due time before saving the new date.",
+  scheduleCannotKeepTime: "This plugin version cannot preserve the original due time. Update it before changing the date.",
+  scheduleSplitUpdates: "This plugin version cannot save the date, time and repeat rule together. Edit them separately.",
   repeatKind: "Frequency",
   repeatKinds: { daily: "Daily", weekly: "Weekly", monthly: "Monthly" },
   repeatEvery: "Every",

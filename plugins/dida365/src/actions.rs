@@ -4,7 +4,7 @@ use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::sync::Mutex;
 use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
-use crate::model::{detail_is_current, entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
+use crate::model::{detail_due_time, detail_is_current, entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// `create.<YYYY-MM-DD>.<title>`: the title may contain dots, so split only after the date.
@@ -258,13 +258,17 @@ pub(crate) fn detail_payload(task: &Value) -> Value {
             }))
         }).collect()
     }).unwrap_or_default();
-    json!({
+    let mut payload = json!({
         "title": pretty_task_title(task),
         "kind": task["kind"].as_str().unwrap_or("TEXT"),
         "content": task["content"].as_str().unwrap_or(""),
         "desc": task["desc"].as_str().unwrap_or(""),
         "items": items,
-    })
+    });
+    if let Some(time) = detail_due_time(task) {
+        payload["dueTime"] = json!(time);
+    }
+    payload
 }
 
 /// Runs one action. After a confirmed write, publish what memory can show and leave refresh
@@ -336,6 +340,7 @@ pub(crate) fn handle(
     if let Some((project_id, task_id, date)) = parse_due_action(action_id) {
         update_due_date(api, project_id, task_id, date)?;
         let key = format!("{project_id}:{task_id}");
+        state.detail.remove(&key);
         if let Some(entry) = state.last_open.get_mut(&key) {
             entry.due_date = date;
             entry.modified_at = now_millis();
@@ -353,6 +358,7 @@ pub(crate) fn handle(
     if let Some((project_id, task_id, date, time)) = parse_time_action(action_id) {
         update_task_time(api, project_id, task_id, date, time)?;
         let key = format!("{project_id}:{task_id}");
+        state.detail.remove(&key);
         if let Some(entry) = state.last_open.get_mut(&key) {
             entry.due_date = Some(date);
             entry.modified_at = now_millis();
@@ -367,6 +373,7 @@ pub(crate) fn handle(
     if let Some(edit) = parse_schedule_action(action_id) {
         update_schedule(api, edit.project_id, edit.task_id, edit.date, edit.time, edit.repeat)?;
         let key = format!("{}:{}", edit.project_id, edit.task_id);
+        state.detail.remove(&key);
         if let Some(entry) = state.last_open.get_mut(&key) {
             let (from, rule) = edit.repeat;
             entry.due_date = Some(edit.date);

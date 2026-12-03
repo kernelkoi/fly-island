@@ -145,6 +145,57 @@ fn detail_fetch_serves_the_cache_until_the_task_changes() {
 }
 
 #[test]
+fn detail_fetch_reports_confirmed_due_time_in_local_wall_clock() {
+    let utc_due = chrono::DateTime::parse_from_rfc3339("2026-11-20T15:07:42Z").unwrap();
+    let local_time = utc_due.with_timezone(&chrono::Local).format("%H:%M").to_string();
+    for (body, expected) in [
+        (r#"{"dueDate":"2026-11-20T16:07:42.000+0100","isAllDay":false}"#, Some(local_time.as_str())),
+        (r#"{"dueDate":"2026-11-20T15:07:42Z","isAllDay":false}"#, Some(local_time.as_str())),
+        (r#"{"dueDate":"2026-11-20T15:07:42+00:00","isAllDay":true}"#, Some("allday")),
+        (r#"{"dueDate":"2026-11-20"}"#, Some("allday")),
+        (r#"{"dueDate":"2026-11-20T15:07:42+0000"}"#, None),
+        (r#"{"dueDate":"2026-11-20","isAllDay":false}"#, None),
+        (r#"{"dueDate":"invalid","isAllDay":true}"#, None),
+        (r#"{"dueDate":null,"isAllDay":true,"startDate":"2026-11-20"}"#, None),
+    ] {
+        let server = Server::new(move |_| Some(("200 OK", body)));
+        let state = Mutex::new(PluginState::default());
+        let (result, _) = run_action("detail.p1.t1.fetch", &server, &state);
+        assert_eq!(result.unwrap().get("dueTime").cloned(), expected.map(|time| json!(time)), "{body}");
+    }
+}
+
+#[test]
+fn confirmed_due_and_schedule_writes_refresh_cached_details() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    for (action, updated) in [
+        ("due.p1.t1.clear", r#"{"dueDate":null,"isAllDay":true}"#),
+        ("time.p1.t1.2026-11-20.09:30", r#"{"dueDate":"2026-11-20T09:30:00+0000","isAllDay":false}"#),
+        ("schedule.p1.t1.2026-11-20.09:30.0:RRULE:FREQ=DAILY", r#"{"dueDate":"2026-11-20T09:30:00+0000","isAllDay":false}"#),
+    ] {
+        let written = AtomicBool::new(false);
+        let server = Server::new(move |request| Some(match request {
+            "POST /task/t1" => {
+                written.store(true, Ordering::Relaxed);
+                ("204 No Content", "")
+            }
+            _ if written.load(Ordering::Relaxed) => ("200 OK", updated),
+            _ => ("200 OK", r#"{"dueDate":"2026-11-20","isAllDay":true}"#),
+        }));
+        let mut state = PluginState::default();
+        state.done.push(done_entry("p1:t1", "Done task", now_millis()));
+        let state = Mutex::new(state);
+        let fetch = || run_action("detail.p1.t1.fetch", &server, &state).0.unwrap();
+        assert_eq!(fetch()["dueTime"], "allday");
+        assert_eq!(fetch()["dueTime"], "allday");
+        assert_eq!(run_action(action, &server, &state).0, Ok(json!(true)));
+        assert_ne!(fetch().get("dueTime"), Some(&json!("allday")), "{action}");
+        assert_eq!(server.requests(), ["GET /project/p1/task/t1", "POST /task/t1", "GET /project/p1/task/t1"]);
+    }
+}
+
+#[test]
 fn time_and_repeat_writes_reach_the_wire_with_the_agreed_bodies() {
     let server = Server::new(|_| Some(("204 No Content", "")));
     let mut state = PluginState::default();

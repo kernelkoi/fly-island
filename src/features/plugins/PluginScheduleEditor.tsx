@@ -7,7 +7,10 @@ import { TodoMonthGrid } from "../todos/index.ts";
 import { runPluginAction, type PluginSession } from "./api";
 import { pluginFailureDetail } from "./errors";
 import { usePopover } from "./usePluginPopover";
-import { buildRule, parseRule, type Weekday } from "./pluginRepeatRule";
+import type { CalendarScheduleEntry } from "./usePluginCalendarSchedule";
+import { usePluginScheduleTime } from "./usePluginScheduleTime";
+import { buildRule, parseRule } from "./pluginRepeatRule";
+import { PluginRepeatFields } from "./PluginRepeatFields";
 import "./PluginScheduleEditor.css";
 
 /** The namespaces a row declared for its schedule editors. The page is generic, so a section
@@ -51,40 +54,45 @@ function collectActions(
 }
 
 /**
- * The row's schedule editor: one button opening one popover with the month, the time of day
- * and the repeat rule, writing through the namespaces the row declared (day, day+time, rule).
- * The button's tooltip says what it is for, since the icon alone covers three fields.
+ * The list gets a full picker; the calendar supplies its existing date grid and right-hand slot.
+ * Both presentations use the same form and the action namespaces declared on the task.
  */
-export function PluginScheduleEditor({ pluginId, session, onPendingChange, onError }: {
+export function PluginScheduleEditor({ pluginId, session, calendar, onPendingChange, onError }: {
   pluginId: string;
   session: PluginSession;
+  calendar?: CalendarScheduleEntry;
   onPendingChange: (pending: boolean) => void;
   onError: (error: string | null) => void;
 }) {
   const t = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [popoverOpen, setOpen] = useState(false);
+  const open = calendar?.active ?? popoverOpen;
   const [pending, setPending] = useState(false);
-  const { buttonRef, popoverRef, place } = usePopover(open, () => setOpen(false));
+  const { buttonRef, popoverRef, place } = usePopover(popoverOpen, () => setOpen(false));
   const id = useId();
   const prefixes = declaredPrefixes(session);
 
-  const run = async (actions: string[]) => {
+  const run = async (actions: string[], next: string | null = null) => {
     if (pending || !actions.length) return;
     setPending(true);
     onPendingChange(true);
+    calendar?.setPending(true);
     onError(null);
     try {
-      // The day goes first, then the rule: a failure leaves the rest unsent and the row says why.
+      // On an older worker the day goes first; failure leaves subsequent writes unsent.
       for (const action of actions) await runPluginAction(pluginId, action);
-      setOpen(false);
+      if (calendar) calendar.saved(next);
+      else setOpen(false);
     } catch (error) {
       onError(pluginFailureDetail(error, t.plugins) ?? String(error));
     } finally {
       setPending(false);
       onPendingChange(false);
+      calendar?.setPending(false);
     }
   };
   if (!prefixes.due && !prefixes.time && !prefixes.repeat) return null;
+  const target = calendar ? calendar.target : document.body;
   return (
     <span className="plugin-schedule-edit">
       <button
@@ -95,169 +103,129 @@ export function PluginScheduleEditor({ pluginId, session, onPendingChange, onErr
         aria-label={t.plugins.scheduleEdit(session.title)}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        disabled={pending}
-        onClick={() => setOpen((current) => !current)}
+        disabled={pending || calendar?.disabled}
+        onClick={(event) => {
+          if (!calendar) setOpen((current) => !current);
+          else if (open) calendar.close();
+          else calendar.open(event.currentTarget);
+        }}
       >
         <CalendarClock size={13} strokeWidth={2.2} aria-hidden="true" />
       </button>
-      {open && createPortal(
+      {open && target && createPortal(
         <div
-          ref={popoverRef}
+          ref={calendar ? undefined : popoverRef}
           id={id}
-          className="plugin-schedule-edit__popover"
+          className={calendar ? "plugin-schedule-edit__inline" : "plugin-schedule-edit__popover"}
           role="group"
+          tabIndex={calendar ? -1 : undefined}
           aria-label={t.plugins.scheduleEdit(session.title)}
-          style={{ top: place?.top ?? 0, left: place?.left ?? 0, visibility: place ? undefined : "hidden" }}
+          style={calendar ? undefined : { top: place?.top ?? 0, left: place?.left ?? 0, visibility: place ? undefined : "hidden" }}
         >
-          <ScheduleFields session={session} prefixes={prefixes} pending={pending} run={run} />
+          <ScheduleFields pluginId={pluginId} session={session} prefixes={prefixes} pending={pending} run={run} calendar={calendar} />
         </div>,
-        document.body,
+        target,
       )}
     </span>
   );
 }
 
-function ScheduleFields({ session, prefixes, pending, run }: {
+function ScheduleFields({ pluginId, session, prefixes, pending, run, calendar }: {
+  pluginId: string;
   session: PluginSession;
   prefixes: ReturnType<typeof declaredPrefixes>;
   pending: boolean;
-  run: (actions: string[]) => Promise<void>;
+  run: (actions: string[], next?: string | null) => Promise<void>;
+  calendar?: CalendarScheduleEntry;
 }) {
   const t = useTranslation();
   const [current] = useState(() => parseRule(session.repeatRule));
-  const [date, setDate] = useState(session.due ?? null);
-  const [allDay, setAllDay] = useState(true);
-  const [time, setTime] = useState("");
-  // A date-only write remains all-day until the user touches a time control.
-  const [timeTouched, setTimeTouched] = useState(false);
+  const [pickedDate, setDate] = useState(session.due ?? null);
+  const date = calendar?.date ?? pickedDate;
+  const { time: originalTime, loading } = usePluginScheduleTime(pluginId, session, Boolean(calendar && (prefixes.due || prefixes.time)));
+  // null means untouched; an empty string is an explicit choice to enter a time.
+  const [chosenTime, setTime] = useState<string | null>(null);
+  const [lastClock, setLastClock] = useState<string | null>(null);
+  const time = chosenTime ?? (calendar ? originalTime : "allday");
+  const allDay = time === "allday";
   const [repeat, setRepeat] = useState(current.fields);
   const [repeatTouched, setRepeatTouched] = useState(false);
+  const [showRepeat, setShowRepeat] = useState(!calendar || Boolean(session.repeatRule));
   const [anchor, setAnchor] = useState(session.repeatFrom === "1" ? "1" : "0");
-  const actions = collectActions(prefixes, {
-    date, allDay, time, timeTouched, repeatTouched, anchor,
+  const changesDate = date !== (session.due ?? null);
+  const needsTime = Boolean(calendar && prefixes.time && changesDate && !time);
+  const unsafeLegacyMove = Boolean(calendar && prefixes.due && !prefixes.time && changesDate && !allDay);
+  const actions = needsTime || unsafeLegacyMove ? [] : collectActions(prefixes, {
+    date, allDay, time: time ?? "", repeatTouched, anchor,
+    // A date-only action is an all-day write. Carry the known time on a move instead.
+    timeTouched: chosenTime !== null || Boolean(calendar && changesDate && time && !allDay),
     rule: buildRule(repeat), due: session.due ?? null,
   });
+  // Without a combined action, saving the date first could unmount the task before a
+  // subsequent repeat failure can be shown in this calendar. The list keeps its old behavior.
+  const splitRequired = Boolean(calendar && actions.length > 1);
+  const dateLabel = calendar && date && new Intl.DateTimeFormat(t.localeTag, { dateStyle: "medium" }).format(new Date(`${date}T00:00:00`));
 
   return <>
     {/* The fields scroll when the week view makes the panel taller than the island; the
         actions below stay in place so Save is always reachable. */}
     <div className="plugin-schedule-edit__body">
-      {(prefixes.due || prefixes.time) && (
-        <TodoMonthGrid value={date} today={getLocalDateString()} allowPast onPick={setDate} />
-      )}
+      {calendar && <strong className="plugin-schedule-edit__title">{session.title}</strong>}
+      {(prefixes.due || prefixes.time) && (calendar ? (
+        <div className="plugin-schedule-edit__row plugin-schedule-edit__date">
+          <output>{dateLabel}</output>
+          <button type="button" className="plugin-schedule-edit__clear plugin-schedule-edit__pick"
+            disabled={pending} aria-pressed={calendar.picking} onClick={calendar.startPicking}>
+            {t.plugins.scheduleChangeDate}
+          </button>
+        </div>
+      ) : <TodoMonthGrid value={date} today={getLocalDateString()} allowPast onPick={setDate} />)}
       {prefixes.time && (
         <>
-          <label className="plugin-schedule-edit__row plugin-schedule-edit__row--check">
-            <input type="checkbox" checked={allDay} disabled={pending}
-              onChange={(event) => { setAllDay(event.target.checked); setTimeTouched(true); }} />
-            <span>{t.plugins.timeAllDay}</span>
-          </label>
-          {!allDay && (
+          {calendar ? (
             <label className="plugin-schedule-edit__row">
               <span>{t.plugins.timeAt}</span>
-              <input type="time" value={time} disabled={pending}
-                onChange={(event) => { setTime(event.target.value); setTimeTouched(true); }} />
+              <select value={time === null ? "unknown" : allDay ? "allday" : "timed"} disabled={pending}
+                onChange={(event) => setTime(event.target.value === "allday" ? "allday" : lastClock ?? (originalTime === "allday" ? "" : originalTime ?? ""))}>
+                <option value="unknown" disabled>{loading ? t.plugins.detailLoading : t.plugins.scheduleTimeUnknown}</option>
+                <option value="allday">{t.plugins.timeAllDay}</option>
+                <option value="timed">{t.plugins.scheduleSpecificTime}</option>
+              </select>
+            </label>
+          ) : (
+            <label className="plugin-schedule-edit__row plugin-schedule-edit__row--check">
+              <input type="checkbox" checked={allDay} disabled={pending}
+                onChange={(event) => setTime(event.target.checked ? "allday" : lastClock ?? "")} />
+              <span>{t.plugins.timeAllDay}</span>
             </label>
           )}
+          {!allDay && time !== null && (
+            <label className="plugin-schedule-edit__row">
+              <span>{t.plugins.timeAt}</span>
+              <input type="time" value={time} disabled={pending} onChange={(event) => { setTime(event.target.value); setLastClock(event.target.value); }} />
+            </label>
+          )}
+          {needsTime && time === null && !loading && <p className="plugin-schedule-edit__note" role="status">{t.plugins.scheduleTimeRequired}</p>}
         </>
       )}
-      {prefixes.repeat && (
-        <>
-          <div className="plugin-schedule-edit__kinds" role="radiogroup" aria-label={t.plugins.repeatKind}>
-            {(["daily", "weekly", "monthly"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={repeat.kind === option}
-                className="plugin-schedule-edit__kind"
-                disabled={pending}
-                onClick={() => { setRepeat({ ...repeat, kind: option }); setRepeatTouched(true); }}
-              >
-                {t.plugins.repeatKinds[option]}
-              </button>
-            ))}
-          </div>
-          {repeat.kind === "daily" && (
-            <label className="plugin-schedule-edit__row">
-              <span>{t.plugins.repeatEvery}</span>
-              <input type="number" min={1} max={365} value={repeat.interval} disabled={pending}
-                onChange={(event) => {
-                  setRepeat({ ...repeat, interval: Math.max(1, Math.floor(Number(event.target.value)) || 1) });
-                  setRepeatTouched(true);
-                }} />
-              <span>{t.plugins.repeatDays}</span>
-            </label>
-          )}
-          {repeat.kind === "weekly" && (
-            <>
-              <label className="plugin-schedule-edit__row">
-                <span>{t.plugins.repeatEvery}</span>
-                <input type="number" min={1} max={52} value={repeat.interval} disabled={pending}
-                  onChange={(event) => {
-                    setRepeat({ ...repeat, interval: Math.max(1, Math.floor(Number(event.target.value)) || 1) });
-                    setRepeatTouched(true);
-                  }} />
-                <span>{t.plugins.repeatWeeks}</span>
-              </label>
-              <div className="plugin-schedule-edit__days" role="group" aria-label={t.plugins.repeatWeekdayGroup}>
-                {(["MO", "TU", "WE", "TH", "FR", "SA", "SU"] as Weekday[]).map((weekday) => (
-                  <button
-                    key={weekday}
-                    type="button"
-                    className="plugin-schedule-edit__day"
-                    aria-pressed={repeat.days.includes(weekday)}
-                    disabled={pending}
-                    onClick={() => {
-                      setRepeat({
-                        ...repeat,
-                        days: repeat.days.includes(weekday)
-                          ? repeat.days.filter((picked) => picked !== weekday)
-                          : [...repeat.days, weekday],
-                      });
-                      setRepeatTouched(true);
-                    }}
-                  >
-                    {t.plugins.repeatWeekdays[weekday]}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {repeat.kind === "monthly" && (
-            <label className="plugin-schedule-edit__row">
-              <span>{t.plugins.repeatMonthDay}</span>
-              <input type="number" min={1} max={31} value={repeat.day} disabled={pending}
-                onChange={(event) => {
-                  setRepeat({ ...repeat, day: Math.max(1, Math.min(31, Math.floor(Number(event.target.value)) || 1)) });
-                  setRepeatTouched(true);
-                }} />
-            </label>
-          )}
-          <div className="plugin-schedule-edit__kinds" role="radiogroup" aria-label={t.plugins.repeatAnchor}>
-            {(["0", "1"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={anchor === option}
-                className="plugin-schedule-edit__kind"
-                disabled={pending}
-                onClick={() => { setAnchor(option); setRepeatTouched(true); }}
-              >
-                {option === "0" ? t.plugins.repeatAnchorDue : t.plugins.repeatAnchorDone}
-              </button>
-            ))}
-          </div>
-          {/* A rule the presets cannot spell (ERULE, YEARLY, …) shows its raw text so the user
-              can see the editor is not describing the current rule before saving over it. */}
-          {current.custom !== null && (
-            <p className="plugin-schedule-edit__custom" title={current.custom ?? undefined}>{t.plugins.repeatCustom}</p>
-          )}
-        </>
+      {unsafeLegacyMove && !loading && <p className="plugin-schedule-edit__note" role="status">{t.plugins.scheduleCannotKeepTime}</p>}
+      {splitRequired && <p className="plugin-schedule-edit__note" role="status">{t.plugins.scheduleSplitUpdates}</p>}
+      {prefixes.repeat && !showRepeat && (
+        <div className="plugin-schedule-edit__row plugin-schedule-edit__date">
+          <span>{t.plugins.scheduleNoRepeat}</span>
+          <button type="button" className="plugin-schedule-edit__clear plugin-schedule-edit__repeat-enable"
+            disabled={pending} onClick={() => { setShowRepeat(true); setRepeatTouched(true); }}>{t.plugins.scheduleSetRepeat}</button>
+        </div>
+      )}
+      {prefixes.repeat && showRepeat && (
+        <PluginRepeatFields repeat={repeat} anchor={anchor} custom={current.custom} pending={pending}
+          setRepeat={(fields) => { setRepeat(fields); setRepeatTouched(true); }}
+          setAnchor={(next) => { setAnchor(next); setRepeatTouched(true); }} />
       )}
     </div>
     <div className="plugin-schedule-edit__actions">
+      {calendar && <button type="button" className="plugin-schedule-edit__clear plugin-schedule-edit__cancel"
+        disabled={pending} onClick={calendar.close}>{t.plugins.scheduleCancel}</button>}
       {prefixes.due && session.due && (
         <button type="button" className="plugin-schedule-edit__clear" disabled={pending}
           onClick={() => { if (prefixes.due) void run([`${prefixes.due}clear`]); }}>
@@ -270,8 +238,8 @@ function ScheduleFields({ session, prefixes, pending, run }: {
           {t.plugins.repeatClear}
         </button>
       )}
-      <button type="button" className="plugin-schedule-edit__save" disabled={pending || actions.length === 0}
-        onClick={() => void run(actions)}>
+      <button type="button" className="plugin-schedule-edit__save" disabled={pending || splitRequired || actions.length === 0}
+        onClick={() => void run(actions, changesDate ? date : null)}>
         {t.plugins.scheduleSave}
       </button>
     </div>

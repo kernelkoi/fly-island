@@ -876,7 +876,20 @@ const es: Translations = {
     lowAlert: (device, percent) => `${device} al ${percent}%: tiempo de carga`,
   },
   // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
-  plugins: pluginPageEn,
+  plugins: {
+    ...pluginPageEn,
+    scheduleChangeDate: "Cambiar fecha",
+    schedulePickHint: "Elige una nueva fecha en el calendario",
+    scheduleViewDate: "Ver nueva fecha",
+    scheduleCancel: "Cancelar",
+    scheduleNoRepeat: "No se repite",
+    scheduleSetRepeat: "Configurar repetición",
+    scheduleTimeUnknown: "Hora no disponible",
+    scheduleSpecificTime: "Hora específica",
+    scheduleTimeRequired: "Selecciona Todo el día o indica una hora antes de guardar la nueva fecha.",
+    scheduleCannotKeepTime: "Esta versión del complemento no puede conservar la hora original. Actualízalo antes de cambiar la fecha.",
+    scheduleSplitUpdates: "Esta versión del complemento no permite guardar juntos la fecha, la hora y la repetición. Edítalas por separado.",
+  },
   offWorkCountdown: {
     title: "Aguanta ahí, fuera del trabajo",
     collapsed: "fuera del trabajo en",
