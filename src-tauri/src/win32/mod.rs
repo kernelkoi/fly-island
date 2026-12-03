@@ -38,13 +38,21 @@ pub(crate) mod std_handle;
 pub(crate) mod task_switcher;
 pub(crate) mod taskbar;
 pub(crate) mod taskbar_edge;
+pub(crate) mod tree_watch;
 pub(crate) mod uia_list;
 pub(crate) mod uia_tabs;
 pub(crate) mod window;
 pub(crate) mod window_rects;
 pub(crate) mod webview_memory;
+pub(crate) mod webview_gpu;
 
 pub(crate) mod media_plugin_registry;
 pub(crate) mod media_plugin_elevation;
 
 pub(crate) mod eye_care;
+
+pub(crate) mod screen_capture;
+pub(crate) mod scroll_input;
+pub(crate) mod capture_activation;
+pub(crate) mod scroll_panel;
+pub(crate) mod scroll_panel_snapshot;

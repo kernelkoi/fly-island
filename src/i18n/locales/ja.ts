@@ -1,3 +1,4 @@
+import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import type { Translations } from "../types";
 import { en as pluginPageEn } from "../sections/plugins.ts";
 
@@ -770,7 +771,7 @@ const ja: Translations = {
     imageSize: (width, height) => `${width} × ${height} ピクセル`,
     title: "クリップボード履歴",
     favoriteCount: (count) => (count === 1 ? "1 お気に入り" : `${count} のお気に入り`),
-    expandShortcut: "ショートカットを展開する",
+    expandShortcut: "クリップボードのショートカット",
     clear: "クリア",
     confirmClear: "クリアを確認する",
     clearHistory: "クリップボード履歴をクリアする",
@@ -943,7 +944,12 @@ const ja: Translations = {
     },
   },
   screenshot: {
+    captureStartFailed: "撮影を開始できなかったためキャンセルしました。このメッセージを閉じて再試行してください。",
+    scroll: screenshotScroll,
     plugin: {
+      actions: "撮影中の操作ショートカット",
+      actionsHint: "撮影画面でのみ有効です。例：Alt+Zを元に戻す操作に設定できます。他のアプリのグローバルキーは占有しません。",
+      actionsConflict: "このキーの組み合わせは別の撮影操作で使用されています。他の組み合わせを選んでください。",
       ocrModel: "強化されたテキスト認識",
       ocrDownloadHint: "デフォルトで Windows オフライン OCR を使用します。オプションで、オフラインで使用するために約 30 MB の中国語/英語モデルをダウンロードします。",
       ocrInstalled: "拡張モデルの準備ができており、認識に使用されます。",
@@ -1077,6 +1083,10 @@ const ja: Translations = {
     saveResize: "サイズ変更",
     saveSize: "サイズ",
     saveEstimate: "推定ファイルサイズ",
+    saveWidth: "画像の幅",
+    saveHeight: "画像の高さ",
+    saveQuality: "JPEG画質",
+    saveJpegLimit: "JPEGの縦横は65535ピクセルまでです。PNGを選ぶかサイズを縮小してください。",
     saveUseDialog: "システム保存ダイアログを使用する",
     saveChooseFolder: "フォルダーを選択してください",
     saveFailed: (message) => `保存に失敗しました: ${message}`,
@@ -1518,6 +1528,7 @@ const ja: Translations = {
     },
     lyrics: {
       wordFill: "単語ごとに歌詞を埋めていく",
+      marquee: "長い歌詞をスクロール表示",
       lxPort: "LX ミュージックのローカル API ポート",
       lxPortHint: "LX Music が再生されると、独自のローカル オープン API が表示される歌詞と翻訳を提供します。オンライン検索や何も送信されません。ポートは LX Music の [設定] → [API を開く] にあります。デフォルトは 23330 です。",
       title: "歌詞",
@@ -1835,7 +1846,7 @@ const ja: Translations = {
       sessionTitleHint: "Shows the agent icon and session title, then the todo again 3 seconds after it finishes.タイトルは、Claude Code、Codex、DSH、WorkBuddy、およびプラグイン マーケットからインストールされたエージェントのローカル セッション レコードから読み取られるため、フックは必要ありません。",
       sessionList: {
         title: "セッションリスト",
-        visibleRows: "展開時に表示するセッション数",
+        visibleRows: "最大表示セッション数",
         sort: "並べ替え",
         group: "グループ",
         sortOptions: {
@@ -2034,8 +2045,8 @@ const ja: Translations = {
       storageMoved: "移転しました",
       storageReset: "デフォルトのフォルダーを使用する",
       storageChoose: "クリップボードのデータフォルダーを選択します",
-      shortcut: "ショートカットを展開する",
-      shortcutEnabled: "展開ショートカットを有効にする",
+      shortcut: "クリップボードのショートカット",
+      shortcutEnabled: "クリップボードのショートカットを有効にする",
       pressKeys: "キーを押す",
     },
     colors: {

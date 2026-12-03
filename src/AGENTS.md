@@ -12,6 +12,8 @@ src/
 │   ├── settings/            # 设置窗口
 │   ├── clipboard/           # 剪贴板历史独立窗口：自绘标题栏（拖动、图钉置顶、关闭），内容复用 features/clipboard 的面板
 │   ├── screenshot/          # 按需加载的截图覆盖层：微信式框选与放大镜、键盘、标注交互、保存弹窗及自适应文字行
+│   ├── screenshot-scroll/   # 长截图独立控制窗口和采集缩略预览
+│   ├── screenshot-document/ # 长图分块视口编辑、保存预览、识别与翻译
 │   ├── screenshot-ocr/      # 独立识别结果：原图对照、顺序文字、逐行编辑与纯文本复制
 │   ├── pinned-image/        # 桌面贴图、OCR 文本层与原生菜单动作
 │   ├── screenshot-translation/ # 原图与逐段原文/译文对照、布局切换
@@ -137,4 +139,4 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 **硬性规则：插件在收起岛上独立展示的内容，必须接入「外观 → 岛上的排列」。** 为它提供可拖动、可隐藏的布局位，并验证真实岛按布局渲染。隐藏状态与插件安装、启用、独立页面和后台功能分开；旧布局保留原有顺序。复用收起岛的宽度测量与布局规则，验证手动窄宽度、自动宽度及文字缩放。插件若复用已有宿主显示位，也必须服从该位的布局开关。
 
-插件 API v1：`features/plugins/` 保存协议类型与共享快照；额度/会话适配在 agent-status 中，插件消息在 messages 中；新增界面仍复用 SettingsRow 与岛屿原生组件。
+插件 API v1：`features/plugins/` 保存协议类型与共享快照；额度/会话适配在 agent-status 中，插件消息在 messages 中；新增界面仍复用 SettingsRow 与岛屿原生组件。插件在岛上渲染的所有文字必须继承 `--island-font-family` 并使用 `tokens.css` 中的 `--island-text-*` 排版变量，不得写死字体或偏离字重规范（详见 `docs/plugins/specification.md` 与 `docs/plugins/design.md`）。

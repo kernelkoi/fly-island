@@ -1,3 +1,4 @@
+import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import type { Translations } from "../types";
 import { en as pluginPageEn } from "../sections/plugins.ts";
 
@@ -770,7 +771,7 @@ const ko: Translations = {
     imageSize: (width, height) => `${width} × ${height} px`,
     title: "클립보드 기록",
     favoriteCount: (count) => (count === 1 ? "즐겨찾기 1개" : `${count} 즐겨찾기`),
-    expandShortcut: "바로가기 펼치기",
+    expandShortcut: "클립보드 단축키",
     clear: "지우기",
     confirmClear: "삭제 확인",
     clearHistory: "클립보드 기록 지우기",
@@ -943,7 +944,12 @@ const ko: Translations = {
     },
   },
   screenshot: {
+    captureStartFailed: "캡처를 시작할 수 없어 취소했습니다. 이 메시지를 닫고 다시 시도하세요.",
+    scroll: screenshotScroll,
     plugin: {
+      actions: "캡처 중 작업 단축키",
+      actionsHint: "캡처 화면에서만 적용됩니다. 예: 실행 취소를 Alt+Z로 설정할 수 있습니다. 전역 단축키를 점유하지 않습니다.",
+      actionsConflict: "이 키 조합은 다른 캡처 작업에서 사용 중입니다. 다른 조합을 선택하세요.",
       ocrModel: "향상된 텍스트 인식",
       ocrDownloadHint: "기본적으로 Windows 오프라인 OCR을 사용합니다. 선택적으로 오프라인 사용을 위해 약 30MB의 중국어/영어 모델을 다운로드합니다.",
       ocrInstalled: "향상된 모델이 준비되어 있으며 인식에 사용됩니다.",
@@ -1077,6 +1083,10 @@ const ko: Translations = {
     saveResize: "크기 조정",
     saveSize: "크기",
     saveEstimate: "예상 파일 크기",
+    saveWidth: "이미지 너비",
+    saveHeight: "이미지 높이",
+    saveQuality: "JPEG 품질",
+    saveJpegLimit: "JPEG의 가로와 세로는 최대 65535픽셀입니다. PNG를 선택하거나 크기를 줄이세요.",
     saveUseDialog: "시스템 저장 대화 상자 사용",
     saveChooseFolder: "폴더 선택",
     saveFailed: (message) => `저장 실패: ${message}`,
@@ -1518,6 +1528,7 @@ const ko: Translations = {
     },
     lyrics: {
       wordFill: "단어별 가사 채우기",
+      marquee: "긴 가사 스크롤 표시",
       lxPort: "LX Music 로컬 API 포트",
       lxPortHint: "LX Music이 재생되면 자체 로컬 오픈 API가 표시되는 가사와 번역을 제공합니다. 온라인 조회도 없고 아무 것도 전송되지 않습니다. 포트는 LX Music의 설정 → Open API에 있습니다. 기본값은 23330입니다.",
       title: "가사",
@@ -1835,7 +1846,7 @@ const ko: Translations = {
       sessionTitleHint: "상담원 아이콘과 세션 제목을 표시하고 완료 후 3초 후에 할 일을 다시 표시합니다. Claude Code, Codex, DSH, WorkBuddy 및 플러그인 마켓에서 설치된 에이전트의 로컬 세션 기록에서 제목을 읽으므로 후크가 필요하지 않습니다.",
       sessionList: {
         title: "세션 목록",
-        visibleRows: "펼쳤을 때 표시할 세션 수",
+        visibleRows: "최대 표시 세션 수",
         sort: "정렬",
         group: "그룹",
         sortOptions: {
@@ -2034,8 +2045,8 @@ const ko: Translations = {
       storageMoved: "이동됨",
       storageReset: "기본 폴더 사용",
       storageChoose: "클립보드 데이터 폴더를 선택하세요",
-      shortcut: "바로가기 펼치기",
-      shortcutEnabled: "확장 바로가기 활성화",
+      shortcut: "클립보드 단축키",
+      shortcutEnabled: "클립보드 단축키 활성화",
       pressKeys: "키를 누르세요",
     },
     colors: {

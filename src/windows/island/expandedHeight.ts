@@ -80,6 +80,8 @@ type ExpandedHeightInput = {
   /** Rows the todo list shows before it scrolls (Settings → Todos). */
   todoVisibleRows?: number;
   agentVisibleRows: number;
+  /** Sessions actually listed on the Agent page; height shrinks when fewer than `agentVisibleRows`. */
+  agentSessionCount?: number;
   /** How the Agent page shows sessions (Settings); each view has its own row height. */
   agentSessionView?: AgentSessionView;
   fontScale?: number;
@@ -114,6 +116,7 @@ export function getExpandedIslandHeight({
   clipboardVisibleRows,
   todoVisibleRows = 8,
   agentVisibleRows,
+  agentSessionCount,
   agentSessionView = "list",
   fontScale = 1,
   agentUsageLines,
@@ -164,7 +167,7 @@ export function getExpandedIslandHeight({
       : page === "agents"
         ? agentAlertRowHeight !== undefined
           ? getAgentAlertExpandedHeight(agentAlertRowHeight)
-          : getAgentPageExpandedHeight(agentVisibleRows, agentUsageLines, agentSessionView, fontScale)
+          : getAgentPageExpandedHeight(agentVisibleRows, agentUsageLines, agentSessionView, fontScale, agentSessionCount)
       : page === "plugins"
         ? Math.min(PLUGINS_EXPANDED_ISLAND_HEIGHT, maxPanelHeight)
       : page === "clipboard"

@@ -1,3 +1,4 @@
+import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import type { Translations } from "../types";
 import { en as pluginPageEn } from "../sections/plugins.ts";
 
@@ -770,7 +771,7 @@ const es: Translations = {
     imageSize: (width, height) => `${width} × ${height} píxeles`,
     title: "Historial del portapapeles",
     favoriteCount: (count) => (count === 1 ? "1 favorito" : `favoritos de ${count}`),
-    expandShortcut: "Expandir acceso directo",
+    expandShortcut: "Atajo del portapapeles",
     clear: "Borrar",
     confirmClear: "Confirmar claro",
     clearHistory: "Borrar historial del portapapeles",
@@ -943,7 +944,12 @@ const es: Translations = {
     },
   },
   screenshot: {
+    captureStartFailed: "No se pudo iniciar la captura y se canceló. Cierra este mensaje y vuelve a intentarlo.",
+    scroll: screenshotScroll,
     plugin: {
+      actions: "Atajos durante la captura",
+      actionsHint: "Solo se aplican durante la captura. Por ejemplo, Alt+Z para Deshacer. No reservan teclas globales.",
+      actionsConflict: "Estas teclas ya se usan para otra acción de captura. Elige otra combinación.",
       ocrModel: "Reconocimiento de texto mejorado",
       ocrDownloadHint: "Utiliza OCR sin conexión de Windows de forma predeterminada. Opcionalmente, descargue unos 30 MB de modelos en chino/inglés para utilizarlos sin conexión.",
       ocrInstalled: "Los modelos mejorados están listos y se utilizarán para el reconocimiento.",
@@ -1077,6 +1083,10 @@ const es: Translations = {
     saveResize: "Cambiar tamaño",
     saveSize: "Tamaño",
     saveEstimate: "Tamaño de archivo estimado",
+    saveWidth: "Ancho de imagen",
+    saveHeight: "Alto de imagen",
+    saveQuality: "Calidad JPEG",
+    saveJpegLimit: "JPEG admite dimensiones de hasta 65535 píxeles. Elige PNG o reduce el tamaño.",
     saveUseDialog: "Usar el cuadro de diálogo para guardar el sistema",
     saveChooseFolder: "Elige carpeta",
     saveFailed: (message) => `Error al guardar: ${message}`,
@@ -1518,6 +1528,7 @@ const es: Translations = {
     },
     lyrics: {
       wordFill: "Relleno de letra palabra por palabra",
+      marquee: "Desplazar letras largas",
       lxPort: "Puerto API local de música LX",
       lxPortHint: "Cuando se reproduce LX Music, su propia API abierta local muestra la letra y la traducción que muestra, sin búsqueda en línea ni envío de nada. El puerto está en Configuración de LX Music → Abrir API; el valor predeterminado es 23330.",
       title: "Letras",
@@ -1835,7 +1846,7 @@ const es: Translations = {
       sessionTitleHint: "Muestra el icono del agente y el título de la sesión, luego la tarea nuevamente 3 segundos después de finalizar. Los títulos se leen de los registros de sesión locales de Claude Code, Codex, DSH, WorkBuddy y los agentes instalados desde el mercado de complementos, por lo que no se necesitan ganchos.",
       sessionList: {
         title: "lista de sesiones",
-        visibleRows: "Sesiones visibles al expandir",
+        visibleRows: "Máximo de sesiones visibles",
         sort: "ordenar",
         group: "grupo",
         sortOptions: {
@@ -2034,8 +2045,8 @@ const es: Translations = {
       storageMoved: "movido",
       storageReset: "Usar carpeta predeterminada",
       storageChoose: "Elija la carpeta de datos del portapapeles",
-      shortcut: "Expandir acceso directo",
-      shortcutEnabled: "Habilitar expandir acceso directo",
+      shortcut: "Atajo del portapapeles",
+      shortcutEnabled: "Activar atajo del portapapeles",
       pressKeys: "Presione las teclas",
     },
     colors: {
