@@ -46,3 +46,19 @@ export function positionAtPointer(clientX: number, left: number, width: number, 
   const ratio = Math.min(1, Math.max(0, (clientX - left) / width));
   return Math.round(ratio * durationMs);
 }
+
+/** Distance within which a player's reported position confirms an island-initiated seek. */
+const SEEK_CONFIRM_TOLERANCE_MS = 400;
+
+/** Whether a player reading has caught up with a pending seek started at `startedAt`. */
+export function isSeekConfirmed(
+  reportedPositionMs: number,
+  targetMs: number,
+  startedAt: number,
+  now: number,
+  playing: boolean,
+): boolean {
+  const expected = targetMs + (playing ? Math.max(0, now - startedAt) : 0);
+  return Math.abs(reportedPositionMs - expected) <= SEEK_CONFIRM_TOLERANCE_MS
+    || Math.abs(reportedPositionMs - targetMs) <= SEEK_CONFIRM_TOLERANCE_MS;
+}

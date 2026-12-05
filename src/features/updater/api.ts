@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit, emitTo, listen } from "@tauri-apps/api/event";
+import { wakeIslandForEvent } from "../../lib/island-window/api.ts";
 import type { UpdateState } from "./updaterController";
 import { checkArguments, type UpdateTarget } from "./updateChannel.ts";
 
@@ -21,7 +22,8 @@ export function publishUpdateState(state: UpdateState) {
   return emit(UPDATE_STATE_EVENT, state);
 }
 
-export function requestUpdateAction(request: UpdateRequest) {
+export async function requestUpdateAction(request: UpdateRequest) {
+  await wakeIslandForEvent();
   return emitTo("main", UPDATE_REQUEST_EVENT, request);
 }
 
@@ -35,6 +37,24 @@ export function isAutostartLaunch() {
 
 export function getUpdaterProxy() {
   return invoke<string | null>("get_updater_proxy");
+}
+
+/** Mirrors MirrorProbe in src-tauri/src/system/github_sources.rs. */
+export type MirrorProbe = { site: string; ms: number };
+
+/** Every mirror site the build knows, such as `https://gh-proxy.com`. */
+export function getGithubMirrorSites() {
+  return invoke<string[]>("github_mirror_sites");
+}
+
+/** Turns mirror acceleration on or off; `site` null means race them all. */
+export function setGithubMirrorPolicy(enabled: boolean, site: string | null) {
+  return invoke<void>("set_github_mirror_policy", { enabled, site });
+}
+
+/** Measures every known site against the same small GitHub file the update check reads. */
+export function probeGithubMirrors(proxy: string | null) {
+  return invoke<MirrorProbe[]>("github_mirror_probe", { proxy });
 }
 
 /** Mirrors UpdateInfo in src-tauri/src/system/update_channel.rs. */

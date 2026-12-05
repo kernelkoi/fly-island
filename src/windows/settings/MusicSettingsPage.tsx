@@ -7,9 +7,9 @@ import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
 import { MediaCompatibilitySection } from "../../features/media/MediaCompatibilitySection";
 import { SettingsChoice } from "../../components/settings/SettingsChoice";
+import { MusicColorSettings } from "./MusicColorSettings";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsRow } from "../../components/settings/SettingsRow";
-import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { MusicShortcutRows } from "../../features/media/MusicShortcutRows";
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import { useClipboardSettings } from "../../features/clipboard/useClipboardSettings";
@@ -43,32 +43,25 @@ export function MusicSettingsPage({
         onChange={(musicEnabled) => onSettingsChange({ ...settings, musicEnabled })}
       >
         {settings.musicEnabled && (
-          <>
-            <SettingsToggleRow
-              indent
-              title={t.settings.musicSources.waveformPlayingOnly}
-              checked={settings.musicWaveformPlayingOnly}
-              onChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
-            />
-            <SettingsRow
-              indent
-              title={t.settings.musicSources.pageStyle}
-              control={
-                <SettingsChoice<MusicPageStyle>
-                  value={settings.musicPageStyle}
-                  options={[
-                    { value: "classic", label: t.settings.musicSources.pageStyles.classic },
-                    { value: "vinyl", label: t.settings.musicSources.pageStyles.vinyl },
-                  ]}
-                  ariaLabel={t.settings.musicSources.pageStyle}
-                  onChange={(musicPageStyle) => onSettingsChange({ ...settings, musicPageStyle })}
-                />
-              }
-            />
-          </>
+          <SettingsRow
+            indent
+            title={t.settings.musicSources.pageStyle}
+            control={
+              <SettingsChoice<MusicPageStyle>
+                value={settings.musicPageStyle}
+                options={[
+                  { value: "classic", label: t.settings.musicSources.pageStyles.classic },
+                  { value: "vinyl", label: t.settings.musicSources.pageStyles.vinyl },
+                ]}
+                ariaLabel={t.settings.musicSources.pageStyle}
+                onChange={(musicPageStyle) => onSettingsChange({ ...settings, musicPageStyle })}
+              />
+            }
+          />
         )}
       </ModuleSwitchSection>
       {settings.musicEnabled && <MusicSourcePrioritySection />}
+      {settings.musicEnabled && <MusicColorSettings settings={settings} onSettingsChange={onSettingsChange} />}
       {settings.musicEnabled && <SettingsGroup title={t.settings.categories.shortcuts} footer={t.settings.shortcuts.globalHint}>
         <MusicShortcutRows shortcuts={shortcuts} onChange={updateShortcuts} takenBy={(shortcut, action) => findShortcutOwner(shortcut, owners, `music-${action}`)} />
       </SettingsGroup>}

@@ -82,11 +82,8 @@ type IslandCollapsedBarProps = {
   collapsedCover: string | null;
   lyricsSettings: LyricsSettings & { lyricsOffsetMs: number };
   agentSession: AgentSession | null;
-  /**
-   * Agent sessions still working, shown where the tuck dot was; null while the AI Agent switch
-   * is off, which keeps the tuck dot.
-   */
-  agentSessionCount: number | null;
+  /** Agent sessions still working, or zero when the AI Agent switch is off. */
+  agentSessionCount: number;
   mediaState: MediaState;
   /** False while music is switched off, which hides the waveform button. */
   showMusic: boolean;
@@ -101,10 +98,9 @@ type IslandCollapsedBarProps = {
   onOpenMessages: (source: MessageSource) => void;
   /** Quick translation line; it takes the place of the agent or todo text while shown. */
   onWindowDragStart: () => void;
-  onTuck: () => void;
 };
 
-/** The collapsed island: agent pulse, todo or message summary, mail badge, music button and tuck handle. */
+/** The collapsed island: status light, summary and controls for enabled features. */
 export function IslandCollapsedBar({
   qqMail,
   qqNotifications,
@@ -149,7 +145,6 @@ export function IslandCollapsedBar({
   onOpenPage,
   onOpenMessages,
   onWindowDragStart,
-  onTuck,
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
   const offWork = useWorkCountdownSettings();
@@ -168,7 +163,7 @@ export function IslandCollapsedBar({
   const updatePending = useUpdatePending();
   const { didDragRef, prepareWindowDrag, handleWindowDragMove, cancelWindowDrag } =
     useWindowDragGesture(isTucked || positionLocked, onWindowDragStart);
-  const isMusicPlaying = mediaState.playbackStatus === "playing";
+  const isMusicPlaying = mediaState.available && mediaState.playbackStatus === "playing";
   const pulseClassName = [
     "island__pulse",
     `island__pulse--agent-${agentVisualState}`,
@@ -325,9 +320,9 @@ export function IslandCollapsedBar({
       ),
     music: showMusic && (
       <MusicWaveButton
-        isAvailable={mediaState.available || mediaState.audioActive}
+        isAvailable={mediaState.available}
         isPlaying={isMusicPlaying}
-        active={!isExpanded && !isTucked}
+        active={!isExpanded && !isTucked && !reader}
         audioPeak={mediaState.audioPeak}
         volume={mediaState.volume}
         label={t.island.openMusic}
@@ -343,17 +338,7 @@ export function IslandCollapsedBar({
         onOpen={() => onOpenPage("battery")}
       />
     ),
-    agents: agentSessionCount === null ? (
-      <button
-        className="island__quiet-button"
-        type="button"
-        aria-label={t.island.collapseIsland}
-        onClick={(event) => {
-          event.stopPropagation();
-          onTuck();
-        }}
-      />
-      ) : agentSessionCount > 0 ? (
+    agents: agentSessionCount > 0 && (
       <button
         className="island-agent-count"
         type="button"
@@ -365,7 +350,7 @@ export function IslandCollapsedBar({
       >
         {agentSessionCount}
       </button>
-      ) : null,
+    ),
   };
 
   return <>
@@ -382,7 +367,7 @@ export function IslandCollapsedBar({
     >
       {centerClock && clock}
       {collapsedOrder.map((slot) => slot === "text" ? <Fragment key={slot}>{slots.text}</Fragment>
-        : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>
+        : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth && slot !== "music"}>
           {collapsedLayout.includes(slot) && slots[slot]}
         </CollapsedPresence>)}
     </div>

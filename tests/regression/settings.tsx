@@ -18,6 +18,7 @@ import { checkTodoRotation } from "./settingsTodoRotation";
 import { checkTodoIcons } from "./settingsTodoIcons";
 import { checkTodoFileSync } from "./settingsTodoFileSync";
 import { checkMessagePreview } from "./settingsMessagePreview";
+import { checkNotificationAppDropdown } from "./settingsNotificationAppDropdown";
 import { checkMusicShortcuts } from "./settingsMusicShortcuts";
 import { checkClockWeatherSettingsPage, prepareClockWeatherSettings } from "./clockWeatherSettings";
 import { PLUGINS_ENABLED } from "../../src/features/releaseFlags.ts";
@@ -41,12 +42,12 @@ else localStorage.removeItem("fly-island-settings");
 if (automated) prepareColorRegression();
 prepareClockWeatherSettings(query.has("clockWeather"), automated);
 localStorage.setItem("fly-island-save-directory", "");
-localStorage.removeItem("fly-island-todo-file-sync");
-localStorage.setItem("fly-island-qq-notification-access-requested", "true");
+localStorage.setItem("fly-island-translation-settings", JSON.stringify({ provider: "siliconflow" })); // has a model field, unlike keyless MyMemory
+localStorage.removeItem("fly-island-todo-file-sync"); localStorage.setItem("fly-island-qq-notification-access-requested", "true");
 // Other pages in the same run leave their own agent settings behind; start from the defaults.
 localStorage.removeItem("fly-island-agent-approval");
 localStorage.removeItem("fly-island-agent-sounds");
-localStorage.removeItem("fly-island-detached-settings");
+localStorage.removeItem("fly-island-detached-settings"); localStorage.removeItem("fly-island-settings-legacy-ui");
 localStorage.removeItem("fly-island-music-shortcuts");
 // The player order as the old Music page saved it.
 localStorage.setItem("fly-island-music-sources", JSON.stringify([{ id: "Spotify.exe", label: "Spotify" }, { id: "QQMusic", label: "QQ音乐" }]));
@@ -103,7 +104,6 @@ if (!automated) {
       check(panel.querySelector(".settings-group, .settings-section, .plugin-market"), `${category}: the page has content`);
       check(panel.scrollWidth <= panel.clientWidth, `${category}: nothing overflows horizontally`);
       check(!panel.querySelector("input[type=number]"), `${category}: no native number inputs`);
-      // Settings stay short: a handful of rows per page (Messages lists mailboxes, so it is left out).
       const rowCount = panel.querySelectorAll(".settings-row").length;
       // Agents 11 -> 13: the WorkBuddy session source and its sign-in row (2026-11-13 老板要求 WorkBuddy 会话来源).
       // General 11 -> 14: the three independent keep-visible switches requested 2026-11-13.
@@ -117,9 +117,8 @@ if (!automated) {
         await checkTodoFileSync(panel, check);
       }
       // Appearance 16 -> 19: the page text colour row and the whole-look presets (empty state + name row); 24 -> 28: idle text, pending display, auto min/max.
-      // General: v3.2.6 adds game mode's "still show notifications"; appearance +3 open and collapsed corners; clipboard +1 storage folder.
-      // Todos has two icon rows: the built-in choices and the custom SVG.
-      const maxRows = category === "agents" ? 16 : category === "general" ? 20 : category === "appearance" ? 29 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 12 : 8;
+      // General: v3.2.6 adds game mode's "still show notifications", +1 classic settings icons; appearance +3 open and collapsed corners; clipboard +1 storage folder.
+      const maxRows = category === "agents" ? 16 : category === "general" ? 21 : category === "appearance" ? 29 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 15 : category === "about" ? 9 : 8;
       if (category === "clipboard") check([...panel.querySelectorAll("label")].some((label) =>
         label.textContent === "悬停时预览完整内容" && label.control?.matches('[role="switch"]:not(:checked)')),
       "Clipboard hover preview defaults off in settings");
@@ -143,6 +142,7 @@ if (!automated) {
       if (category === "general") await checkGeneralControls(panel, check, type);
       if (category === "messages") {
         await checkMessagePreview(panel, check);
+        await checkNotificationAppDropdown(panel, check);
         const notice = panel.querySelector(".messages-settings__wechat-risk");
         const toggle = notice?.closest(".settings-row")?.querySelector<HTMLInputElement>("input[role=switch]");
         check(notice?.textContent?.includes("账号限制") && toggle?.checked === false,

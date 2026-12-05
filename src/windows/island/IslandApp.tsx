@@ -68,7 +68,7 @@ export function IslandApp() {
   useIslandScreenshot();
   const t = useTranslation();
   const navigation = useIslandNavigation();
-  const { mode, isTucked, page: currentPage, setPage, collapseIsland, tuckIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
+  const { mode, isTucked, page: currentPage, setPage, collapseIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
   const page = panelPreviewPage(navigation.previewMode) ?? currentPage;
   useIslandMemoryPressure(mode);
   const [settings, setSettings] = useIslandSettings();
@@ -84,7 +84,6 @@ export function IslandApp() {
   const media = useMediaState(
     settings.musicEnabled,
     mode === "collapsed" && !isTucked && !settings.collapsedHidden.includes("music"),
-    settings.musicWaveformPlayingOnly,
   );
   const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages, agentListHeight, setAgentListHeight } =
     useIslandAgents(settings);
@@ -271,7 +270,13 @@ export function IslandApp() {
   );
 
   return (
-    <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} data-live-width={liveWidth || undefined} style={stageStyle}>
+    <main
+      className={`stage stage--font-${settings.fontFamily}`}
+      data-tone={colors.tone}
+      data-live-width={liveWidth || undefined}
+      data-lyric-fill-colors={settings.lyricFilledColor || settings.lyricUnfilledColor ? "" : undefined}
+      style={stageStyle}
+    >
       <IslandShell
         qqMail={qqMail}
         qqNotifications={qqNotifications}
@@ -309,7 +314,7 @@ export function IslandApp() {
         lyricsPreview={lyricsPreview}
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden.filter((slot) => !todoIconPreview || slot !== "todoIcon"),
-          ...(media.showWaveform ? [] : ["music" as const]),
+          ...(media.showWaveform || (previewAllowed && navigation.previewMode === "musicWave") ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
         battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}
@@ -337,7 +342,6 @@ export function IslandApp() {
         onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
         onOpenTranslator={settings.translationEnabled ? openTranslator : null}
         onOpenSettings={openSettings}
-        onTuck={tuckIsland}
         onContextTuck={minimizeToEdge}
         onReveal={tuckedHover.hoverTucked}
         clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen}

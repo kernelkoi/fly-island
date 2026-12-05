@@ -1,9 +1,15 @@
 //! Optional, pinned OCR resource pack. No model or runtime DLL is bundled with the host.
+//!
+//! Only downloaded when the user explicitly requests it in Settings; until then the system OCR
+//! answers. Every file is checked against its pinned size and SHA-256, so the GitHub mirrors can
+//! make a download fail but never change what is loaded.
 use std::{fs, io::Write, path::{Path, PathBuf}, time::Duration};
 use ring::digest::{Context, SHA256};
 use tauri::{AppHandle, Manager};
+use crate::system::github_sources::{self, Route};
 
 static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+const USER_AGENT: &str = "Fly-Island-ScreenshotOcr/1.0";
 const PACK: &str = "ppocr-v4-ort-1.22";
 const SOURCE: &str = "https://raw.githubusercontent.com/Philipfanw/fly-island/2b196e358404a0fca7240049edd72bef1665d720/src-tauri/resources/ocr";
 const FILES: &[(&str, u64, &str)] = &[
@@ -27,8 +33,8 @@ pub(super) fn installed_dir(app: &AppHandle) -> Option<PathBuf> {
 #[tauri::command]
 pub(crate) async fn screenshot_ocr_installed(app: AppHandle) -> bool { installed_dir(&app).is_some() }
 
-async fn download(client: &reqwest::Client, directory: &Path, name: &str, size: u64, hash: &str) -> Result<(), String> {
-    let mut response = client.get(format!("{SOURCE}/{name}")).send().await.map_err(|error| error.to_string())?
+async fn download(client: &reqwest::Client, base: &str, directory: &Path, name: &str, size: u64, hash: &str) -> Result<(), String> {
+    let mut response = client.get(format!("{base}/{name}")).send().await.map_err(|error| error.to_string())?
         .error_for_status().map_err(|error| error.to_string())?;
     if response.content_length().is_some_and(|length| length != size) { return Err("Unexpected OCR resource size".into()); }
     let mut file = fs::File::create(directory.join(name)).map_err(|error| error.to_string())?;
@@ -56,10 +62,21 @@ pub(crate) async fn install_screenshot_ocr(app: AppHandle) -> Result<(), String>
     if staging.exists() { fs::remove_dir_all(&staging).map_err(|error| error.to_string())?; }
     fs::create_dir_all(&staging).map_err(|error| error.to_string())?;
     let result = async {
-        let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(15))
-            .read_timeout(Duration::from_secs(45)).timeout(Duration::from_secs(900))
-            .build().map_err(|error| error.to_string())?;
-        for &(name, size, checksum) in FILES { download(&client, &staging, name, size, checksum).await?; }
+        let routes = routes();
+        for &(name, size, checksum) in FILES {
+            let mut last = String::from("No download source");
+            let mut done = false;
+            for route in &routes {
+                let builder = reqwest::Client::builder().user_agent(USER_AGENT).connect_timeout(Duration::from_secs(15))
+                    .read_timeout(Duration::from_secs(45)).timeout(Duration::from_secs(900));
+                let client = route.client(builder).map_err(|error| error.to_string())?;
+                match download(&client, &route.url, &staging, name, size, checksum).await {
+                    Ok(()) => { done = true; break; }
+                    Err(error) => last = error,
+                }
+            }
+            if !done { return Err(last); }
+        }
         fs::write(staging.join("ONNX-Runtime-MIT.txt"), include_str!("licenses/ONNX-Runtime-MIT.txt"))
             .map_err(|error| error.to_string())?;
         fs::write(staging.join("PaddleOCR-Apache-2.0.txt"), include_str!("licenses/PaddleOCR-Apache-2.0.txt"))
@@ -70,6 +87,19 @@ pub(crate) async fn install_screenshot_ocr(app: AppHandle) -> Result<(), String>
     }.await;
     if result.is_err() { let _ = fs::remove_dir_all(staging); }
     result
+}
+
+/// GitHub and its mirrors in sequential fallback order (`system/github_sources.rs`).
+/// Each route's address is the pack's base; files are appended.
+fn routes() -> Vec<Route> {
+    let probe = format!("{SOURCE}/{}", FILES[0].0);
+    let suffix = format!("/{}", FILES[0].0);
+    let urls = github_sources::mirrored(&probe);
+    let proxy = crate::system::updater::get_updater_proxy();
+    github_sources::sequential_routes(&urls, proxy.as_deref())
+        .into_iter()
+        .map(|route| Route { url: route.url.trim_end_matches(suffix.as_str()).to_owned(), proxy: route.proxy })
+        .collect()
 }
 
 #[cfg(test)]

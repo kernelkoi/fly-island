@@ -189,7 +189,7 @@ fn write_cache(dir: &Path, key: &str, answer: Option<&Answer>, now: u64) {
         duration_ms: answer.and_then(|(_, found)| found.duration_ms),
         durations: true,
         fetched_at: now,
-        schema_version: 4,
+        schema_version: 5,
     };
     if let Ok(text) = serde_json::to_string(&entry) {
         let _ = fs::write(cache_path(dir, key), text);
@@ -215,17 +215,19 @@ fn prune_cache(dir: &Path, keep: usize) {
     }
 }
 
-/// Lyrics as shown: a track named in simplified Chinese gets simplified lyrics and translation,
-/// since many Chinese lyrics on LRCLIB were uploaded in traditional characters.
+/// Lyrics as shown: clean credit lines and trailing artist/title metadata across every source,
+/// and convert traditional Chinese lyrics to simplified when the track is named in simplified.
 fn for_display(source: &'static str, found: FoundLyrics, title: &str, artist: &str) -> Lyrics {
-    let simplify = |text: String| {
-        if named_in_simplified(title, artist) && traditional_chars(&text) > 2 {
+    let normalize = |text: String| {
+        let simplified = if named_in_simplified(title, artist) && traditional_chars(&text) > 2 {
             to_simplified(&text).unwrap_or(text)
         } else {
             text
-        }
+        };
+        found::clean_lrc(&simplified, title, artist)
     };
-    Lyrics { source, lrc: simplify(found.lrc), translation: found.translation.map(simplify), duration_ms: found.duration_ms }
+    let translation = found.translation.map(normalize).filter(|text| !text.trim().is_empty());
+    Lyrics { source, lrc: normalize(found.lrc), translation, duration_ms: found.duration_ms }
 }
 
 /// Synced lyrics for the playing track, or null when none were found. Errors only when no
@@ -293,6 +295,8 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
         .is_some_and(|entry| entry.key == key && entry.schema_version >= 3
             // Misses from before the scored search are asked again; lyrics found then are kept.
             && (entry.schema_version >= 4 || entry.lrc.is_some())
+            // Older conversions discarded lines with overlapping word times. Keep them as offline fallback.
+            && (!query.word_fill || entry.schema_version >= 5 || entry.lrc.is_none())
             && (entry.lrc.as_ref().is_some_and(|text| text.contains('<')) || now.saturating_sub(entry.fetched_at) < MISSING_TTL.as_secs()));
     let answer = if fresh && cached.is_some() { cached.flatten() } else {
         match online::fetch(&query).await {
@@ -312,12 +316,14 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
 pub async fn set_apple_music_token(app: AppHandle, token: String) -> Result<(), String> {
     applemusic::write_token(&token)?;
     use tauri::Emitter;
+    crate::island::wake_island_webview(&app);
     app.emit(APPLE_TOKEN_CHANGED, ()).map_err(|error| error.to_string())
 }
 #[tauri::command]
 pub async fn clear_apple_music_token(app: AppHandle) -> Result<(), String> {
     applemusic::clear_token()?;
     use tauri::Emitter;
+    crate::island::wake_island_webview(&app);
     app.emit(APPLE_TOKEN_CHANGED, ()).map_err(|error| error.to_string())
 }
 #[tauri::command]

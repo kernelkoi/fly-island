@@ -29,22 +29,23 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | Windows 通知捕获 | `notification-capture.json` 保存开关和各应用的过滤规则，`notification-history.json` 保存最近 200 条已选择应用的通知，自定义提示音保存为 `capture-sound.*`。文件位于本机应用数据目录 | `notification_capture/` |
 | 设置、预设、各功能开关、语言 | WebView2 的 `localStorage` | 前端各 feature 的 `storage.ts` |
 | 音乐全局快捷键 | 同一 localStorage：`fly-island-music-shortcuts` 保存 `{ playPause, previous, next }`，默认均为空；主窗口启动和修改后同步到 Rust，注册结果仅在原生内存保存 | `features/media/storage.ts`、`useMusicShortcuts.ts`；原生 `media_control/hotkeys.rs` |
-| 折叠岛波形显示 | `fly-island-settings.musicWaveformPlayingOnly`，默认关闭，沿用跨窗口同步 | `features/appearance/storage.ts` |
 | 折叠岛歌词滚动 | `fly-island-settings.lyricMarquee`，默认关闭，缺失或非布尔值回退为 false，沿用跨窗口同步 | `features/media/lyrics/lyricsSettings.ts`、`features/appearance/storage.ts` |
 | 歌词显示时的岛屿宽度 | `fly-island-settings.collapsedLyricsWidth`，缩放前的逻辑像素，缺省 `null` 使用原有自适应规则，沿用跨窗口同步 | `features/appearance/normalizeLayoutSettings.ts`、`features/appearance/storage.ts` |
 | 托盘图标可见性 | 同一 localStorage：`fly-island-tray-visible`，默认显示；主窗口启动时同步到 Rust，托盘菜单隐藏时由事件回写 | `windows/settings/storage.ts`、`windows/island/useTrayIntegration.ts`；原生 `tray.rs` |
 | 岛屿字体、字号、刘海基准尺寸、额度环筛选 | `fly-island-settings`。字体模式为 `fontFamily`，本机字体名称为 `localFontFamily`。其他字段见 [对外契约](contracts.md) | `features/appearance/` |
 | 笔记本电池读数样式 | `fly-island-settings.batteryReadoutStyle`，缺省为经典反色。沿用跨窗口同步，不新增文件或存储 key | `features/battery/preferences.ts`、`features/appearance/storage.ts` |
 | 笔记本电池满电时隐藏 | `fly-island-settings.batteryHideWhenFull`，缺省为开启，沿用跨窗口同步 | `features/battery/preferences.ts`、`features/appearance/storage.ts` |
-| WorkBuddy 官网登录与余额 | `%LOCALAPPDATA%/com.flyisland.app/workbuddy-web/WebView2` 保存独立浏览器配置。同级 `connected` 文件记录已成功连接。积分汇总缓存在内存，有效结果缓存 5 分钟。额度读取成功后，把独立配置里的 WorkBuddy 域 Cookie 备份到 Windows 凭据管理器（`com.flyisland.app.workbuddy-web`），保留过期时间和 Cookie 属性。`cookies-active` 指向 `cookies-0`…`cookies-7` 或 `cookies-alt-0`…`cookies-alt-7` 的完整一组，旧版没有索引时读取 `cookies-0`…`cookies-7`。启动时补回缺失的可用 Cookie。官方登录凭据单独使用 `oauth-login-active` 索引和 `oauth-login-0`…`oauth-login-7` / `oauth-login-alt-0`…`oauth-login-alt-7` 两组分片（每片最多 2400 字节），完整写入后切换索引；兼容旧单条 `oauth-login`，成功保存后清理旧条目。断开时清除浏览数据、凭据管理器副本和连接标记 | `agent_status/workbuddy_connection.rs`、`agent_status/workbuddy_cookie_vault.rs`、`agent_status/workbuddy_usage.rs` |
+| WorkBuddy 官网登录与余额 | `%LOCALAPPDATA%/com.flyisland.app/workbuddy-web/WebView2` 保存独立浏览器配置。同级 `connected` 文件记录已成功连接。积分汇总缓存在内存，有效结果缓存 5 分钟。额度读取成功后，把独立配置里的 WorkBuddy 域 Cookie 备份到 Windows 凭据管理器（`com.flyisland.app.workbuddy-web`），保留过期时间和 Cookie 属性。`cookies-active` 指向 `cookies-0`…`cookies-7` 或 `cookies-alt-0`…`cookies-alt-7` 的完整一组，旧版没有索引时读取 `cookies-0`…`cookies-7`。启动时补回缺失的可用 Cookie；独立配置的窗口只在需要读取时打开、读完即关（2026-12-04 起），每次重新打开都按启动时的方式补回。官方登录凭据单独使用 `oauth-login-active` 索引和 `oauth-login-0`…`oauth-login-7` / `oauth-login-alt-0`…`oauth-login-alt-7` 两组分片（每片最多 2400 字节），完整写入后切换索引；兼容旧单条 `oauth-login`，成功保存后清理旧条目。断开时清除浏览数据、凭据管理器副本和连接标记 | `agent_status/workbuddy_connection.rs`、`agent_status/workbuddy_cookie_vault.rs`、`agent_status/workbuddy_usage.rs` |
 | Z Code Coding Plan API Key 与平台 | Windows 凭据管理器（service `com.flyisland.app.zcode-coding-plan`，account `usage`）保存 `{ platform, apiKey }`；平台为 `bigmodel` / `zai`，清除时将 Key 设为 null 并保留平台。Key 不进入 localStorage 或明文文件。API Key 优先查询，未配置时回退到 Z Code 桌面版登录；额度缓存仅在内存保存 5 分钟，设置变化后清除并立即重新查询 | `agent_status/zcode_api_key.rs`、`agent_status/zcode_usage.rs` |
 | 贴边收起样式 | 原有 `fly-island-settings` 对象的 `tuckStyle` 字段：`edge` / `line` / `hidden`，缺失或非法值按 `edge`；沿用跨窗口 storage 同步，不新增文件或 key | `features/appearance/storage.ts`、`settingsDefaults.ts`、`normalizeBehaviorSettings.ts`；通过 `windows/island/useIslandWindow.ts` 同步至原生内存状态 |
 | 三色刷新和上一版颜色 | 同一 `localStorage`：`fly-island-color-refresh-v1` 为 `"1"` 时不再刷新；`fly-island-color-backup` 保存 `{ islandBackgroundColor, taskTextColor, pulseColor }`（大写 `#RRGGBB`），批量改色先备份，回退交换当前 / 备份；新用户或三色已匹配新默认值时只写标记、不新建备份，损坏备份视为空 | `features/appearance/storage.ts`；迁移流程 `colorRefresh.ts`、格式校验 `colorPalette.ts` |
 | 会话排序默认值迁移（已撤） | 2026-11-19 起不再读写 `fly-island-session-sort-recent-v1`：已存的 `agentSessionSort` 原样保留，不再把 `"status"` 改成 `"recent"` | `features/appearance/storage.ts` |
 | 颜色预设 | 同一 `localStorage`，沿用 `fly-island-color-presets`：数组项 `{ id, islandBackgroundColor, taskTextColor, pulseColor, pageTextColor? }`。2026-11-19 起新项保存四色，展开文字为大写 `#RRGGBB` 或 `""`（跟随背景）；旧项缺字段时不覆盖当前展开文字。四色组合去重、最多 8 项，应用前仍写原三色备份；删除确认只在组件内存中保持约 3 秒，不持久化 | `features/appearance/storage.ts`、`colorPresets.ts`、`ColorPresetRow.tsx` |
 | 自动更新开关 | 同一 `localStorage`：`fly-island-auto-update`，只有 `"false"` 表示关闭，缺失算开启。由打开「关于」的窗口写入；独立设置窗口再通过 `fly-island-update-request` 告诉主窗口，主窗口负责定时检查和安装 | `features/updater/storage.ts`、`updaterController.ts` |
+| GitHub 加速 | 同一 `localStorage`：`fly-island-github-mirror` 保存 `{ enabled, site }`，缺失按开启、竞速全部镜像。原生端只在内存里保存一份，由主窗口启动时和设置改动时下发；镜像站点列表写在 `system/github_sources.rs` 的 `SITES`，不落盘 | `features/updater/storage.ts`、`applyMirrorPolicy.ts`、`src-tauri/src/system/github_sources.rs` |
 | 交流群红点 | 同一 `localStorage`：`fly-island-community-invite-seen`，点开「关于」里的用户交流群后写 `"true"`，各窗口靠 storage 事件同步。群二维码不存本地，每次点开从官网 `island.flyliu.org/community/wechat-group.jpg` 加载（微信每周换码，换官网上的图即可） | `features/updater/storage.ts`、`useCommunityInvite.ts` |
 | 锁定小岛位置、独立设置窗口 | 同一 WebView2 `localStorage`：`fly-island-settings.positionLocked`（默认 false）、`fly-island-detached-settings`（缺失时默认 `"true"`，保留已保存的选择） | `features/appearance/storage.ts`、`windows/settings/storage.ts` |
+| 设置侧栏旧版图标 | 同一 WebView2 `localStorage`：`fly-island-settings-legacy-ui`（仅 `"true"` 开启，缺失或其他值默认关闭），随 `fly-island-` 前缀参与配置备份迁移 | `windows/settings/legacyUi.ts` |
 | 待办、以后的待办及其循环规则、每日笔记、归档、正在进行的待办、待办日期 | WebView2 的 `localStorage`（`fly-island-todos` 等 key，见 [contracts.md](contracts.md)） | `features/todos/storage.ts` |
 | 待办倒计时与各项时长 | 同一 `localStorage`：`fly-island-active-todos` 保存全部活动 ID，`fly-island-todo-timers` 保存各项 `{ todoId, endsAt, durationMinutes, notified }`；以结束时间恢复剩余秒数。新键缺失时兼容旧单任务键，并继续把主任务同步到原格式的 `fly-island-active-todo`、`fly-island-todo-timer`。`fly-island-todo-durations` 按待办 id 保存 1–240 的整数分钟（没有记录按 15 分钟；旧共用时长键不再读取）。首次到时前保存通知标记，重启不重复响；详情见 [contracts.md](contracts.md) | `features/todos/storage.ts`；计算在 `timer.ts`，生命周期在 `useTodoTimer.ts` |
 | AI 代理状态与运行标记、hook 脚本 | 应用数据目录（`agent-status.json`、`agent-*-running*.flag`、`fly-island-agent-*.{cmd,ps1}`；`agent-sessions/<会话 ID>.json` 是 SessionStart / SessionEnd 钩子（`fly-island-agent-session.ps1`）记下的会话进程、启动时间、终端和结束原因，优先于 Claude Code 未公开的 `~/.claude/sessions`；`agent-codex-notification.json` 是 Codex PermissionRequest 钩子的输入，用于判断 Codex 会话是否在等待确认；`agent-sessions-seen.json` 记下见过的会话的进程、启动时间、所在程序和 Orca 终端，保留两天，用于 `/clear`、结束后的会话找回窗口；`agent-focus.log` 是点击会话切换窗口的排查日志（只有步骤和程序名）；`agent-terminals/<Orca 终端 handle>.json` 为 Claude Code SessionStart hook 的输入，只在 Orca 终端里写，用来从会话切到它的 Orca 标签；`agent-claudeCode-notification.json` 为 Claude Code 最近一次"等待授权 / 等待输入"通知的 hook 输入，只用于判断会话是否在等你，清除状态时删除；旧版保存的 `agent-*-hook-input.json` 在安装/修复时删除；`agent-remote-hosts.json` 是设置 → AI Agent → 远程电脑里打开的主机，以及在那一页添加的主机（`custom`：名称、用户名、地址、端口；岛屿不改 `~/.ssh/config`）；`remote-sessions/<Host>/` 是从这些机器读来的会话文件节选，按家目录结构存放、保留远端修改时间，离开会话时间窗口的文件在下次读取时删除） | `agent_status`（会话列表在 `sessions.rs`、`session_scan.rs`，等待判断在 `notifications.rs`，远程机器在 `remote_hosts.rs`、`remote_fetch.rs`、`remote_sessions.rs`，标题与提问文字处理在 `title.rs`） |
@@ -63,6 +64,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | 反向同步共同基线、文件版本、待稳定采样、串行保存队列 | 仅在主窗口内存，每日期和目录一个协调器；重启用既有 `fly-island-last-saved-signature` 重建共同内容，不增加待办副本 key。每 1.5 秒读取一次，稳定变化才修改列表和笔记；导入继续写既有待办/笔记/归档 key。跨天归档前先处理文件，临时不稳定/编辑中延后，损坏文件保留后将本地数据归档并进入新一天 | `features/todos/todoMarkdownSync.ts`、`useTodoFileSync.ts`、`useTodoSaving.ts`、`useTodoRollover.ts` |
 | 同步冲突恢复副本 | 用户保存目录：`YYYY-MM-DD.conflict-<Unix 纳秒>-island.md` 与 `-file.md`，分别保留冲突前的岛屿与文件内容；只在有冲突时创建，不自动清理。写失败时尽力保存 `-write-error.md` 原文件副本 | `system/todo_sync.rs`；读取/写入 IPC 类型收口在 `features/todos/api.ts` |
 | 开机自启 | `HKCU\...\Run` 下的值 `Fly Island` | `system` |
+| 重装时恢复开机自启的标记：非更新卸载删除自启前写入，下一次安装读到后重新登记自启并删除；勾选「删除应用数据」时随键一起删除 | `HKCU\Software\flyisland\fly-island` 下的值 `RestoreLaunchAtStartup`（字符串 `"1"`） | `src-tauri/nsis/installer-hooks.nsh` |
 | 剪贴板历史（条目、收藏、备注与剪贴板设置）；图片原图和 128px 缩略图 | 应用数据目录（`clipboard-history.json`；图片在 `clipboard-images/`），可在设置里移到自选文件夹，位置记在应用数据目录的 `clipboard-location.json` | `clipboard_history/store.rs`、`clipboard_history/location.rs` |
 | 剪贴板独立窗口上次关闭时的位置 | 应用数据目录（`clipboard-window.json`） | `clipboard_window/bounds.rs` |
 | 剪贴板悬停预览 | WebView2 的 `localStorage`，在 `fly-island-settings.clipboardHoverPreview` 保存。默认关闭，岛内和独立窗口共用 | `features/appearance/storage.ts` |
@@ -121,7 +123,11 @@ Rust `weather/` 只按显式城市搜索或已保存坐标请求 Open-Meteo；�
 
 ## 日历标记、MiniMax Code 与设备电量
 
-日历标记沿用内置插件的安装/停用记录。设备的音频绑定写入 WebView localStorage 的 fly-island-device-battery，设备读数及低电量状态仅在内存。MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本机数据。审批接入由用户在插件设置中显式启用，仅修改 ~/.minimax/hooks.json 内本插件登记的处理器，临时审批保存在 %LOCALAPPDATA%/fly-island-minimax/approvals.json。
+日历标记沿用内置插件的安装/停用记录。
+
+设备音频绑定（`speakerId`、`headsetId`）和低电量提醒偏好（`lowBattery.enabled`、`lowBattery.percent`）写入 WebView localStorage 的 `fly-island-device-battery`。旧配置读取时自动补齐提醒开关和阈值，默认开启、阈值 20%，保存时保留已有绑定。设备读数和本轮放电的提醒记录仅保存在内存中。
+
+MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本机数据。审批接入由用户在插件设置中显式启用，仅修改 ~/.minimax/hooks.json 内本插件登记的处理器，临时审批保存在 %LOCALAPPDATA%/fly-island-minimax/approvals.json。
 
 ## Antigravity 额度缓存（2026-11-26）
 

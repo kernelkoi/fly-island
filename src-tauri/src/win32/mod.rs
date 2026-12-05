@@ -2,6 +2,7 @@
 //! module; callers elsewhere use the safe functions it exposes.
 
 pub(crate) mod audio;
+pub(crate) mod audio_loopback;
 pub(crate) mod battery;
 pub(crate) mod file_version;
 pub(crate) mod caption_close;
@@ -44,6 +45,7 @@ pub(crate) mod uia_tabs;
 pub(crate) mod window;
 pub(crate) mod window_rects;
 pub(crate) mod webview_memory;
+pub(crate) mod webview_suspend;
 pub(crate) mod webview_gpu;
 
 pub(crate) mod media_plugin_registry;

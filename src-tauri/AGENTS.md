@@ -18,10 +18,10 @@ src-tauri/src/
 │                            #   hook_migration.rs：启动时把改名前写入 Codex / Claude Code 配置的 Hook 重写到新脚本
 │                            #   reply_marker.rs：可选的回复状态标记（B9），增删 CLAUDE.md 里岛屿自己的那段说明、识别回复末行的标记
 │                            #   dsh_desktop.rs / dsh_sessions.rs / dsh_credentials.rs / dsh_usage.rs：DSH 桌面端本地会话检查点、只读凭据与官方余额查询
-│                            #   workbuddy_sessions.rs：WorkBuddy 桌面端本地会话记录；workbuddy_connection.rs / workbuddy_auth.rs / workbuddy_cookie_vault.rs / workbuddy_usage.rs：WorkBuddy 官网独立登录窗口、续期策略、凭据副本与积分缓存
+│                            #   workbuddy_sessions.rs：WorkBuddy 桌面端本地会话记录；workbuddy_connection.rs / workbuddy_auth.rs / workbuddy_cookie_vault.rs / workbuddy_usage.rs：WorkBuddy 官网独立登录窗口、续期策略、凭据副本与积分缓存；workbuddy_profile.rs：独立登录窗口何时打开、读完即关
 │                            #   zcode_credentials.rs / zcode_api_key.rs / zcode_usage.rs：Z Code 桌面凭据、Credential Manager 中的 Coding Plan API Key 与额度查询
 ├── app_log/                 # 问题排查日志（默认关闭）：开启后把标准错误接到管道写入 logs/，前端的报错经 append_app_log 写入；file.rs 负责一份备份的轮转
-├── system/                  # 开机自启（注册表）、更新代理与配置、GitHub 下载的镜像与测速选路（github_sources，更新、插件市场、网易云插件共用）、待办 Markdown 导出与受限同步读写（todo_sync）、已安装字体（fonts）、笔记本电池遥测、不合成 Alt 键地聚焦自己的窗口（window_focus）
+├── system/                  # 开机自启（注册表）、更新代理与配置、GitHub 下载的镜像与顺序回退（github_sources，更新、插件市场、网易云插件共用）、待办 Markdown 导出与受限同步读写（todo_sync）、已安装字体（fonts）、笔记本电池遥测、不合成 Alt 键地聚焦自己的窗口（window_focus）
 ├── clipboard_history/
 ├── config_transfer/         # 配置备份 / 迁移：原生文件对话框、受限数据与音效收集、启动恢复与撤销日志
 ├── file_icons.rs            # Explorer 文件图标（按类型 / 路径缓存，PNG data URL）：文件中转与剪贴板历史共用
@@ -50,6 +50,8 @@ src-tauri/src/
                              # task_switcher（让主窗口不进 Alt+Tab）、known_folder（下载文件夹等已知文件夹）、
                              # icon、chinese、process_env / process_tree / process_memory、file_version（exe 文件版本）、std_handle（重定向标准错误、本地时间）、uia_tabs / uia_list、caption_close、taskbar、webview_gpu（DXGI 首选显卡、结束 WebView2 GPU 进程让它重选）
 ```
+
+WebView2 启动选项集中在 `webview_options.rs`，主岛的挂起状态由 `island/suspension.rs` 管理，COM 调用封装在 `win32/webview_suspend.rs`。
 
 ## lib.rs 与模块组织
 
