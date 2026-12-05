@@ -1,0 +1,48 @@
+/* The shared repeat toggle: a pill that grows to show the rule, opening the picker on click. */
+.todo-repeat-button {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  color: var(--text-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.todo-repeat-button:hover {
+  color: var(--text-1);
+  background: var(--color-white-a08);
+}
+
+.todo-repeat-button--on {
+  color: var(--todo-scheduled-color, var(--text-1));
+  background: var(--color-white-a08);
+  border-color: var(--color-white-a10);
+}
+
+.todo-repeat-button--on:hover {
+  color: var(--todo-scheduled-color, var(--text-1));
+  background: var(--color-white-a16);
+}
+
+.todo-repeat-button__summary {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.todo-repeat-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}

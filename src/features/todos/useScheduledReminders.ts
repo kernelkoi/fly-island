@@ -1,44 +1,39 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import { pendingReminders } from "./scheduledReminder";
+import { useEffect } from "react";
+import { pendingReminders, takeDueReminders } from "./scheduledReminder";
+import { updateTodoStorage } from "./storage";
 import type { TodoItem } from "./types";
 
 export function useScheduledReminders(
   todos: TodoItem[],
   enabled: boolean,
-  setTodos: Dispatch<SetStateAction<TodoItem[]>>,
   notify: (titles: string[]) => void,
 ) {
-  const fired = useRef(new Set<string>());
   useEffect(() => {
-    for (const id of fired.current) {
-      if (!todos.some((todo) => todo.id === id && todo.remindAt !== undefined)) fired.current.delete(id);
-    }
     if (!enabled || !todos.some((todo) => todo.remindAt !== undefined && !todo.completed)) return;
     let timer: number | undefined;
+    let disposed = false;
     const check = () => {
-      window.clearTimeout(timer);
-      const now = Date.now();
-      const pending = pendingReminders(todos, fired.current);
-      const due = pending.filter((todo) => todo.at <= now);
-      if (due.length > 0) {
-        const ids = new Set(due.map(({ id }) => id));
-        ids.forEach((id) => fired.current.add(id));
-        setTodos((current) => current.map((todo) => ids.has(todo.id) ? { ...todo, remindAt: undefined } : todo));
-        notify(due.map(({ title }) => title));
-      }
-      const next = pending.reduce((earliest, { at }) => at > now ? Math.min(earliest, at) : earliest, Infinity);
-      if (Number.isFinite(next)) {
-        // A suspended PC or a clock change can make the browser's timer run late.
-        timer = window.setTimeout(check, Math.min(60_000, next - now));
-      }
+      let titles: string[] = [];
+      const saved = updateTodoStorage(({ todos: latest }) => {
+        if (disposed) return;
+        window.clearTimeout(timer);
+        const now = Date.now();
+        const due = takeDueReminders(latest, now);
+        titles = due.titles;
+        const next = pendingReminders(due.todos).reduce((earliest, { at }) => Math.min(earliest, at), Infinity);
+        if (Number.isFinite(next)) timer = window.setTimeout(check, Math.min(60_000, next - now));
+        return titles.length ? { todos: due.todos } : undefined;
+      });
+      if (saved && titles.length) notify(titles);
     };
     check();
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => {
+      disposed = true;
       window.clearTimeout(timer);
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [enabled, notify, setTodos, todos]);
+  }, [enabled, notify, todos]);
 }

@@ -16,6 +16,11 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* Keep the status above the scrollable list. */
+.todo-notebook--today:has(> .todo-notebook__status) {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
 .todo-notebook__topline {
   min-height: 22px;
   display: flex;
@@ -118,11 +123,11 @@
 }
 
 .todo-form--dated {
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
 }
 
 .todo-form--dated:has(> .todo-reminder-time) {
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto auto;
 }
 
 .todo-form__submit {

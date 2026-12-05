@@ -1,4 +1,7 @@
+import type { TodoRepeat } from "./recurrence.ts";
+
 export type TodoPageMode = "today" | "daily" | "upcoming" | "calendar";
+export type SetTodayTodoRepeat = (todoId: string, repeat: TodoRepeat | null, startDate?: string) => void;
 
 export type TodoItem = {
   id: string;
@@ -6,6 +9,7 @@ export type TodoItem = {
   completed: boolean;
   remindAt?: number;
   createdAt: number;
+  recurrence?: { id: string; date: string };
   /** The update reminder, derived from the updater state and never stored. */
   kind?: "update";
 };
@@ -18,6 +22,22 @@ export type ScheduledTodo = {
   date: string;
   createdAt: number;
   remindAt?: number;
+  /** A repeat rule that keeps the todo recurring; absent for a one-off. */
+  repeat?: TodoRepeat;
+  /** Local wall-clock time, HH:mm. */
+  repeatTime?: string;
+  /** The occurrence already placed in a daily list. */
+  generatedDate?: string;
+  /** A retained one-off was edited and must stay independent when the series restarts. */
+  editedOneOff?: true;
+};
+
+export type ScheduledTodoEdit = {
+  title: string;
+  date: string;
+  /** Undefined keeps the stored reminder time; an empty string clears it. */
+  time?: string;
+  repeat: TodoRepeat | null;
 };
 
 export type TodoArchive = {

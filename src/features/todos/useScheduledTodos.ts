@@ -1,53 +1,94 @@
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getLocalDateString } from "../../utils/date";
-import { sortScheduledTodos, splitDueTodos, toTodoItems } from "./schedule";
-import { createTodoId, loadScheduledTodos, saveScheduledTodos } from "./storage";
-import type { ScheduledTodo, TodoItem } from "./types";
-import { normalizeReminderAt } from "./scheduledReminder";
+import { firstOccurrence, nextOccurrence, normalizeTodoRepeat, type TodoRepeat } from "./recurrence";
+import { changeTodayTodoRepeat, editScheduledTodo, planScheduledTodos, sortScheduledTodos } from "./schedule";
+import { createTodoId, loadScheduledTodos, SCHEDULED_TODOS_STORAGE_KEY, subscribeTodoStorage, updateTodoStorage } from "./storage";
+import type { ScheduledTodo, ScheduledTodoEdit, TodoItem } from "./types";
+import { reminderAt } from "./scheduledReminder";
 
-/**
- * Todos planned for later days. Once the list on screen is today's list, every
- * scheduled todo whose day has come moves to the top of it. A list left over from
- * an earlier day waits for the rollover, so due todos are not archived with it.
- */
+/** Reconcile the schedule after rollover has installed the current day's list. */
 export function useScheduledTodos(
   currentTodoDate: string,
-  setTodos: Dispatch<SetStateAction<TodoItem[]>>,
+  todos: TodoItem[],
 ) {
   const [scheduledTodos, setScheduledTodos] = useState<ScheduledTodo[]>(loadScheduledTodos);
 
-  useEffect(() => {
-    saveScheduledTodos(scheduledTodos);
-  }, [scheduledTodos]);
+  useEffect(() => subscribeTodoStorage(SCHEDULED_TODOS_STORAGE_KEY, () => {
+    setScheduledTodos(loadScheduledTodos());
+  }), []);
 
   useEffect(() => {
-    if (currentTodoDate !== getLocalDateString()) {
-      return;
+    if (scheduledTodos.length === 0) return;
+    let timer: number | undefined;
+    let disposed = false;
+    const check = () => {
+      void updateTodoStorage(({ scheduled, todos: latest, date }) => {
+        if (disposed) return;
+        window.clearTimeout(timer);
+        if (date !== getLocalDateString()) return;
+        const now = Date.now();
+        const plan = planScheduledTodos(scheduled, latest, date, now);
+        if (Number.isFinite(plan.nextWake)) {
+          timer = window.setTimeout(check, Math.min(60_000, plan.nextWake - now));
+        }
+        return {
+          todos: plan.items.length ? [...plan.items, ...latest] : undefined,
+          scheduled: plan.scheduled !== scheduled ? plan.scheduled : undefined,
+        };
+      });
+    };
+    check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [currentTodoDate, scheduledTodos, todos]);
+
+  const scheduleTodo = useCallback((title: string, date: string, time?: string, rule?: TodoRepeat | null) => {
+    const repeat = normalizeTodoRepeat(rule);
+    const first = repeat ? firstOccurrence(date, repeat) : date;
+    const remindAt = reminderAt(first, time);
+    const todo: ScheduledTodo = { id: createTodoId(), title, date: first, createdAt: Date.now(), remindAt };
+    if (repeat) {
+      todo.repeat = repeat;
+      if (remindAt !== undefined) todo.repeatTime = time;
     }
-
-    const { due, later } = splitDueTodos(scheduledTodos, currentTodoDate);
-
-    if (due.length === 0) {
-      return;
-    }
-
-    setScheduledTodos(later);
-    // Ids are kept, so a repeated run cannot add the same todo twice.
-    setTodos((currentTodos) => [
-      ...toTodoItems(due).filter((todo) => !currentTodos.some((item) => item.id === todo.id)),
-      ...currentTodos,
-    ]);
-  }, [currentTodoDate, scheduledTodos, setTodos]);
-
-  const scheduleTodo = useCallback((title: string, date: string, remindAt?: number): ScheduledTodo => {
-    const todo = { id: createTodoId(), title, date, createdAt: Date.now(), ...normalizeReminderAt(remindAt) };
-    setScheduledTodos((current) => sortScheduledTodos([...current, todo]));
+    void updateTodoStorage(({ scheduled }) => ({ scheduled: sortScheduledTodos([...scheduled, todo]) }));
     return todo;
   }, []);
 
   const deleteScheduledTodo = useCallback((id: string) => {
-    setScheduledTodos((current) => current.filter((todo) => todo.id !== id));
+    void updateTodoStorage(({ scheduled }) => ({ scheduled: scheduled.filter((todo) => todo.id !== id) }));
   }, []);
 
-  return { scheduledTodos, scheduleTodo, deleteScheduledTodo };
+  const updateScheduledTodo = useCallback((id: string, edit: ScheduledTodoEdit) => {
+    void updateTodoStorage(({ scheduled, todos }) => ({ scheduled: sortScheduledTodos(scheduled.map((todo) => (
+      todo.id === id ? editScheduledTodo(todo, edit, todos) : todo
+    ))) }));
+  }, []);
+
+  const setTodoRepeat = useCallback((id: string, rule: TodoRepeat | null, startDate?: string) => {
+    void updateTodoStorage(({ scheduled, todos, date }) => {
+      const now = Date.now();
+      const next = changeTodayTodoRepeat(scheduled, todos, id, rule, date, getLocalDateString(new Date(now)), now, startDate);
+      return {
+        todos: next.items !== todos ? next.items : undefined,
+        scheduled: next.scheduled !== scheduled ? next.scheduled : undefined,
+      };
+    });
+  }, []);
+
+  /** Deleting a generated occurrence skips it: advance to the next one and drop the "already generated" mark. */
+  const advanceAfterDelete = useCallback((seriesId: string, instanceDate: string) => {
+    void updateTodoStorage(({ scheduled }) => ({ scheduled: sortScheduledTodos(scheduled.map((todo) => {
+      if (todo.id !== seriesId || !todo.repeat || todo.date > instanceDate) return todo;
+      return { ...todo, date: nextOccurrence(instanceDate, todo.repeat), generatedDate: undefined };
+    })) }));
+  }, []);
+
+  return { scheduledTodos, scheduleTodo, deleteScheduledTodo, updateScheduledTodo, setTodoRepeat, advanceAfterDelete };
 }

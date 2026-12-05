@@ -1,0 +1,116 @@
+/* A small card floating above the repeat toggle, mirroring the duration setter. */
+.todo-repeat-picker {
+  position: fixed;
+  z-index: 60;
+  width: 236px;
+  padding: 8px;
+  color: var(--text-1);
+  background: var(--island-background-color, #2f2f37);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  animation: todo-repeat-picker-in 140ms ease-out;
+  transform-origin: bottom center;
+}
+
+.todo-repeat-picker--below {
+  transform-origin: top center;
+  animation-name: todo-repeat-picker-in-below;
+}
+
+.todo-repeat-picker__time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+  color: var(--text-2);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 500;
+}
+
+.todo-repeat-picker__time input.todo-reminder-time {
+  width: auto;
+  margin-left: auto;
+  padding: 2px 6px;
+  color: var(--text-1);
+  background: var(--color-white-a06);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  outline: none;
+}
+
+.todo-repeat-picker__time input.todo-reminder-time:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.todo-repeat-picker__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.todo-repeat-picker__apply {
+  height: 26px;
+  padding: 0 12px;
+  color: var(--color-black, #000);
+  background: var(--color-accent);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.todo-repeat-picker__apply:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.todo-repeat-picker__apply:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.todo-repeat-picker__cancel {
+  height: 26px;
+  padding: 0 12px;
+  color: var(--text-2);
+  background: var(--color-white-a06);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.todo-repeat-picker__cancel:hover {
+  color: var(--text-1);
+  background: var(--color-white-a12);
+}
+
+.todo-repeat-picker__cancel:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+@keyframes todo-repeat-picker-in {
+  from { opacity: 0; transform: translateY(3px) scale(0.96); }
+}
+
+@keyframes todo-repeat-picker-in-below {
+  from { opacity: 0; transform: translateY(-3px) scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .todo-repeat-picker,
+  .todo-repeat-picker--below {
+    animation: none;
+  }
+}

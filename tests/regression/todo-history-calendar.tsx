@@ -184,11 +184,24 @@ try {
   check(dayList().textContent!.includes("写周报"), "回到今天可以看到恢复的待办");
   check(fits(), "日历页放得进岛里");
 
+  // The calendar composer previews the first occurrence (matching scheduleTodo),
+  // so a daily rule added today reads "today", not the next-after-today.
+  await click($(".todo-calendar__add .todo-repeat-button"));
+  await click($$(".todo-repeat-fields__kind")[1]);
+  check($(".todo-repeat-fields__preview")?.textContent?.includes("下次 今天"),
+    "今日添加每天循环的预览首次发生为今天");
+  await click($$(".todo-repeat-fields__kind")[0]); // off — reset the draft so the next add stays a one-off
+  await act(async () => { document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  check(!$(".todo-repeat-picker") && document.activeElement === $(".todo-calendar__add .todo-repeat-button"),
+    "关闭预览选择器后回到添加输入框");
+
   if (!day(later)) await click(button("下个月"));
   check(day(later)?.querySelector(".todo-calendar__dot--open"), "已安排的日子带强调色圆点");
+  await type($(".todo-calendar__add input")!, "带上合同");
   await click(day(later));
+  check($<HTMLInputElement>(".todo-calendar__add input")?.value === "带上合同", "更换日历日期保留未提交的待办草稿");
   check(day(later)?.getAttribute("aria-pressed") === "true" && detail().dataset.date === later, "选中的日子和右侧日期一致");
-  check($(".todo-day-row--scheduled")?.textContent === "三天后交材料", "点以后的日子看到当天已安排的待办");
+  check($(".todo-day-row--scheduled .todo-day-row__title")?.textContent === "三天后交材料", "点以后的日子看到当天已安排的待办");
   const input = $<HTMLInputElement>(".todo-calendar__add input")!;
   check(input.placeholder === "添加待办", "输入框写着\"添加待办\"");
   await type(input, "带上合同");
@@ -199,6 +212,25 @@ try {
   await click(button("删除已安排的待办：带上合同"));
   check($$(".todo-day-row--scheduled").length === 1 && !localStorage.getItem("fly-island-scheduled-todos")!.includes("带上合同"),
     "可以在当天的清单删除已安排待办");
+
+  // The repeat picker is shared by the calendar composer and the upcoming list.
+  await click($(".todo-calendar__add .todo-repeat-button"));
+  check(document.activeElement === $(".todo-repeat-fields__kind[aria-pressed='true']"), "打开循环选择器后焦点进入当前选项");
+  await click($$(".todo-repeat-fields__kind")[2]);
+  const selectedWeekday = new Date(`${later}T12:00:00`).getDay();
+  check($$(".todo-repeat-fields__day")[selectedWeekday].getAttribute("aria-pressed") === "true", "每周默认选择所选日期的星期");
+  await act(async () => { document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  check(!$(".todo-repeat-picker") && document.activeElement === $(".todo-calendar__add .todo-repeat-button"), "Esc 关闭选择器并恢复焦点");
+  await type(input, "每周整理");
+  await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+  const recurring = JSON.parse(localStorage.getItem("fly-island-scheduled-todos") ?? "[]") as { title: string; repeat?: { kind: string; weekdays?: number[] } }[];
+  check(recurring.some((todo) => todo.title === "每周整理" && todo.repeat?.kind === "weekly" && todo.repeat.weekdays?.includes(selectedWeekday)), "日历添加保存每周规则");
+  check($(".todo-day-row--scheduled .todo-day-row__repeat") !== null, "循环系列的行带重复标记");
+  const seriesDelete = button("删除整个循环：每周整理");
+  check(seriesDelete !== null, "循环系列在日历明确为删除整个循环");
+  check(seriesDelete?.querySelector(".todo-day-row__button-label")?.textContent === "删除整个循环",
+    "循环系列的删除按钮带可见文字");
+  await click(seriesDelete);
 
   for (let step = 0; step < 3 && !day(older); step += 1) await click(button("上个月"));
   await click(day(older));

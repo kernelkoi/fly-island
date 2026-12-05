@@ -1,6 +1,6 @@
 import { moveItem } from "../../utils/order.ts";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { createTodoId, loadActiveTodoIds, loadTodos, saveActiveTodoIds, saveTodos } from "./storage";
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { createTodoId, loadActiveTodoIds, loadTodos, saveActiveTodoIds, saveTodos, subscribeTodoStorage, TODOS_STORAGE_KEY } from "./storage";
 import { dismissUpdatePrompt } from "../updater/updaterController";
 import { UPDATE_TODO_ID } from "./updateTodo";
 import { useUpdateTodo } from "./useUpdateTodo";
@@ -8,10 +8,30 @@ import { useTodoTimer } from "./useTodoTimer";
 import type { TodoDuration, TodoTimer } from "./timer";
 import type { TodoItem } from "./types";
 import { normalizeReminderAt } from "./scheduledReminder";
+
+function withLocalUpdate(todos: TodoItem[], previous: TodoItem[]) {
+  const index = previous.findIndex((todo) => todo.kind === "update");
+  if (index < 0) return todos;
+  return [...todos.slice(0, index), previous[index], ...todos.slice(index)];
+}
+
 /** Today's todo items, the input draft and the todo shown on the collapsed island. */
 export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void, todoTimerEnabled = false, rotateTodos = false, onTimerReminder?: (round: TodoTimer) => void, timerReminder = false) {
-  const [todos, setTodos] = useState<TodoItem[]>(loadTodos);
-  useUpdateTodo(todos, setTodos);
+  const [todos, setRenderedTodos] = useState<TodoItem[]>(loadTodos);
+  const storageRevision = useRef(0);
+  const renderedRevision = storageRevision.current;
+  useUpdateTodo(todos, setRenderedTodos);
+  useEffect(() => {
+    const unsubscribe = subscribeTodoStorage(TODOS_STORAGE_KEY, () => {
+      const latest = loadTodos();
+      storageRevision.current += 1;
+      setRenderedTodos((current) => withLocalUpdate(latest, current));
+    });
+    return unsubscribe;
+  }, []);
+  const setTodos = useCallback((action: SetStateAction<TodoItem[]>) => {
+    setRenderedTodos(action);
+  }, []);
   const [draftTodo, setDraftTodo] = useState("");
   const [storedActiveIds, setActiveTodoIds] = useState(loadActiveTodoIds);
   const validActiveIds = useMemo(() => storedActiveIds.filter((id) =>
@@ -42,7 +62,7 @@ export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void
       ...currentTodos,
     ]);
     setDraftTodo("");
-  }, [draftTodo]);
+  }, [draftTodo, setTodos]);
 
   const toggleTodo = useCallback((id: string) => {
     setTodos((currentTodos) =>
@@ -52,7 +72,7 @@ export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void
     );
     setActiveTodoIds((ids) => ids.filter((currentId) => currentId !== id));
     clearTimer(id);
-  }, [clearTimer]);
+  }, [clearTimer, setTodos]);
 
   const updateTodoTitle = useCallback((id: string, title: string) => {
     const nextTitle = title.trim();
@@ -66,7 +86,7 @@ export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void
         todo.id === id ? { ...todo, title: nextTitle } : todo,
       ),
     );
-  }, []);
+  }, [setTodos]);
 
   const startTodo = useCallback(
     (id: string, duration?: TodoDuration, remindMinutes = 0) => {
@@ -100,7 +120,7 @@ export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void
     setTodos((currentTodos) => currentTodos.filter((todo) => todo.id !== id));
     setActiveTodoIds((ids) => ids.filter((currentId) => currentId !== id));
     clearTimer(id);
-  }, [clearTimer]);
+  }, [clearTimer, setTodos]);
 
   const reorderTodo = useCallback((sourceId: string, targetId: string) => {
     if (sourceId === targetId) {
@@ -122,18 +142,19 @@ export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void
 
       return nextTodos;
     });
-  }, []);
+  }, [setTodos]);
 
   const moveTodoToIndex = useCallback((id: string, index: number) => {
     setTodos((items) => {
       const item = items.find((todo) => todo.id === id);
       return item ? moveItem(items, item, index) : items;
     });
-  }, []);
+  }, [setTodos]);
 
   useEffect(() => {
-    saveTodos(todos);
-  }, [todos]);
+    // Rollover and reminder claims can write while this render is still committing.
+    if (renderedRevision === storageRevision.current) saveTodos(todos);
+  }, [renderedRevision, todos]);
 
   useEffect(() => {
     saveActiveTodoIds(activeTodoIds);

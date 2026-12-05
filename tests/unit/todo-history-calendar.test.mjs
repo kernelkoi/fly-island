@@ -2,9 +2,35 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { collectCalendarTodos, dayDots, dayHeading, getMonthGrid, monthOf, relativeDay, shiftMonth } from "../../src/features/todos/calendar.ts";
 import { en, zhCN } from "../../src/i18n/sections/notebook.ts";
+import { changeTodayTodoRepeat } from "../../src/features/todos/schedule.ts";
 
 const todo = (id, title, completed = false, extra = {}) => ({ id, title, completed, createdAt: 0, ...extra });
 const archive = (date, todos) => ({ date, todos, dailyNote: "", savedAt: 0, savedToDisk: false });
+
+test("the calendar follows the same retained and reactivated schedule ID", () => {
+  const currentDate = "2026-11-30";
+  const tomorrow = "2026-12-01";
+  const nextWeek = "2026-12-07";
+  const now = new Date(2026, 10, 30, 9).getTime();
+  const source = todo("recurring:report:2026-11-30", "Report", true, { recurrence: { id: "report", date: currentDate } });
+  const scheduled = [{
+    id: "report", title: "Report", createdAt: 0, date: currentDate, generatedDate: currentDate,
+    repeat: { kind: "daily", interval: 1 },
+  }];
+  const collect = ({ scheduled: scheduledTodos, items: todos }) => collectCalendarTodos({
+    archives: [], todos, scheduledTodos, currentDate,
+  });
+  const stopped = changeTodayTodoRepeat(scheduled, [source], source.id, null, currentDate, currentDate, now);
+  const stoppedDays = collect(stopped);
+  assert.equal(stoppedDays.get(currentDate)[0].id, source.id);
+  assert.deepEqual(stoppedDays.get(tomorrow), [{ id: "report", title: "Report", completed: false, scheduled: true }]);
+  assert.deepEqual([...stoppedDays.keys()], [currentDate, tomorrow]);
+  const restarted = changeTodayTodoRepeat(stopped.scheduled, stopped.items, source.id,
+    { kind: "weekly", interval: 1, weekdays: [1] }, currentDate, currentDate, now);
+  const restartedDays = collect(restarted);
+  assert.deepEqual([...restartedDays.keys()], [currentDate, nextWeek]);
+  assert.equal(restartedDays.get(nextWeek)[0].id, stopped.scheduled[0].id);
+});
 
 test("day headings read today, yesterday, tomorrow or a short date", () => {
   assert.equal(relativeDay("2026-11-01", "2026-11-01"), "today");
@@ -59,4 +85,28 @@ test("calendar collects archived, current and scheduled todos by day", () => {
   assert.deepEqual(days.get("2026-11-11").map((item) => item.id), ["t"]);
   assert.deepEqual(days.get("2026-11-20"), [{ id: "s", title: "Later", completed: false, scheduled: true }]);
   assert.equal(days.has("2026-11-12"), false);
+});
+
+test("calendar shows a recurring series at its next day once the current occurrence is generated", () => {
+  // 2026-11-11 is a Wednesday; a weekly Wednesday rule next lands on 2026-11-18.
+  const weekly = { kind: "weekly", interval: 1, weekdays: [3] };
+  const generated = collectCalendarTodos({
+    archives: [],
+    todos: [{ id: "recurring:w:2026-11-11", title: "Weekly", completed: false, createdAt: 0 }],
+    currentDate: "2026-11-11",
+    scheduledTodos: [{ id: "w", title: "Weekly", date: "2026-11-11", createdAt: 0, repeat: weekly, generatedDate: "2026-11-11" }],
+  });
+  // The generated instance lives in Today's list, so the series projects its next day.
+  assert.deepEqual(generated.get("2026-11-18"), [{ id: "w", title: "Weekly", completed: false, scheduled: true, repeat: weekly }]);
+  assert.equal(generated.get("2026-11-11").some((item) => item.scheduled), false);
+
+  const upcoming = collectCalendarTodos({
+    archives: [],
+    todos: [],
+    currentDate: "2026-11-10",
+    scheduledTodos: [{ id: "w", title: "Weekly", date: "2026-11-11", createdAt: 0, repeat: weekly }],
+  });
+  // Nothing generated yet: the next scheduled day is the series' own date.
+  assert.deepEqual(upcoming.get("2026-11-11"), [{ id: "w", title: "Weekly", completed: false, scheduled: true, repeat: weekly }]);
+  assert.equal(upcoming.has("2026-11-18"), false);
 });

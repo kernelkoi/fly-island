@@ -150,6 +150,33 @@ try {
     await click(".todo-form__submit");
     const saved = JSON.parse(localStorage.getItem("fly-island-scheduled-todos") ?? "[]") as { remindAt?: number }[];
     check(saved[0]?.remindAt === new Date(`${tomorrow}T09:30:00`).getTime(), "a future task keeps its selected reminder time");
+    const receipt = document.querySelector(".todo-schedule-receipt");
+    check(receipt?.textContent?.match(/0?9:30/), "saving a plan confirms its actual date and reminder time");
+    await click(".todo-schedule-receipt button");
+    await click(".scheduled-list__edit");
+    await click(".scheduled-todo-editor .todo-repeat-button");
+    await click(".todo-repeat-fields__kind:nth-child(2)");
+    await click(".scheduled-todo-editor .todo-repeat-button");
+    await click(".scheduled-todo-editor .todo-date-picker__button");
+    await fits();
+    const rescheduled = addDays(tomorrow, 1);
+    await click(`.todo-date-popover [data-date="${rescheduled}"]`);
+    await update(() => {
+      const time = document.querySelector<HTMLInputElement>(".scheduled-todo-editor input[type=time]")!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(time, "10:00");
+      time.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(".scheduled-todo-editor button[type=submit]");
+    check(document.querySelector<HTMLTimeElement>(".scheduled-list__item time")?.dateTime === new Date(`${rescheduled}T10:00:00`).toISOString(),
+      "editing in Upcoming updates the day and time of the same task");
+    await click(".scheduled-list__edit");
+    await click(".scheduled-todo-editor .todo-repeat-button");
+    await click(".todo-repeat-fields__kind:first-child");
+    await click(".scheduled-todo-editor .todo-repeat-button");
+    await click(".scheduled-todo-editor button[type=submit]");
+    check(document.querySelectorAll(".scheduled-list__item").length === 1 && !document.querySelector(".scheduled-list__repeat") &&
+      document.querySelector<HTMLTimeElement>(".scheduled-list__item time")?.dateTime === new Date(`${rescheduled}T10:00:00`).toISOString(),
+    "turning off repeat leaves the upcoming task and its time in place");
     await update(() => root.unmount());
     document.documentElement.dataset.testResult = "passed";
   }

@@ -1,6 +1,6 @@
 import type { ScheduledTodo, TodoArchive, TodoItem } from "./types";
 import { getLocalDateString } from "../../utils/date.ts";
-import { normalizeScheduledTodo, sortScheduledTodos } from "./schedule.ts";
+import { isDateString, normalizeScheduledTodo, sortScheduledTodos } from "./schedule.ts";
 import { normalizeReminderAt } from "./scheduledReminder.ts";
 
 /**
@@ -18,7 +18,10 @@ export function createTodoId() {
 }
 
 export function normalizeTodo(todo: Partial<TodoItem>): TodoItem {
+  const recurrence = todo.recurrence;
   return {
+    ...(recurrence && typeof recurrence.id === "string" && recurrence.id && isDateString(recurrence.date)
+      ? { recurrence: { id: recurrence.id, date: recurrence.date } } : {}),
     id: typeof todo.id === "string" && todo.id ? todo.id : createTodoId(),
     title: todo.title?.trim() ?? "",
     completed: Boolean(todo.completed),

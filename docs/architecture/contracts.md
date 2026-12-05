@@ -61,7 +61,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-color-backup`（`{ islandBackgroundColor, taskTextColor, pulseColor }`，均为大写 `#RRGGBB`；迁移、恢复默认外观和批量改色前保存；回退时与当前三色互换，手动改一个颜色不写） | `features/appearance/storage.ts`、`colorPalette.ts` |
 | `fly-island-color-presets`（`{ id, islandBackgroundColor, taskTextColor, pulseColor, pageTextColor? }[]`；id 为字符串，前三色为大写 `#RRGGBB`。2026-11-19 起新预设包含 `pageTextColor`：大写 `#RRGGBB` 或 `""`（跟随背景）；旧项缺失或此可选字段损坏时保留缺失，应用不改变当前展开文字。最多 8 项，包含展开文字 / 跟随背景状态去重，缺失与显式 `""` 不合并；损坏必需字段跳过，非法根数据视为空；不复用已退役的 `fly-island-setting-presets`） | `features/appearance/storage.ts`、`colorPresets.ts` |
 | `fly-island-setting-presets`（2026-11-09 起不再读写：样式预设已去掉，旧数据留着不动） | — |
-| `fly-island-todos` | `features/todos/storage.ts` |
+| `fly-island-todos`（循环实例可含 `recurrence: { id, date }`，分别为系列 ID 和本地日期） | `features/todos/storage.ts` |
 | `fly-island-active-todo`（主任务 ID 字符串，兼容原单任务格式） | `features/todos/storage.ts` |
 | `fly-island-active-todos`（全部活动 ID 数组，首项为主任务。无新数据时兼容读取旧单 ID） | `features/todos/storage.ts` |
 | `fly-island-todo-timer`（主任务倒计时：`{ todoId, endsAt, durationMinutes, notified }`，`endsAt` 为 Unix 毫秒时间；保留原单对象格式） | `features/todos/storage.ts` |
@@ -71,7 +71,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-todo-remind-minutes`（v3.2.6：上一次开始倒计时时选的“结束前提醒”分钟数，0–60 的整数，0 为不提醒；作为下一轮的默认值，缺失或无效按 5） | `features/todos/storage.ts` |
 | `fly-island-current-date` | `features/todos/storage.ts` |
 | `fly-island-archives` | `features/todos/storage.ts` |
-| `fly-island-scheduled-todos`（安排在以后日期的待办，`{ id, title, date, createdAt, remindAt? }[]`） | `features/todos/storage.ts` |
+| `fly-island-scheduled-todos`（安排在以后日期的待办，`{ id, title, date, createdAt, remindAt?, repeat?, repeatTime?, generatedDate?, editedOneOff? }[]`。`editedOneOff` 表示单次安排已独立编辑，缺省为关闭。旧记录中的 `skipMissed` 读取时忽略，统一按已保存的周期补最近一次） | `features/todos/storage.ts` |
 | `fly-island-daily-note` | `features/todos/storage.ts` |
 | `fly-island-save-directory` | `features/todos/storage.ts` |
 | `fly-island-last-saved-signature` | `features/todos/storage.ts` |

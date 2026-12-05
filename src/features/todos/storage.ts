@@ -41,8 +41,39 @@ export function loadScheduledTodos(): ScheduledTodo[] {
   return parseScheduledTodos(readString(SCHEDULED_TODOS_STORAGE_KEY));
 }
 
-export function saveScheduledTodos(todos: ScheduledTodo[]) {
-  writeString(SCHEDULED_TODOS_STORAGE_KEY, JSON.stringify(todos));
+type TodoStorageState = { todos: TodoItem[]; scheduled: ScheduledTodo[]; date: string };
+
+export function subscribeTodoStorage(key: string, reload: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === key || event.key === null) reload();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+/** Serialize schedule, generation and reminder claims against the latest persisted lists. */
+export function updateTodoStorage(
+  update: (state: TodoStorageState) => Partial<TodoStorageState> | undefined,
+  initialTodos?: TodoItem[],
+) {
+  const stored = readString(TODOS_STORAGE_KEY);
+  const state = {
+    todos: stored === null && initialTodos ? initialTodos : loadTodos(),
+    scheduled: loadScheduledTodos(),
+    date: loadCurrentTodoDate(),
+  };
+  const next = update(state);
+  if (!next) return false;
+  const writes: [string, string][] = [];
+  if (next.todos || stored === null) writes.push([TODOS_STORAGE_KEY, JSON.stringify(withoutUpdateTodo(next.todos ?? state.todos))]);
+  if (next.scheduled) writes.push([SCHEDULED_TODOS_STORAGE_KEY, JSON.stringify(next.scheduled)]);
+  if (next.date || readString(TODO_DATE_STORAGE_KEY) === null) writes.push([TODO_DATE_STORAGE_KEY, next.date ?? state.date]);
+  for (const [key, value] of writes) {
+    if (readString(key) === value) continue;
+    if (!writeString(key, value)) return false;
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  }
+  return true;
 }
 
 export function loadTodos(): TodoItem[] {
@@ -149,7 +180,7 @@ export function hasStoredSaveDirectory() {
 }
 
 export function saveTodos(todos: TodoItem[]) {
-  writeString(TODOS_STORAGE_KEY, JSON.stringify(withoutUpdateTodo(todos)));
+  return writeString(TODOS_STORAGE_KEY, JSON.stringify(withoutUpdateTodo(todos)));
 }
 
 export function saveActiveTodoId(activeTodoId: string | null) {
@@ -163,10 +194,6 @@ export function saveActiveTodoId(activeTodoId: string | null) {
 
 export function saveDailyNote(dailyNote: string) {
   writeString(DAILY_NOTE_STORAGE_KEY, dailyNote);
-}
-
-export function saveCurrentTodoDate(date: string) {
-  writeString(TODO_DATE_STORAGE_KEY, date);
 }
 
 export function saveTodoArchives(archives: TodoArchive[]) {

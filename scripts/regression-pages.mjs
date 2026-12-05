@@ -153,6 +153,7 @@ export const PAGES = [
   "todo-rotation.html",
   "todo-reorder.html",
   "todo-history-calendar.html",
+  "todo-repeat-reminder.html",
   "todo-timer.html",
   "todo-timer.html?scale=0.85",
   "todo-timer.html?scale=1.2",

@@ -1,4 +1,5 @@
-import { addDays } from "./schedule.ts";
+import { addDays, nextScheduledDate } from "./schedule.ts";
+import type { TodoRepeat } from "./recurrence.ts";
 import { withoutUpdateTodo } from "./updateTodo.ts";
 import type { ScheduledTodo, TodoArchive, TodoItem } from "./types";
 
@@ -9,6 +10,8 @@ export type CalendarTodo = {
   completed: boolean;
   /** Planned for a later day and not yet on a list; it can be removed from there. */
   scheduled: boolean;
+  /** The rule when this scheduled todo is part of a recurring series. */
+  repeat?: TodoRepeat;
 };
 
 /** The month a date falls in, "YYYY-MM". */
@@ -87,7 +90,11 @@ export function collectCalendarTodos({
   }
   add(currentDate, fromList(todos));
   for (const todo of scheduledTodos) {
-    add(todo.date, [{ id: todo.id, title: todo.title, completed: false, scheduled: true }]);
+    const entry: CalendarTodo = {
+      id: todo.id, title: todo.title, completed: false, scheduled: true,
+      ...(todo.repeat ? { repeat: todo.repeat } : {}),
+    };
+    add(nextScheduledDate(todo), [entry]);
   }
   return days;
 }

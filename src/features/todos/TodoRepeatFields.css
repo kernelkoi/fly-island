@@ -1,0 +1,177 @@
+/* A small card listing the repeat rule: kind, interval, and weekly/monthly details. */
+.todo-repeat-fields {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.todo-repeat-fields__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-white-a06);
+  border-radius: var(--radius-pill);
+}
+
+.todo-repeat-fields__kind {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.todo-repeat-fields__kind:hover {
+  color: var(--text-1);
+}
+
+.todo-repeat-fields__kind--on {
+  color: var(--text-1);
+  background: var(--color-white-a12);
+}
+
+.todo-repeat-fields__kind:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.todo-repeat-fields__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.todo-repeat-fields__row .number-stepper {
+  flex: 0 0 auto;
+}
+
+.todo-repeat-fields__row .todo-repeat-start {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 6px;
+  color: var(--text-1);
+  background: var(--color-white-a06);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color-scheme: var(--color-scheme);
+  outline: none;
+}
+
+.todo-repeat-fields__row .todo-repeat-start:invalid {
+  outline: 2px solid #e35d5d;
+  outline-offset: 1px;
+}
+
+.todo-repeat-fields__row .todo-repeat-start:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.todo-repeat-fields__row .todo-repeat-fields__today {
+  padding: 1px 8px;
+  color: var(--text-2);
+  background: var(--color-white-a06);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.todo-repeat-fields__row .todo-repeat-fields__today:hover:not(:disabled) {
+  color: var(--text-1);
+  background: var(--color-white-a12);
+}
+
+.todo-repeat-fields__row .todo-repeat-fields__today:disabled {
+  color: var(--text-placeholder);
+  cursor: default;
+}
+
+.todo-repeat-fields__error {
+  color: #e35d5d;
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 500;
+}
+
+.todo-repeat-fields__more {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--color-accent);
+  background: none;
+  border: 0;
+  font-family: var(--font-ui);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.todo-repeat-fields__more:hover {
+  color: var(--todo-scheduled-color, var(--text-1));
+}
+
+.todo-repeat-fields__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.todo-repeat-fields__day {
+  height: 26px;
+  padding: 0;
+  color: var(--text-2);
+  background: var(--color-white-a06);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.todo-repeat-fields__day:hover {
+  color: var(--text-1);
+  background: var(--color-white-a10);
+}
+
+.todo-repeat-fields__day--on {
+  color: var(--color-black, #000);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.todo-repeat-fields__day--on:hover {
+  color: var(--color-black, #000);
+  background: var(--color-accent);
+}
+
+.todo-repeat-fields__day:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.todo-repeat-fields__preview {
+  padding-top: 2px;
+  color: var(--text-2);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 500;
+  white-space: nowrap;
+}

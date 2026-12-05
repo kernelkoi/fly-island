@@ -13,6 +13,7 @@ import { useNativeLayout } from "./useNativeLayout";
 import { useSettingsPositionReset } from "./useSettingsPositionReset";
 import type { IslandMode, NativeGlassState } from "./types";
 import { isIslandPickerOpen } from "../../lib/islandPicker";
+import { isEditingText } from "./useHoverExpand";
 
 type IslandWindowOptions = {
   mode: IslandMode;
@@ -201,6 +202,7 @@ export function useIslandWindow({
         window.clearTimeout(focusLossTimer);
         if (focused || mode !== "expanded" || isIslandPickerOpen()) return;
         if (settings.expandTrigger !== "hover") {
+          if (isEditingText()) return;
           onCollapse("focus_lost");
           return;
         }

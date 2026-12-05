@@ -19,13 +19,53 @@ export type NotebookText = {
   clearDate: string;
   dateToday: string;
   dateTomorrow: string;
+  scheduleSaved: (when: string) => string;
+  viewSchedule: string;
+  editScheduled: (title: string) => string;
+  saveScheduleEdit: string;
+  cancelScheduleEdit: string;
   reminderTime: string;
   reminderDue: (titles: string) => string;
+  repeatKind: string;
+  repeatOff: string;
+  repeatDaily: string;
+  repeatWeekly: string;
+  repeatMonthly: string;
+  repeatEvery: string;
+  repeatDays: string;
+  repeatWeeks: string;
+  repeatMonths: string;
+  repeatMonthDay: string;
+  repeatWeekdayGroup: string;
+  repeatWeekdays: string[];
+  repeatSummaryDaily: (interval: number) => string;
+  repeatSummaryWeekly: (interval: number, days: string) => string;
+  repeatSummaryMonthly: (interval: number, day: number) => string;
+  /** The next occurrence label, e.g. "下次 明天" / "next tomorrow". */
+  repeatNext: (when: string) => string;
+  /** The picker's confirm button for turning a plain todo into a recurring one. */
+  repeatApply: string;
+  /** The first day a series starts; edited from the compact Today picker. */
+  repeatStart: string;
+  /** Shown when the start date in the compact Today picker is invalid. */
+  repeatStartInvalid: string;
+  /** The compact picker's link to the full interval/weekday controls. */
+  repeatMoreOptions: string;
+  /** The picker's cancel button: discard the draft and close. */
+  repeatCancel: string;
+  /** Shown when stopping a series keeps the next one-off, e.g. "Kept as a one-off: Mon, Dec 7". */
+  repeatStopRetained: (when: string) => string;
   upcomingTab: string;
   showUpcoming: (count: number) => string;
   scheduledCount: (count: number) => string;
   noScheduled: string;
   deleteScheduled: (title: string) => string;
+  /** Delete a whole recurring series from the calendar. */
+  deleteSeries: (title: string) => string;
+  /** Short visible label on the calendar's series delete button. */
+  deleteSeriesLabel: string;
+  /** Short visible label on the calendar's one-off delete button. */
+  deleteScheduledLabel: string;
   dayToday: string;
   dayYesterday: string;
   dayTomorrow: string;
@@ -66,13 +106,43 @@ export const zhCN: NotebookText = {
   clearDate: "清除日期",
   dateToday: "今天",
   dateTomorrow: "明天",
+  scheduleSaved: (when) => `已安排到 ${when}`,
+  viewSchedule: "查看",
+  editScheduled: (title) => `编辑安排：${title}`,
+  saveScheduleEdit: "保存",
+  cancelScheduleEdit: "取消",
   reminderTime: "提醒时间（可选）",
   reminderDue: (titles) => `待办提醒：${titles}`,
+  repeatKind: "循环",
+  repeatOff: "不循环",
+  repeatDaily: "每天",
+  repeatWeekly: "每周",
+  repeatMonthly: "每月",
+  repeatEvery: "每",
+  repeatDays: "天",
+  repeatWeeks: "周",
+  repeatMonths: "个月",
+  repeatMonthDay: "每月这一天",
+  repeatWeekdayGroup: "重复的星期几",
+  repeatWeekdays: ["日", "一", "二", "三", "四", "五", "六"],
+  repeatSummaryDaily: (interval) => `每${interval}天`,
+  repeatSummaryWeekly: (interval, days) => `每${interval}周（周${days}）`,
+  repeatSummaryMonthly: (interval, day) => `每${interval}个月第${day}天`,
+  repeatNext: (when) => `下次 ${when}`,
+  repeatApply: "应用",
+  repeatStart: "开始日期",
+  repeatStartInvalid: "开始日期不能早于今天",
+  repeatMoreOptions: "更多选项",
+  repeatCancel: "取消",
+  repeatStopRetained: (when) => `保留为一次性待办：${when}`,
   upcomingTab: "已安排",
   showUpcoming: (count) => `查看 ${count} 项已安排的待办`,
   scheduledCount: (count) => `${count} 项已安排`,
   noScheduled: "以后还没有安排",
   deleteScheduled: (title) => `删除已安排的待办：${title}`,
+  deleteSeries: (title) => `删除整个循环：${title}`,
+  deleteSeriesLabel: "删除整个循环",
+  deleteScheduledLabel: "删除",
   dayToday: "今天",
   dayYesterday: "昨天",
   dayTomorrow: "明天",
@@ -109,13 +179,43 @@ export const en: NotebookText = {
   clearDate: "Clear date",
   dateToday: "Today",
   dateTomorrow: "Tomorrow",
+  scheduleSaved: (when) => `Scheduled for ${when}`,
+  viewSchedule: "View",
+  editScheduled: (title) => `Edit schedule for ${title}`,
+  saveScheduleEdit: "Save",
+  cancelScheduleEdit: "Cancel",
   reminderTime: "Reminder time (optional)",
   reminderDue: (titles) => `Task reminder: ${titles}`,
+  repeatKind: "Repeat",
+  repeatOff: "Never",
+  repeatDaily: "Daily",
+  repeatWeekly: "Weekly",
+  repeatMonthly: "Monthly",
+  repeatEvery: "Every",
+  repeatDays: "days",
+  repeatWeeks: "weeks",
+  repeatMonths: "months",
+  repeatMonthDay: "day of the month",
+  repeatWeekdayGroup: "Repeat on weekdays",
+  repeatWeekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  repeatSummaryDaily: (interval) => `every ${interval} ${interval === 1 ? "day" : "days"}`,
+  repeatSummaryWeekly: (interval, days) => `every ${interval} ${interval === 1 ? "week" : "weeks"} on ${days}`,
+  repeatSummaryMonthly: (interval, day) => `every ${interval} ${interval === 1 ? "month" : "months"} on day ${day}`,
+  repeatNext: (when) => `next ${when}`,
+  repeatApply: "Apply",
+  repeatStart: "Start date",
+  repeatStartInvalid: "Start date must be today or later",
+  repeatMoreOptions: "More options",
+  repeatCancel: "Cancel",
+  repeatStopRetained: (when) => `Kept as a one-off: ${when}`,
   upcomingTab: "Upcoming",
   showUpcoming: (count) => `Show ${count} scheduled ${count === 1 ? "task" : "tasks"}`,
   scheduledCount: (count) => `${count} scheduled`,
   noScheduled: "Nothing scheduled for later",
   deleteScheduled: (title) => `Delete scheduled task: ${title}`,
+  deleteSeries: (title) => `Delete repeating series: ${title}`,
+  deleteSeriesLabel: "Delete series",
+  deleteScheduledLabel: "Delete",
   dayToday: "Today",
   dayYesterday: "Yesterday",
   dayTomorrow: "Tomorrow",

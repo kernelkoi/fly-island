@@ -128,6 +128,11 @@ test("scheduled dates are real days and step across months", async () => {
   assert.equal(isDateString("2026-02-30"), false);
   assert.equal(isDateString("2026-1-5"), false);
   assert.equal(isDateString(20261105), false);
+  assert.equal(isDateString("1899-12-31"), true);
+  assert.equal(isDateString("1900-01-01"), true);
+  assert.equal(isDateString("2100-12-31"), true);
+  assert.equal(isDateString("2101-01-01"), true);
+  assert.equal(isDateString("41414-05-31"), false);
   assert.equal(addDays("2026-11-30", 1), "2026-12-01");
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
 });

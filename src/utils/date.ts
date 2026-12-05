@@ -27,3 +27,10 @@ export function getDisplayDateParts(date: string, t: { localeTag: string }) {
     weekday: hasValidDate ? weekdayFormatter.format(parsedDate) : "",
   };
 }
+
+/** The local date `days` after `date` (YYYY-MM-DD), across months and DST changes. */
+export function addDays(date: string, days: number) {
+  const next = new Date(`${date}T12:00:00`);
+  next.setDate(next.getDate() + days);
+  return getLocalDateString(next);
+}

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { getLocalDateString } from "../../utils/date";
 import { getTodoSignature } from "./markdown";
-import { clearLastSavedSignature, createTodoId, loadLastSavedSignature, saveLastSavedSignature } from "./storage";
+import { isGeneratedOccurrence } from "./schedule";
+import { clearLastSavedSignature, createTodoId, loadLastSavedSignature, loadScheduledTodos, saveLastSavedSignature } from "./storage";
 import type { TodoItem } from "./types";
 
 type TodoRolloverOptions = {
@@ -16,7 +17,7 @@ type TodoRolloverOptions = {
   saveTodosToDisk: (date: string, todoList: TodoItem[], nextDailyNote: string) => Promise<unknown>;
   upsertArchive: (date: string, todoList: TodoItem[], nextDailyNote: string, savedToDisk: boolean) => void;
   /** Resets the day's state to the new date with the carried-over todos. */
-  onStartDay: (nextDate: string, carriedTodos: TodoItem[]) => void;
+  onStartDay: (nextDate: string, carry: (todos: TodoItem[]) => TodoItem[]) => Promise<TodoItem[] | undefined>;
 };
 
 /**
@@ -41,16 +42,6 @@ export function useTodoRollover({
     async (nextDate: string) => {
       const signature = getTodoSignature(currentTodoDate, todos, dailyNote);
       const lastSavedSignature = loadLastSavedSignature();
-      const carryOverCreatedAt = Date.now();
-      const carriedTodos = todos
-        .filter((todo) => !todo.completed && (carryOverIncompleteTodos || timerTodoIds.includes(todo.id)))
-        .map((todo, index) => ({
-          ...todo,
-          id: timerTodoIds.includes(todo.id) ? todo.id : createTodoId(),
-          completed: false,
-          createdAt: carryOverCreatedAt + index,
-        }));
-
       if (
         fileSyncEnabled || ((todos.length > 0 || dailyNote.trim()) && signature !== lastSavedSignature)
       ) {
@@ -70,7 +61,21 @@ export function useTodoRollover({
         }
       }
 
-      onStartDay(nextDate, carriedTodos);
+      const carriedTodos = await onStartDay(nextDate, (latest) => {
+        const createdAt = Date.now();
+        const activeSeries = new Set(loadScheduledTodos().filter((todo) => todo.repeat).map((todo) => todo.id));
+        return latest
+          .filter((todo) => !todo.completed && (timerTodoIds.includes(todo.id) || (
+            carryOverIncompleteTodos && !isGeneratedOccurrence(todo) && !activeSeries.has(todo.recurrence?.id ?? "")
+          )))
+          .map((todo, index) => ({
+            ...todo,
+            id: timerTodoIds.includes(todo.id) ? todo.id : createTodoId(),
+            completed: false,
+            createdAt: createdAt + index,
+          }));
+      });
+      if (!carriedTodos) return;
 
       if (carriedTodos.length > 0) {
         clearLastSavedSignature();

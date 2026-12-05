@@ -64,6 +64,9 @@ try {
     expected.set(MUSIC_PAGE_STYLE_MIGRATION_KEY, "1");
     await initializeFirstLaunchDefaults(true);
     check(sorted(values) === sorted(expected), `existing profile only gets the music style migration: ${entries[0][0]}`);
+    const afterMigration = JSON.stringify([...values]);
+    await initializeFirstLaunchDefaults(true);
+    check(JSON.stringify([...values]) === afterMigration, `migrated profile stays unchanged on restart: ${entries[0][0]}`);
   }
   check(loadSettings().todoTimerEnabled === false, "old missing timer field retains compatibility default");
   document.documentElement.dataset.testResult = "passed";

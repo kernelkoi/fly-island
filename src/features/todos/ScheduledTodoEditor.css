@@ -1,0 +1,53 @@
+.scheduled-todo-editor {
+  display: grid;
+  gap: var(--space-xs);
+  padding: 6px 8px;
+  background: var(--color-white-a04);
+  border: 1px solid var(--color-white-a08);
+  border-radius: var(--corner-sm);
+}
+
+.scheduled-todo-editor__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.scheduled-todo-editor__title {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 5px;
+  color: var(--text-1);
+  background: var(--color-white-a06);
+  border: 0;
+  border-radius: var(--corner-xs);
+  font: inherit;
+}
+
+.scheduled-todo-editor__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.scheduled-todo-editor__actions > button:is(.scheduled-todo-editor__save, .scheduled-todo-editor__cancel) {
+  min-height: 24px;
+  padding: 1px 8px;
+  color: var(--text-1);
+  background: var(--color-white-a06);
+  border: 0;
+  border-radius: var(--corner-xs);
+  font: inherit;
+  font-size: calc(11px * var(--island-font-scale, 1));
+  cursor: pointer;
+}
+
+.scheduled-todo-editor__actions > .scheduled-todo-editor__cancel { margin-inline-start: auto; }
+.scheduled-todo-editor__actions > button.scheduled-todo-editor__save { color: var(--todo-scheduled-color); }
+.scheduled-todo-editor__actions > button:disabled { opacity: .5; cursor: default; }
+.scheduled-todo-editor__actions > button:not(:disabled):hover { background: var(--color-white-a10); }
+.scheduled-todo-editor__title:focus-visible,
+.scheduled-todo-editor__actions > button:focus-visible { outline: 2px solid var(--color-focus-ring); }

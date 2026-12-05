@@ -5,7 +5,10 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { TodoDatePicker } from "./TodoDatePicker";
 import { TodoListItem } from "./TodoListItem";
-import type { TodoItem } from "./types";
+import { TodoRepeatButton } from "./TodoRepeatButton";
+import { TodoScheduleReceipt } from "./TodoScheduleReceipt";
+import { firstOccurrence, type TodoRepeat } from "./recurrence";
+import type { ScheduledTodo, SetTodayTodoRepeat, TodoItem } from "./types";
 import type { TodoDuration, TodoDurations, TodoTimer } from "./timer";
 import { useTodoNotebookEditing } from "./useTodoNotebookEditing";
 import { useTodoListHeight } from "./useTodoListHeight";
@@ -25,17 +28,20 @@ export function TodoNotebookTasks({
   timerReminder = false,
   scheduledReminders = false,
   reminderTitles = [],
+  scheduledTodos = [],
   onListHeightChange,
   enableTodoReorder,
   scrollStartRows,
   onDraftChange,
   onDraftDateChange,
   onAddTodo,
+  onShowUpcoming,
   onToggleTodo,
   onUpdateTodo,
   onStartTodo,
   onDeleteTodo,
   onReorderTodo,
+  onSetTodoRepeat,
 }: {
   displayedTodos: TodoItem[];
   draft: string;
@@ -52,20 +58,25 @@ export function TodoNotebookTasks({
   timerReminder?: boolean;
   scheduledReminders?: boolean;
   reminderTitles?: string[];
+  scheduledTodos?: ScheduledTodo[];
   onListHeightChange?: (height: number) => void;
   enableTodoReorder: boolean;
   scrollStartRows: number;
   onDraftChange: (value: string) => void;
   onDraftDateChange: (date: string | null) => void;
-  onAddTodo: (time?: string) => void;
+  onAddTodo: (time?: string, repeat?: TodoRepeat | null) => ScheduledTodo | void;
+  onShowUpcoming?: () => void;
   onToggleTodo: (id: string) => void;
   onUpdateTodo: (id: string, title: string) => void;
   onStartTodo: (id: string, duration?: TodoDuration, remindMinutes?: number) => void;
   onDeleteTodo: (id: string) => void;
   onReorderTodo: (sourceId: string, index: number) => void;
+  onSetTodoRepeat?: SetTodayTodoRepeat;
 }) {
   const t = useTranslation();
   const [time, setTime] = useState("");
+  const [repeat, setRepeat] = useState<TodoRepeat | null>(null);
+  const [savedPlan, setSavedPlan] = useState<ScheduledTodo>();
   const listRef = useTodoListHeight(displayedTodos, onListHeightChange);
   const canReorderTodos = enableTodoReorder;
   const listClassName = [
@@ -74,7 +85,8 @@ export function TodoNotebookTasks({
   ]
     .filter(Boolean)
     .join(" ");
-  const inputPlaceholder = t.notebook.addTaskFor(draftDate && draftDate > currentDate ? draftDate : currentDate);
+  const composerDate = draftDate && draftDate > currentDate ? draftDate : currentDate;
+  const inputPlaceholder = t.notebook.addTaskFor(composerDate);
   const {
     editingTodoId,
     todoTitleDraft,
@@ -88,6 +100,12 @@ export function TodoNotebookTasks({
     ? previewOrder.flatMap((id) => displayedTodos.filter((todo) => todo.id === id))
     : displayedTodos;
   useTodoReorderMotion(listRef, orderedTodos, draggedTodoId);
+  const submitDraft = () => {
+    if (!draft.trim()) return;
+    setSavedPlan(onAddTodo(scheduledReminders ? time : undefined, repeat) || undefined);
+    setTime("");
+    setRepeat(null);
+  };
 
 
   return (
@@ -96,8 +114,7 @@ export function TodoNotebookTasks({
         className="todo-form todo-form--dated"
         onSubmit={(event) => {
           event.preventDefault();
-          onAddTodo(scheduledReminders ? time : undefined);
-          setTime("");
+          submitDraft();
         }}
       >
         <button type="submit" className="todo-form__submit" aria-label={t.notebook.addTodo}>
@@ -110,12 +127,21 @@ export function TodoNotebookTasks({
           onChange={(event) => onDraftChange(event.currentTarget.value)}
         />
         <TodoDatePicker value={draftDate} today={currentDate} disabled={false} onChange={onDraftDateChange} />
+        <TodoRepeatButton
+          repeat={repeat}
+          defaultDate={composerDate}
+          onChange={setRepeat}
+          previewDate={repeat ? firstOccurrence(composerDate, repeat) : undefined}
+        />
         {scheduledReminders && <input type="time" className="todo-reminder-time"
           aria-label={t.notebook.reminderTime} title={t.notebook.reminderTime}
           value={time} onChange={(event) => setTime(event.currentTarget.value)} />}
       </form>
-      {scheduledReminders && reminderTitles.length > 0 && <div className="todo-reminder-banner" role="status">
-        {t.notebook.reminderDue(reminderTitles.join(t.localeTag.startsWith("zh") || t.localeTag.startsWith("ja") ? "、" : ", "))}
+      {(savedPlan && onShowUpcoming || scheduledReminders && reminderTitles.length > 0) && <div className="todo-notebook__status">
+        {savedPlan && onShowUpcoming && <TodoScheduleReceipt todo={savedPlan} today={currentDate} onView={onShowUpcoming} />}
+        {scheduledReminders && reminderTitles.length > 0 && <div className="todo-reminder-banner" role="status">
+          {t.notebook.reminderDue(reminderTitles.join(t.localeTag.startsWith("zh") || t.localeTag.startsWith("ja") ? "、" : ", "))}
+        </div>}
       </div>}
       <div ref={listRef} className={listClassName} role="list">
         {displayedTodos.length === 0 ? (
@@ -146,6 +172,8 @@ export function TodoNotebookTasks({
               onStart={onStartTodo}
               onDelete={onDeleteTodo}
               onDragStart={startTodoDrag}
+              schedule={todo.recurrence ? scheduledTodos.find((plan) => plan.id === todo.recurrence?.id) : undefined}
+              onSetTodoRepeat={onSetTodoRepeat}
             />
           ))
         )}

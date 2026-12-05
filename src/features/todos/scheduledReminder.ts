@@ -11,8 +11,17 @@ export function reminderAt(date: string, time: string | undefined): number | und
   return normalizeReminderAt(new Date(`${date}T${time}:00`).getTime()).remindAt;
 }
 
-export function pendingReminders(todos: TodoItem[], fired: ReadonlySet<string>) {
-  return todos.flatMap((todo) => !todo.completed && todo.remindAt !== undefined && !fired.has(todo.id)
+export function pendingReminders(todos: TodoItem[], fired?: ReadonlySet<string>) {
+  return todos.flatMap((todo) => !todo.completed && todo.remindAt !== undefined && !fired?.has(todo.id)
     ? [{ id: todo.id, title: todo.title, at: todo.remindAt }]
     : []);
+}
+
+export function takeDueReminders(todos: TodoItem[], now: number) {
+  const due = pendingReminders(todos).filter((todo) => todo.at <= now);
+  const ids = new Set(due.map(({ id }) => id));
+  return {
+    titles: due.map(({ title }) => title),
+    todos: ids.size ? todos.map((todo) => ids.has(todo.id) ? { ...todo, remindAt: undefined } : todo) : todos,
+  };
 }

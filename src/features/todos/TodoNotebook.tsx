@@ -5,7 +5,8 @@ import { TodoCalendar } from "./TodoCalendar";
 import { ScheduledTodoList } from "./ScheduledTodoList";
 import { TodoNotebookTasks } from "./TodoNotebookTasks";
 import { TodoNotebookTopline } from "./TodoNotebookTopline";
-import type { ScheduledTodo, TodoArchive, TodoItem, TodoPageMode } from "./types";
+import type { TodoRepeat } from "./recurrence";
+import type { ScheduledTodo, ScheduledTodoEdit, SetTodayTodoRepeat, TodoArchive, TodoItem, TodoPageMode } from "./types";
 import type { TodoDuration, TodoDurations, TodoTimer } from "./timer";
 import { withoutUpdateTodo } from "./updateTodo";
 import "./TodoNotebook.css";
@@ -39,6 +40,7 @@ export function TodoNotebook({
   onShowCalendar,
   onAddTodoForDay,
   onDeleteScheduledTodo,
+  onUpdateScheduledTodo,
   onToggleTodo,
   onUpdateTodo,
   onStartTodo,
@@ -47,6 +49,7 @@ export function TodoNotebook({
   onShowDaily,
   onShowToday,
   onDailyNoteChange,
+  onSetTodoRepeat,
 }: {
   todos: TodoItem[];
   dailyNote: string;
@@ -74,12 +77,13 @@ export function TodoNotebook({
   scheduledTodos: ScheduledTodo[];
   onDraftChange: (value: string) => void;
   onDraftDateChange: (date: string | null) => void;
-  onAddTodo: (time?: string) => void;
+  onAddTodo: (time?: string, repeat?: TodoRepeat | null) => ScheduledTodo | void;
   onShowUpcoming: () => void;
   onShowCalendar: () => void;
   /** Adds to today's list, or schedules for a later day. */
-  onAddTodoForDay: (title: string, date: string, time?: string) => void;
+  onAddTodoForDay: (title: string, date: string, time?: string, repeat?: TodoRepeat | null) => ScheduledTodo | void;
   onDeleteScheduledTodo: (id: string) => void;
+  onUpdateScheduledTodo: (id: string, edit: ScheduledTodoEdit) => void;
   onToggleTodo: (id: string) => void;
   onUpdateTodo: (id: string, title: string) => void;
   onStartTodo: (id: string, duration?: TodoDuration, remindMinutes?: number) => void;
@@ -88,10 +92,13 @@ export function TodoNotebook({
   onShowDaily: () => void;
   onShowToday: () => void;
   onDailyNoteChange: (value: string) => void;
+  onSetTodoRepeat?: SetTodayTodoRepeat;
 }) {
   const t = useTranslation();
   const calendarTodos = useMemo(
-    () => pageMode === "calendar" ? collectCalendarTodos({ archives, todos, currentDate, scheduledTodos }) : null,
+    () => pageMode === "calendar" ? collectCalendarTodos({
+      archives, todos, currentDate, scheduledTodos,
+    }) : null,
     [archives, currentDate, pageMode, scheduledTodos, todos],
   );
   const tasks = withoutUpdateTodo(todos);
@@ -125,17 +132,20 @@ export function TodoNotebook({
           timerReminder={timerReminder}
           scheduledReminders={scheduledReminders}
           reminderTitles={reminderTitles}
+          scheduledTodos={scheduledTodos}
           onListHeightChange={onListHeightChange}
           enableTodoReorder={enableTodoReorder}
           scrollStartRows={scrollStartRows}
           onDraftChange={onDraftChange}
           onDraftDateChange={onDraftDateChange}
           onAddTodo={onAddTodo}
+          onShowUpcoming={onShowUpcoming}
           onToggleTodo={onToggleTodo}
           onUpdateTodo={onUpdateTodo}
           onStartTodo={onStartTodo}
           onDeleteTodo={onDeleteTodo}
           onReorderTodo={onReorderTodo}
+          onSetTodoRepeat={onSetTodoRepeat}
         />
       )}
 
@@ -149,13 +159,21 @@ export function TodoNotebook({
           onChange={(event) => onDailyNoteChange(event.currentTarget.value)}
         />
       ) : pageMode === "upcoming" ? (
-        <ScheduledTodoList todos={scheduledTodos} onDelete={onDeleteScheduledTodo} showReminders={scheduledReminders} />
+        <ScheduledTodoList
+          todos={scheduledTodos}
+          today={currentDate}
+          todayItems={todos}
+          onDelete={onDeleteScheduledTodo}
+          onUpdate={onUpdateScheduledTodo}
+          showReminders={scheduledReminders}
+        />
       ) : calendarTodos ? (
         <TodoCalendar
           today={currentDate}
           dayTodos={calendarTodos}
           scheduledReminders={scheduledReminders}
           onAddTodoForDay={onAddTodoForDay}
+          onShowUpcoming={onShowUpcoming}
           onDeleteScheduled={onDeleteScheduledTodo}
         />
       ) : null}

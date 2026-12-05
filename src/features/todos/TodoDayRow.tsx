@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Repeat } from "lucide-react";
 import "./TodoDayRow.css";
 
 /** One todo on the selected calendar day, with its completion mark and contextual action. */
@@ -7,12 +7,15 @@ export function TodoDayRow({
   title,
   completed,
   scheduled = false,
+  recurring = false,
   action,
 }: {
   title: string;
   completed: boolean;
   /** Planned for a later day; drawn in the scheduled colour. */
   scheduled?: boolean;
+  /** Part of a recurring series; marks the row so deleting it reads as a whole series. */
+  recurring?: boolean;
   action?: ReactNode;
 }) {
   const className = ["todo-day-row", completed ? "todo-day-row--done" : "", scheduled ? "todo-day-row--scheduled" : ""]
@@ -23,7 +26,10 @@ export function TodoDayRow({
       <span className="todo-day-row__mark" aria-hidden="true">
         {completed && <Check size={10} strokeWidth={3} />}
       </span>
-      <span className="todo-day-row__title">{title}</span>
+      <span className="todo-day-row__title">
+        {recurring && <Repeat size={11} strokeWidth={2.2} aria-hidden="true" className="todo-day-row__repeat" />}
+        {title}
+      </span>
       {action && <span className="todo-day-row__action">{action}</span>}
     </div>
   );

@@ -1,5 +1,16 @@
-.todo-notebook--upcoming {
+.todo-notebook.todo-notebook--upcoming {
   grid-template-rows: auto minmax(0, 1fr);
+}
+
+.scheduled-list-panel {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.scheduled-list-panel:has(> .scheduled-todo-editor) {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-md);
 }
 
 .scheduled-list {
@@ -19,10 +30,9 @@
 
 .scheduled-list__item {
   min-height: 32px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 26px;
+  display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-sm);
   padding: 3px 4px 3px 10px;
   background: var(--color-white-a04);
   border: 1px solid var(--color-white-a08);
@@ -30,14 +40,46 @@
   corner-shape: var(--corner-shape);
 }
 
-.scheduled-list__item > span {
-  overflow-wrap: anywhere;
+.scheduled-list__edit {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 2px 0;
   color: var(--text-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--corner-xs);
+  font: inherit;
   font-size: calc(13px * var(--island-font-scale, 1));
   font-weight: 600;
+  text-align: start;
+  cursor: pointer;
 }
 
-.scheduled-list__item > button {
+.scheduled-list__edit span { min-width: 0; overflow-wrap: anywhere; }
+.scheduled-list__edit svg { flex: 0 0 auto; color: var(--text-3); }
+.scheduled-list__edit:hover svg { color: var(--text-1); }
+.scheduled-list__edit:focus-visible { outline: 2px solid var(--color-focus-ring); }
+
+.scheduled-list__item > time {
+  flex: 0 0 auto;
+  color: var(--text-2);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.scheduled-list__repeat {
+  min-width: 0;
+  max-width: 38%;
+  color: var(--todo-scheduled-color);
+  overflow-wrap: anywhere;
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+
+.scheduled-list__delete {
+  flex: 0 0 auto;
   width: 26px;
   height: 26px;
   display: inline-grid;
@@ -50,12 +92,12 @@
   cursor: pointer;
 }
 
-.scheduled-list__item > button:hover {
+.scheduled-list__delete:hover {
   color: var(--color-danger);
   background: var(--color-white-a08);
 }
 
-.scheduled-list__item > button:focus-visible {
+.scheduled-list__delete:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;
 }

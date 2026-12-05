@@ -4,6 +4,10 @@ import { useLocale, useTranslation } from "../../i18n";
 import { dayDots, dayHeading, getMonthGrid, monthOf, shiftMonth, type CalendarTodo } from "./calendar";
 import { TodoDayDetail } from "./TodoDayDetail";
 import { TodoDayRow } from "./TodoDayRow";
+import { firstOccurrence, type TodoRepeat } from "./recurrence";
+import { TodoRepeatButton } from "./TodoRepeatButton";
+import { TodoScheduleReceipt } from "./TodoScheduleReceipt";
+import type { ScheduledTodo } from "./types";
 import "./TodoCalendar.css";
 import { useNativePlugins } from "../plugins/native";
 import { calendarMarkOn } from "./calendar-marks";
@@ -15,12 +19,14 @@ export function TodoCalendar({
   dayTodos,
   scheduledReminders = false,
   onAddTodoForDay,
+  onShowUpcoming,
   onDeleteScheduled,
 }: {
   today: string;
   dayTodos: Map<string, CalendarTodo[]>;
   scheduledReminders?: boolean;
-  onAddTodoForDay: (title: string, date: string, time?: string) => void;
+  onAddTodoForDay: (title: string, date: string, time?: string, repeat?: TodoRepeat | null) => ScheduledTodo | void;
+  onShowUpcoming: () => void;
   onDeleteScheduled: (id: string) => void;
 }) {
   const t = useTranslation();
@@ -29,6 +35,8 @@ export function TodoCalendar({
   const [selected, setSelected] = useState(today);
   const [draft, setDraft] = useState("");
   const [time, setTime] = useState("");
+  const [repeat, setRepeat] = useState<TodoRepeat | null>(null);
+  const [savedPlan, setSavedPlan] = useState<ScheduledTodo>();
   const grid = useMemo(() => getMonthGrid(month), [month]);
   const formats = useMemo(() => ({
     month: new Intl.DateTimeFormat(t.localeTag, { year: "numeric", month: "short" }),
@@ -47,14 +55,14 @@ export function TodoCalendar({
     setMonth(monthOf(date));
     if (date === selected) return;
     setSelected(date);
-    setDraft("");
-    setTime("");
+    setSavedPlan(undefined);
   };
   const add = () => {
     if (!draft.trim()) return;
-    onAddTodoForDay(draft, selected, scheduledReminders ? time : undefined);
+    setSavedPlan(onAddTodoForDay(draft, selected, scheduledReminders ? time : undefined, repeat) || undefined);
     setDraft("");
     setTime("");
+    setRepeat(null);
   };
 
   return (
@@ -131,7 +139,7 @@ export function TodoCalendar({
         summary={selectedTodos.length > 0 ? t.notebook.doneOf(
           selectedTodos.filter((todo) => todo.completed).length, selectedTodos.length,
         ) : undefined}
-        composer={canAdd && (
+        composer={canAdd && <>
           <form className="todo-calendar__add" onSubmit={(event) => { event.preventDefault(); add(); }}>
             <button type="submit" className="todo-form__submit" aria-label={t.notebook.addTodo}>
               <Plus size={13} strokeWidth={2.4} aria-hidden="true" />
@@ -149,11 +157,14 @@ export function TodoCalendar({
                 }
               }}
             />
+            <TodoRepeatButton repeat={repeat} defaultDate={selected} onChange={setRepeat}
+              previewDate={repeat ? firstOccurrence(selected, repeat) : undefined} />
             {scheduledReminders && <input type="time" className="todo-reminder-time"
               aria-label={t.notebook.reminderTime} title={t.notebook.reminderTime}
               value={time} onChange={(event) => setTime(event.currentTarget.value)} />}
           </form>
-        )}
+          {savedPlan && <TodoScheduleReceipt todo={savedPlan} today={today} onView={onShowUpcoming} />}
+        </>}
       >
         {selectedTodos.map((todo) => {
           const moved = openToday.has(todo.title.trim());
@@ -163,15 +174,22 @@ export function TodoCalendar({
               title={todo.title}
               completed={todo.completed}
               scheduled={todo.scheduled}
+              recurring={Boolean(todo.repeat)}
               action={todo.scheduled ? (
-                <button
-                  className="todo-day-row__button todo-day-row__button--danger"
-                  type="button"
-                  aria-label={t.notebook.deleteScheduled(todo.title)}
-                  onClick={() => onDeleteScheduled(todo.id)}
-                >
-                  <Trash2 size={12} strokeWidth={2.2} aria-hidden="true" />
-                </button>
+                <>
+                  <button
+                    className="todo-day-row__button todo-day-row__button--danger"
+                    type="button"
+                    aria-label={todo.repeat ? t.notebook.deleteSeries(todo.title) : t.notebook.deleteScheduled(todo.title)}
+                    title={todo.repeat ? t.notebook.deleteSeries(todo.title) : undefined}
+                    onClick={() => onDeleteScheduled(todo.id)}
+                  >
+                    <Trash2 size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <span className="todo-day-row__button-label">
+                      {todo.repeat ? t.notebook.deleteSeriesLabel : t.notebook.deleteScheduledLabel}
+                    </span>
+                  </button>
+                </>
               ) : !canAdd && !todo.completed && (
                 <button
                   className="todo-day-row__button"

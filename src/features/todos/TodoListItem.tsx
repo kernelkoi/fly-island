@@ -8,7 +8,12 @@ import { UpdateTodoAction } from "./UpdateTodoAction";
 import { TodoTitleEditor } from "./TodoTitleEditor";
 import { TodoStartControl } from "./TodoStartControl";
 import { TodoTimerActions } from "./TodoTimerActions";
+import { TodoRepeatButton } from "./TodoRepeatButton";
+import { nextScheduledDate, stoppedSeriesDate } from "./schedule";
+import { dayHeading } from "./calendar";
+import { getLocalDateString } from "../../utils/date";
 import { isTodoTimerEndingSoon, todoMinutes, type TodoDuration, type TodoDurations, type TodoTimer } from "./timer";
+import type { ScheduledTodo, SetTodayTodoRepeat } from "./types";
 import "./TodoListItem.css";
 
 export function TodoListItem({
@@ -32,6 +37,8 @@ export function TodoListItem({
   onStart,
   onDelete,
   onDragStart,
+  schedule,
+  onSetTodoRepeat,
 }: {
   todo: TodoItem;
   isTodayMode: boolean;
@@ -54,11 +61,20 @@ export function TodoListItem({
   onStart: (id: string, duration?: TodoDuration, remindMinutes?: number) => void;
   onDelete: (id: string) => void;
   onDragStart: (event: ReactPointerEvent<HTMLButtonElement>, todoId: string) => void;
+  schedule?: ScheduledTodo;
+  onSetTodoRepeat?: SetTodayTodoRepeat;
 }) {
   const t = useTranslation();
   const titleLineCount = getTodoTitleLineCount(todo.title);
   const startButton = useRef<HTMLButtonElement>(null);
   const activeTimer = todoTimerEnabled && isActive ? timer : null;
+  const repeat = schedule?.repeat ?? null;
+  const today = getLocalDateString();
+  const nextHint = schedule && todo.completed && repeat
+    ? t.notebook.repeatNext(dayHeading(nextScheduledDate(schedule), today, t.notebook))
+    : null;
+  const stopDate = schedule ? stoppedSeriesDate(schedule, today) : undefined;
+  const showsRepeat = Boolean(isTodayMode && onSetTodoRepeat && !isUpdateTodo(todo));
 
   return (
     <div
@@ -70,6 +86,7 @@ export function TodoListItem({
         canReorder ? "todo-item--reorderable" : "",
         isDragging ? "todo-item--dragging" : "",
         !isTodayMode ? "todo-item--readonly" : "",
+        showsRepeat ? "todo-item--recurring" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -94,25 +111,28 @@ export function TodoListItem({
       >
         {todo.completed && <Check size={14} strokeWidth={2.5} />}
       </button>
-      {isTodayMode && isEditing ? (
-        <TodoTitleEditor
-          value={titleDraft}
-          label={t.todo.editTitle}
-          onChange={onTitleDraftChange}
-          onCommit={onCommitEdit}
-          onCancel={onCancelEdit}
-        />
-      ) : isTodayMode ? (
-        <button
-          className="todo-title todo-title--editable"
-          type="button"
-          onClick={() => onStartEdit(todo)}
-        >
-          {todo.title}
-        </button>
-      ) : (
-        <span className="todo-title">{todo.title}</span>
-      )}
+      <div className="todo-item__title-cell">
+        {isTodayMode && isEditing ? (
+          <TodoTitleEditor
+            value={titleDraft}
+            label={t.todo.editTitle}
+            onChange={onTitleDraftChange}
+            onCommit={onCommitEdit}
+            onCancel={onCancelEdit}
+          />
+        ) : isTodayMode ? (
+          <button
+            className="todo-title todo-title--editable"
+            type="button"
+            onClick={() => onStartEdit(todo)}
+          >
+            {todo.title}
+          </button>
+        ) : (
+          <span className="todo-title">{todo.title}</span>
+        )}
+        {nextHint && <span className="todo-item__next" role="status">{nextHint}</span>}
+      </div>
       {isTodayMode && (
         <>
           {isUpdateTodo(todo) ? <UpdateTodoAction /> : <TodoStartControl
@@ -126,6 +146,16 @@ export function TodoListItem({
             onStart={onStart}
             onDurationChange={(minutes) => onDurationChange(todo.id, minutes)}
           />}
+          {showsRepeat && onSetTodoRepeat && (
+            <TodoRepeatButton
+              compact
+              repeat={repeat}
+              schedule={schedule}
+              defaultDate={today}
+              stopDate={stopDate}
+              onChange={(rule, startDate) => onSetTodoRepeat(todo.id, rule, startDate)}
+            />
+          )}
           <button
             className="todo-delete"
             type="button"

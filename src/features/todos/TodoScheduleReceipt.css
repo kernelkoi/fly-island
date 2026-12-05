@@ -1,0 +1,21 @@
+.todo-schedule-receipt {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--space-sm);
+  color: var(--text-2);
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+
+.todo-schedule-receipt button {
+  color: var(--todo-scheduled-color);
+  background: transparent;
+  border: 0;
+  border-radius: var(--corner-xs);
+  padding: 2px 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.todo-schedule-receipt button:hover { background: var(--color-white-a08); }
+.todo-schedule-receipt button:focus-visible { outline: 2px solid var(--color-focus-ring); }
