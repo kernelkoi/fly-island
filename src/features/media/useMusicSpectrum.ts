@@ -4,7 +4,15 @@ import { clamp } from "../../utils/number";
 import { listenAudioSpectrum, setAudioSpectrumActive } from "./api";
 
 const BARS = ".music-wave-button__bar";
-const WEIGHTS = [0.74, 0.94, 1.03, 0.86, 0.72];
+const REST_SCALE = 0.18;
+// Match the response of the low, middle and high bands without restarting a shared animation.
+const RESPONSE = [
+  { rise: 68, fall: 164 },
+  { rise: 54, fall: 148 },
+  { rise: 44, fall: 128 },
+  { rise: 76, fall: 178 },
+  { rise: 88, fall: 194 },
+];
 let activation = Promise.resolve();
 
 function activate(active: boolean) {
@@ -25,7 +33,14 @@ export function useMusicSpectrum(button: RefObject<HTMLButtonElement | null>, en
     let running = false;
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    const reset = () => bars.forEach((bar) => bar.style.removeProperty("--wave-scale"));
+    const targets: Array<number | undefined> = [];
+    const reset = () => {
+      targets.length = 0;
+      bars.forEach((bar) => {
+        bar.style.removeProperty("--wave-scale");
+        bar.style.removeProperty("--wave-duration");
+      });
+    };
     const sync = () => {
       const active = listening && !document.hidden && !motion.matches;
       if (running === active) return;
@@ -40,8 +55,14 @@ export function useMusicSpectrum(button: RefObject<HTMLButtonElement | null>, en
         return;
       }
       bars.forEach((bar, index) => {
-        const level = clamp(spectrum[index] ?? 0, 0, 1);
-        const scale = 0.18 + Math.pow(level, 0.85) * WEIGHTS[index];
+        const band = clamp(spectrum[index] ?? 0, 0, 1);
+        const scale = REST_SCALE + 1.72 * Math.pow(band, 0.58);
+        const previous = targets[index];
+        if (scale === previous || (previous !== undefined && scale > REST_SCALE && Math.abs(scale - previous) < 0.024)) return;
+        targets[index] = scale;
+        const response = RESPONSE[index];
+        const duration = scale < (previous ?? REST_SCALE) ? response.fall : response.rise;
+        bar.style.setProperty("--wave-duration", `${duration}ms`);
         bar.style.setProperty("--wave-scale", scale.toFixed(3));
       });
     }).then((dispose) => {

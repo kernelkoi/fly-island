@@ -9,7 +9,8 @@ import "./MusicWaveButton.css";
 
 const VOLUME_FEEDBACK_MS = 1000;
 const VOLUME_SYNC_LOCK_MS = 600;
-const REST_SCALES = [0.23, 0.40, 0.53, 0.39, 0.23];
+// A single output level can drive one indicator until the individual bands arrive.
+const FALLBACK_TRAVEL = [0, 0, 0.80, 0, 0];
 
 export function MusicWaveButton({
   isAvailable,
@@ -132,14 +133,13 @@ export function MusicWaveButton({
         onClick();
       }}
     >
-      {REST_SCALES.map((scale, index) => (
+      {FALLBACK_TRAVEL.map((travel, index) => (
         <span
           key={index}
           className="music-wave-button__bar"
           style={
             {
-              "--wave-rest": scale,
-              "--wave-fallback": (animating ? 0.18 + liftedPeak * scale * 1.40 : scale).toFixed(3),
+              "--wave-fallback": (0.18 + (animating ? liftedPeak * travel : 0)).toFixed(3),
             } as CSSProperties
           }
         />
