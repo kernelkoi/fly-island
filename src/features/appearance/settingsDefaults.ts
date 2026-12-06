@@ -1,6 +1,8 @@
 // Compatibility defaults: keep older profiles' missing fields and reset behaviour stable.
 import { DEFAULT_LYRICS_SETTINGS } from "../media/lyrics/lyricsSettings.ts";
 import { DEFAULT_BATTERY_PREFERENCES } from "../battery/preferences.ts";
+// Node loads this module in unit tests and cannot parse JSX, so the pure icon settings come direct.
+import { DEFAULT_TODO_ICON } from "../todos/icons/todoIconSettings.ts";
 import {
   DEFAULT_AGENT_VISIBLE_ROWS, DEFAULT_AUTO_TUCK_RETRACT_DELAY_MS, DEFAULT_CLIPBOARD_VISIBLE_ROWS, DEFAULT_HOVER_COLLAPSE_DELAY_MS,
   DEFAULT_HOVER_EXPAND_DELAY_MS, DEFAULT_ISLAND_CORNER_RADIUS, DEFAULT_MAX_PANEL_HEIGHT, DEFAULT_SHELF_ITEMS, DEFAULT_TASK_TEXT_COLOR,
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   collapsedAutoWidth: true,
   collapsedAutoWidthMin: 280,
   collapsedAutoWidthMax: 340,
+  collapsedLyricsWidth: null,
   collapsedWidth: COLLAPSED_WIDTH.default,
   collapsedHeight: COLLAPSED_HEIGHT.default,
   collapsedPadding: COLLAPSED_PADDING.default,
@@ -88,6 +91,9 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   showTitle: false,
   showCollapsedText: true,
   showIdleTodoCount: true,
+  todoIconStyle: DEFAULT_TODO_ICON,
+  customTodoIconSvg: "",
+  customTodoIconSvgs: [],
   idleText: "",
   todoPendingDisplay: "pendingCount",
   carryOverIncompleteTodos: true,
@@ -136,6 +142,8 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   ...DEFAULT_BATTERY_PREFERENCES,
   musicEnabled: true,
   musicWaveformPlayingOnly: false,
+  musicWaveColor: "",
+  musicPageStyle: "classic",
   agentStatusEnabled: true,
   agentTitleEnabled: true,
   collapsedPriority: [...COLLAPSED_ITEMS],
@@ -171,6 +179,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
 /** Owner's preferences (2026-11-27), seeded only into a completely new profile. */
 export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   ...DEFAULT_SETTINGS,
+  musicPageStyle: "vinyl",
   localFontFamily: "KaiTi",
   glassIntensity: 100,
   collapsedScale: 0.92,
@@ -182,7 +191,7 @@ export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   islandCornerRadius: 17,
   collapsedCornerRadius: 11,
   agentSessionGroup: "none",
-  agentQuotaSources: ["claudeCode", "codex", "dsh", "kimiCode", "zcode", "antigravity"],
+  agentQuotaSources: ["claudeCode", "codex", "dsh", "antigravity"],
   todoTimerEnabled: true,
   messageExpandMaxWidth: 560,
   messageExpandMaxHeight: 360,
@@ -195,7 +204,7 @@ export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   keepVisibleWhileLyrics: true,
   keepVisibleWhileTodoRunning: true,
   collapsedPriority: ["lyrics", "agent", "todo", "centeredClock"],
-  collapsedLayout: ["pulse", "text", "centeredClock", "music", "mail", "shelf", "clock", "weather", "agents", "battery", "offWorkCountdown", "dida365"],
+  collapsedLayout: ["pulse", "todoIcon", "text", "centeredClock", "music", "mail", "shelf", "clock", "weather", "agents", "battery", "offWorkCountdown", "dida365"],
   gameDoNotDisturb: false,
   clipboardVisibleRows: 6,
   todoVisibleRows: 6,

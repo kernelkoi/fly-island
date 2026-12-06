@@ -11,13 +11,13 @@ import { checkIslandTourPageButtons } from "./islandTourPageButtons";
 import { checkExpandedIslandGestures, dragIslandFrom } from "./islandTourGestures";
 import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
-import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape";
+import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape"; import { checkStructuralClip } from "./islandTourScrollGuard";
 import { checkCollapsedItemSwitch } from "./islandTourCollapsedItem"; import { checkIslandAutoWidth } from "./islandTourAutoWidth";
 import { checkMusicWaveform } from "./islandTourMusicWaveform";
 import { checkClassicShoulders, checkGlassShoulders, checkMaterial, checkTone } from "./islandTourTheme";
 import { prepareTourGlassBackdrop, runShoulderFixture } from "./islandTourShoulders";
 import { installTourPlugins, tourOffice } from "./islandTourOffice";
-import { TOUR_CLIPBOARD, TOUR_KIMI_USAGE, TOUR_LRC, TOUR_MAIL, TOUR_QQ_ITEMS, TOUR_SHELF, TOUR_TODOS, tourMediaState, tourSessions, type TourMedia } from "./islandTourMocks";
+import { TOUR_CLIPBOARD, TOUR_KIMI_USAGE, TOUR_LRC, TOUR_TRANSLATION, TOUR_MAIL, TOUR_QQ_ITEMS, TOUR_SHELF, TOUR_TODOS, tourMediaState, tourSessions, type TourMedia } from "./islandTourMocks";
 import { prepareBatteryTour, runBatteryTour, tourBattery } from "./islandTourBattery";
 const query = new URLSearchParams(location.search);
 const automated = query.has("test");
@@ -25,7 +25,6 @@ const empty = query.has("empty");
 let media = (query.get("media") ?? "playing") as TourMedia;
 const customNotch = query.has("notch");
 const fontPercent = Number(query.get("font")) || 100;
-// ?theme=dark|light|system picks the colour scheme; ?bg=FFFFFF sets the background and ?material=classic|liquidGlass|frostedGlass the material.
 const tuckStyle = query.get("tuck") ?? "edge";
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: automated });
 
@@ -68,7 +67,7 @@ localStorage.setItem("fly-island-settings", JSON.stringify({
   lyricsOnline: query.get("lyrics") !== "0",
   collapsedShowCover: query.get("cover") === "1",
   ...(query.get("priority") ? { collapsedPriority: query.get("priority")!.split(",") }
-    : query.has("centeredClock") ? { collapsedPriority: ["centeredClock", "agent", "lyrics", "todo"] } : {}),
+    : query.has("centeredClock") ? { collapsedPriority: ["centeredClock", "agent", "lyrics", "todo"] } : query.has("musicWaveform") ? { collapsedPriority: ["lyrics", "agent", "todo"] } : {}),
   ...(query.get("layout") ? { collapsedLayout: query.get("layout")!.split(",") } : {}),
 }));
 // A colour of the user's own survives the one-time colour refresh (storage.ts) as it would for a real user.
@@ -77,7 +76,7 @@ if (query.has("detached")) localStorage.setItem("fly-island-position", JSON.stri
 
 let revision = 0;
 const windowDrags: Record<string, unknown>[] = [];
-let interaction: Record<string, unknown> = {};
+let interaction: Record<string, unknown> = {}, spectrumActive = false;
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   switch (command) {
@@ -104,7 +103,8 @@ mockIPC((command, payload) => {
     case "media_next":
     case "media_previous": return tourMediaState(empty ? "none" : media, query.has("musicWaveform"));
     case "get_audio_level": return { active: media !== "paused" && media !== "none" && !empty, peak: 0.4 + Math.random() * 0.4, updatedAt: Date.now() };
-    case "get_lyrics": return (args.query as { title?: string } | undefined)?.title === "晴天" ? { source: "lrclib", lrc: TOUR_LRC } : null;
+    case "set_audio_spectrum_active": spectrumActive = args.active === true; return null;
+    case "get_lyrics": return (args.query as { title?: string } | undefined)?.title === "晴天" ? { source: "lrclib", lrc: TOUR_LRC, translation: query.has("musicWaveform") ? TOUR_TRANSLATION : null } : null;
     case "get_foreground_fullscreen": return { active: false, onIslandMonitor: false };
     case "set_island_interaction": interaction = args; return "disabled";
     case "start_island_drag": windowDrags.push(args); return null;
@@ -191,7 +191,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
 } else if (query.has("autoWidth") || query.has("musicWaveform")) {
   try {
-    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; } });
+    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; }, spectrumActive: () => spectrumActive });
     else await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check });
     results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed";
   }
@@ -218,7 +218,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
       "自定义刘海尺寸同时传给原生窗口，文字使用独立字号");
     }
     const barItems = [...bar.querySelectorAll<HTMLElement>("button, .island__pulse")].map((item) => item.getBoundingClientRect()).filter((rect) => rect.width > 0);
-    check(barItems.every((rect) => rect.left >= collapsed.left + 10 && rect.right <= collapsed.right - 10), "收起的岛上的内容离两侧圆角有距离");
+    check(barItems.every((rect) => rect.left >= collapsed.left + 10 && rect.right <= collapsed.right - 10), "收起的岛上的内容离两侧圆角有距离"); checkStructuralClip(check);
 
     if (query.has("update")) {
       check(document.querySelector(".dot-button--todo .island-update-dot") && document.querySelector(".island__collapsed .island-update-dot"),
@@ -358,13 +358,13 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     check(priority().join() === expectedPriority && savedPriority?.join() === (query.has("centeredClock") ? expectedPriority : `${expectedPriority},centeredClock`), "按方向键调整顺序并保存");
     // Appearance → On the island: the music waveform moved left of the light and the text sits on
     // the collapsed island's left.
-    for (let step = 0; step < (query.has("centeredClock") ? 5 : 4); step++) {
+    for (let step = 0; step < (query.has("centeredClock") ? 6 : 5); step++) {
       await act(async () => {
         document.querySelector<HTMLElement>(".collapsed-layout__slot--music")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
       });
     }
     const savedLayout = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").collapsedLayout as string[] | undefined;
-    check(savedLayout?.filter((slot) => slot !== "centeredClock" && slot !== "offWorkCountdown" && slot !== "dida365").join() === "music,pulse,text,mail,shelf,agents,clock,weather,battery" && collapsedBarOrder().startsWith("music-wave-button,island__agent-light,island__text-slot"),
+    check(savedLayout?.filter((slot) => slot !== "centeredClock" && slot !== "offWorkCountdown" && slot !== "dida365").join() === "music,pulse,todoIcon,text,mail,shelf,agents,clock,weather,battery" && collapsedBarOrder().replace("island__todo-icon,", "").startsWith("music-wave-button,island__agent-light,island__text-slot"),
       `岛上的排列：音乐波形移到文字左边，收起的岛也跟着变（${collapsedBarOrder()}）`);
     await click(".settings-sidebar__item[data-category='general']");
     const lockSwitch = () => [...document.querySelectorAll<HTMLElement>(".settings-row")]

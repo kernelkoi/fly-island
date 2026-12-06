@@ -17,6 +17,7 @@ import { logStartupSettings } from "./features/diagnostics/islandSettings";
 import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
 import { PluginFocusProvider } from "./features/plugins/PluginFocusContext";
 import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
+import { applySavedGithubMirrorPolicy } from "./features/updater/applyMirrorPolicy";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
 const TranslationWindow = React.lazy(() => import("./windows/translation/TranslationWindow").then((module) => ({ default: module.TranslationWindow })));
@@ -25,8 +26,6 @@ const EyeCareWindow = React.lazy(() => import("./windows/eye-care/EyeCareWindow"
 const ClipboardWindow = React.lazy(() => import("./windows/clipboard/ClipboardWindow").then((module) => ({ default: module.ClipboardWindow })));
 const ScreenshotWindow = React.lazy(() => import("./windows/screenshot/ScreenshotWindow").then((module) => ({ default: module.ScreenshotWindow })));
 const ScreenshotOcrWindow = React.lazy(() => import("./windows/screenshot-ocr/ScreenshotOcrWindow").then((module) => ({ default: module.ScreenshotOcrWindow })));
-const ScreenshotTranslationWindow = React.lazy(() => import("./windows/screenshot-translation/ScreenshotTranslationWindow").then((module) => ({ default: module.ScreenshotTranslationWindow })));
-const ScreenshotScrollWindow = React.lazy(() => import("./windows/screenshot-scroll/ScreenshotScrollWindow").then((module) => ({ default: module.ScreenshotScrollWindow })));
 const ScreenshotDocumentWindow = React.lazy(() => import("./windows/screenshot-document/ScreenshotDocumentWindow").then((module) => ({ default: module.ScreenshotDocumentWindow })));
 const PinnedImageWindow = React.lazy(() => import("./windows/pinned-image/PinnedImageWindow").then((module) => ({ default: module.PinnedImageWindow })));
 // First, so errors while the window starts are in the diagnostic log when it is on.
@@ -72,6 +71,8 @@ async function mountApp() {
     trackIslandTopEdge();
     // Settings can be shown inside the island, which then shares this window with it.
     installSameWindowStorageEvents();
+    // The native side keeps the mirror policy for the whole process; one window hands it over.
+    applySavedGithubMirrorPolicy();
   }
 
   window.addEventListener(
@@ -105,10 +106,6 @@ async function mountApp() {
           <ClipboardWindow />
         ) : windowKind === "screenshot-ocr" ? (
           <ScreenshotOcrWindow />
-        ) : windowKind === "screenshot-translation" ? (
-          <ScreenshotTranslationWindow />
-        ) : windowKind === "screenshot-scroll" ? (
-          <ScreenshotScrollWindow />
         ) : windowKind === "screenshot-document" ? (
           <ScreenshotDocumentWindow />
         ) : windowKind === "pinned-image" ? (

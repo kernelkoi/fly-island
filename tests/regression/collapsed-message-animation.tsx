@@ -20,6 +20,7 @@ import type { AgentSession } from "../../src/features/agent-status/session";
 import type { TodoTimer } from "../../src/features/todos/timer";
 import { MAIL_OTP_ENABLED } from "../../src/features/releaseFlags.ts";
 import { setNativePluginInstalled } from "../../src/features/plugins/native";
+import { checkCoverTransitions } from "./collapsed-message-cover";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const automated = new URLSearchParams(location.search).has("test");
@@ -82,10 +83,9 @@ let changeFont: (pixel: boolean) => void;
 let changeAgent: (session: AgentSession | null) => void;
 let changeAgentCount: (count: number) => void;
 let changeAgentsEnabled: (enabled: boolean) => void;
-let changeAutoCopy: (enabled: boolean) => void;
-let changeNotice: (notice: NoticeSize | null) => void;
-let changeFocus: (timer: TodoTimer | null) => void;
-let hideCountdown: (hidden: boolean) => void;
+let changeAutoCopy: (enabled: boolean) => void; let changeNotice: (notice: NoticeSize | null) => void;
+let changeFocus: (timer: TodoTimer | null) => void; let hideCountdown: (hidden: boolean) => void;
+let changeMusic: (show: boolean) => void; let changeAlert: (alert: "quota" | "battery" | null) => void;
 let openedPage: string | null = null;
 
 function Fixture() {
@@ -102,6 +102,8 @@ function Fixture() {
   const [autoCopyOtp, setAutoCopyOtp] = useState(true);
   const [focusTimer, setFocusTimer] = useState<TodoTimer | null>(null);
   const [countdownHidden, setCountdownHidden] = useState(false);
+  const [music, setMusic] = useState(false); const [alert, setAlert] = useState<"quota" | "battery" | null>(null);
+  changeMusic = setMusic; changeAlert = setAlert;
   changeAutoCopy = setAutoCopyOtp; changeFocus = setFocusTimer;
   hideCountdown = setCountdownHidden;
   changeAgentCount = setAgentCount; changeAgentsEnabled = setAgentsEnabled;
@@ -118,17 +120,19 @@ function Fixture() {
     <IslandShell expandedCtrlDrag={true} qqNotifications={qq} wechatReminders={wechat} qqMail={qqMail} preview={preview} notice={notice} batteryDisplay="percent" batteryReadoutStyle="inverted"
       mode={mode} page="todo" expandedHeight={306} isTucked={tucked} tuckStyle="edge" topEdgeShoulders={false} positionLocked={false} isDetached={true} showTitle={title} brandText={title ? "fly-island" : null} pendingText={null}
       showCollapsedText={true} collapsedTaskTitle={task ?? `剩余${count}个待办`} collapsedTodoCount={null} agentSession={agent} activeAgentSessionCount={agentCount} pluginFocusTimer={focusTimer}
-      collapsedItem={agent ? "agent" : "todo"} collapsedLayout={["pulse", "text", "mail", "shelf", "music", "agents", ...(countdownHidden ? [] : ["offWorkCountdown" as const])]} collapsedCover={null} lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 }}
+      collapsedItem={music ? "lyrics" : agent ? "agent" : "todo"} collapsedLayout={["pulse", "text", "mail", "shelf", "music", "agents", ...(countdownHidden ? [] : ["offWorkCountdown" as const])]} collapsedCover={music ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" : null} lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 }}
       pageOrder={["todo", "music", "clipboard", "shelf"]} onPageOrderChange={() => {}}
       pageButtonStyle="capsule"
       material="classic" nativeGlassState="disabled" agentVisualState="idle" agentStatusLabel="AI Agent 空闲或已完成"
-      mediaState={UNAVAILABLE_MEDIA}
+      mediaState={music ? { ...UNAVAILABLE_MEDIA, title: "示例歌词" } : UNAVAILABLE_MEDIA}
+      quotaAlert={alert === "quota" ? { agent: "codex", window: "fiveHour", kind: "low", used: 95, resetsAt: null } : null}
+      batteryAlert={alert === "battery" ? { id: "headset", name: "耳机", percent: 15 } : null}
       features={{ todo: true, music: true, clipboard: true, shelf: true, qq: true, wechat: true, qqMail: true, agents: agentsEnabled, translation: false, pluginPages: [] }}
       shelfCount={null}
       onOpenPage={(page) => { openedPage = page; }} onOpenMessages={(source) => { openedPage = source; }}
       onPageChange={() => {}} onWindowDragStart={() => {}} onCollapse={() => setMode("collapsed")}
       onResetPosition={() => {}} minimizesToTray onMinimize={() => {}}
-      onOpenSettings={() => {}} onOpenTranslator={() => {}} onTuck={() => setTucked(true)} onContextTuck={() => setTucked(true)} onReveal={() => setTucked(false)}>
+      onOpenSettings={() => {}} onOpenTranslator={() => {}} onContextTuck={() => setTucked(true)} onReveal={() => setTucked(false)}>
       <span>待办清单</span>
     </IslandShell>
   </div>;
@@ -179,6 +183,7 @@ async function runChecks() {
   messages.length = 0;
   try {
     check(incoming().textContent?.includes("剩余3个待办"), "初始待办直接可读，无首次闪动");
+    await checkCoverTransitions({ changeMusic, changeAlert, notify: () => notify("qq"), settle, summary, incoming, button, check });
     await update(() => { setNativePluginInstalled("offWorkCountdown", true); });
     const countdown = () => document.querySelector<HTMLButtonElement>(".island__status-slot .off-work-countdown__collapsed");
     await update(() => countdown()?.click());
@@ -293,19 +298,21 @@ async function runChecks() {
     const tuckDot = () => document.querySelector(".island__quiet-button");
     check(!agentCount() && !tuckDot(), "AI Agent 开启且没有运行中的会话时不显示灰点和数量");
     await act(async () => changeAgentCount(2));
-    check(agentCount()?.textContent === "2" && !tuckDot() && agentCount()?.getAttribute("aria-label")?.includes("2"), "运行中的会话数量代替灰点");
+    check(agentCount()?.textContent === "2" && !tuckDot() && agentCount()?.getAttribute("aria-label")?.includes("2"), "收起岛显示运行中的会话数量");
     openedPage = null;
     await act(async () => agentCount()!.click());
     check(openedPage === "agents", "点击会话数量打开 Agent 页");
     await act(async () => { changeAgentsEnabled(false); changeAgent(null); });
     await settle();
-    check(tuckDot() && !agentCount(), "AI Agent 关闭时保留收起灰点");
+    check(!tuckDot() && !agentCount(), "关闭 AI 会话后，收起岛没有旧灰色按钮或会话数量");
     await act(async () => { button().click(); });
     check(openedPage === "todo", "没有 Agent 标题时点击小岛仍打开原页面");
     const cursorOf = (selector: string) => { const element = document.querySelector(selector); return element ? getComputedStyle(element).cursor : "missing"; };
     check(cursorOf(".island--collapsed") === "default" && cursorOf(".island__open-button") === "default",
       `收起的岛屿用普通鼠标样式（${cursorOf(".island--collapsed")} / ${cursorOf(".island__open-button")}）`);
-    check(cursorOf(".island__quiet-button") === "pointer", "岛屿上的小按钮仍是可点击的手形");
+    await act(async () => { document.querySelector(".island")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2 })); });
+    check(document.querySelector(".island--tucked"), "移除灰点后，收起岛仍可右键贴边");
+    await act(async () => changeTucked(false));
     await act(async () => { changeAgentsEnabled(true); changeAgentCount(0); changeWidth(280); });
     check(copiedCodes.length === 0, "普通邮件和初始化不写剪贴板");
     // The adaptive preview's reader (Settings → Messages → Expand long messages, #83).

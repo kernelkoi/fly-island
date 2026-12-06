@@ -23,7 +23,6 @@ import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/bat
 import { IslandHeader } from "./IslandHeader";
 import type { IslandDragSource, IslandMode, IslandPage, NativeGlassState } from "./types";
 import { useWindowDragGesture } from "./useWindowDragGesture";
-import { useGlassPointer } from "./useGlassPointer";
 import { useIslandPreparing } from "./useIslandPreparing";
 import { useMotionLayer } from "./useMotionLayer";
 import { useCollapsedWheelSwitch } from "./useCollapsedWheelSwitch";
@@ -31,6 +30,7 @@ import { usePageFadeIn } from "./usePageFadeIn";
 import type { LyricsSettings } from "../../features/media/lyrics/useLyrics";
 import type { TodoTimer } from "../../features/todos/timer";
 import type { TodoRotationDisplay } from "./CollapsedTodoContent";
+import type { TodoIconDisplay } from "../../features/todos/icons/todoIconSettings";
 import type { NoticeSize } from "./noticeLayout";
 import "./IslandShell.css";
 import "./IslandPageText.css";
@@ -79,11 +79,13 @@ type IslandShellProps = {
   pluginFocusTimer?: TodoTimer | null;
   todoRotation?: TodoRotationDisplay | null;
   collapsedTodoCount: number | null;
+  todoBadge?: TodoIconDisplay | null;
   /** Which of the agent, the lyric line and a todo the collapsed island's text shows, if any. */
   collapsedItem: CollapsedItem | null;
   /** Scrolling over the collapsed island: the next (1) or previous (-1) item for its text. */
   onSwitchCollapsedItem?: (direction: 1 | -1) => void;
   collapsedLyrics?: import("../../features/media/lyrics/lrc").LyricLine[] | null;
+  lyricsPreview?: boolean;
   collapsedLayout: readonly CollapsedSlot[];
   battery?: BatterySnapshot | null;
   batteryEstimate?: BatteryPowerEstimate | null;
@@ -100,7 +102,7 @@ type IslandShellProps = {
   onPageOrderChange: (order: HeaderPage[]) => void;
   /** Running agent session shown in place of the todo, or null. */
   agentSession: AgentSession | null;
-  /** Agent sessions still working, shown in place of the tuck dot while the AI Agent switch is on. */
+  /** Agent sessions still working, displayed while the AI Agent switch is on. */
   activeAgentSessionCount: number;
   mediaState: MediaState;
   agentVisualState: AgentVisualState;
@@ -121,7 +123,6 @@ type IslandShellProps = {
   /** Null while translation is switched off, which hides its button. */
   onOpenTranslator: (() => void) | null;
   onOpenSettings: () => void;
-  onTuck: () => void;
   /** Right click on the collapsed island: tucks it to the edge like the minus button (tuckRules.ts). */
   onContextTuck: () => void;
   onReveal: () => void;
@@ -171,9 +172,11 @@ export function IslandShell({
   pluginFocusTimer = null,
   todoRotation = null,
   collapsedTodoCount,
+  todoBadge,
   collapsedItem,
   onSwitchCollapsedItem,
   collapsedLyrics,
+  lyricsPreview,
   collapsedLayout,
   battery,
   batteryEstimate,
@@ -202,7 +205,6 @@ export function IslandShell({
   onMinimize,
   onOpenTranslator,
   onOpenSettings,
-  onTuck,
   onContextTuck,
   onReveal,
   clickTuckedToOpen = false,
@@ -215,10 +217,9 @@ export function IslandShell({
   const ctrlDrag = useWindowDragGesture(!isExpanded || isTucked || positionLocked || !expandedCtrlDrag, () => onWindowDragStart("ctrl"), true);
   const glass = isGlass(material);
   const isLiquidGlass = material === "liquidGlass";
-  const { handleGlassPointerMove, resetGlassPointer } = useGlassPointer(isLiquidGlass);
   const isPreparing = useIslandPreparing(isExpanded);
   const islandRef = useRef<HTMLElement>(null);
-  const wheelSwitches = !isExpanded && !isTucked && !preview && !quotaAlert && !batteryAlert;
+  const wheelSwitches = !isExpanded && !isTucked && !preview && !quotaAlert && !batteryAlert && !lyricsPreview;
   useCollapsedWheelSwitch(islandRef, wheelSwitches ? onSwitchCollapsedItem ?? null : null);
   const tuckMorphClass = useTuckMorph(isTucked, tuckStyle);
   const contentRef = usePageFadeIn<HTMLDivElement>(page, mode);
@@ -241,20 +242,17 @@ export function IslandShell({
     showTitle ? "" : "island--title-hidden",
     notice && !isExpanded ? "island--notice" : "",
     widthMoving && !isExpanded ? "island--width-motion" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].filter(Boolean).join(" ");
   let collapsedLabel = t.island.appName;
   if (showCollapsedText && collapsedItem === "todo") {
     if (todoTimer) collapsedLabel = t.todo.actionOnTask(todoTimer.notified ? t.todo.timeUp : t.todo.countdown, collapsedTaskTitle ?? "");
     else if (collapsedTaskTitle) collapsedLabel = t.messages.collapsedTask(collapsedTaskTitle);
-    else if (collapsedTodoCount !== null) collapsedLabel = t.island.pendingTodos(collapsedTodoCount);
+    else if (collapsedTodoCount !== null) collapsedLabel = collapsedTodoCount === 0 ? t.island.allTodosDone : t.island.pendingTodos(collapsedTodoCount);
   } else if (showCollapsedText && collapsedItem === "agent" && agentSession) {
     collapsedLabel = t.island.agentSession(agentSession.label, agentSession.title);
   } else if (showCollapsedText && collapsedItem === "lyrics") {
     collapsedLabel = t.island.collapsedLyricsLabel;
   }
-
   return (
     <section
       ref={islandRef}
@@ -283,8 +281,6 @@ export function IslandShell({
         // The native menu is already suppressed (main.tsx); here it tucks the collapsed island.
         if (rightClickTucks(mode, isTucked)) onContextTuck();
       }}
-      onPointerMove={handleGlassPointerMove}
-      onPointerLeave={resetGlassPointer}
       onMouseEnter={() => {
         if (isTucked) {
           onReveal();
@@ -300,7 +296,7 @@ export function IslandShell({
       >
         <div
           className={glass ? "island__material island__material--glass" : "island__material"}
-          style={{ "--island-shouldered-shape": shoulderedShapeCss(islandCornerShape) } as CSSProperties}
+          style={{ "--island-shouldered-shape": shoulderedShapeCss(isExpanded ? islandCornerShape : "round") } as CSSProperties}
           aria-hidden="true"
         >
           {/* Outside .island__glass, whose top fades out when attached (IslandTopEdge.css). */}
@@ -310,7 +306,6 @@ export function IslandShell({
           {glass && (
             <div className="island__glass" aria-hidden="true">
               {isLiquidGlass && <span className="island__glass-refraction" />}
-              {isLiquidGlass && <span className="island__glass-highlight" />}
             </div>
           )}
           <IslandCollapsedBar
@@ -335,8 +330,10 @@ export function IslandShell({
             pluginFocusTimer={pluginFocusTimer}
             todoRotation={todoRotation}
             collapsedTodoCount={collapsedTodoCount}
+            todoBadge={todoBadge}
             collapsedItem={collapsedItem}
             collapsedLyrics={collapsedLyrics}
+            lyricPreviewText={lyricsPreview ? t.settings.lyrics.widthSample : undefined}
             collapsedLayout={collapsedLayout}
             battery={battery}
             batteryEstimate={batteryEstimate}
@@ -346,7 +343,7 @@ export function IslandShell({
             collapsedCover={collapsedCover}
             lyricsSettings={lyricsSettings}
             agentSession={agentSession}
-            agentSessionCount={features.agents ? activeAgentSessionCount : null}
+            agentSessionCount={features.agents ? activeAgentSessionCount : 0}
             mediaState={mediaState}
             showMusic={features.music}
             shelfCount={shelfCount}
@@ -356,7 +353,6 @@ export function IslandShell({
             onOpenPage={onOpenPage}
             onOpenMessages={onOpenMessages}
             onWindowDragStart={onWindowDragStart}
-            onTuck={onTuck}
           />
 
           <div

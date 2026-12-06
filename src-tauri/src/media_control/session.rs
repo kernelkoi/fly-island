@@ -2,7 +2,6 @@
 
 use base64::Engine;
 use std::{
-    cell::RefCell,
     sync::{Mutex, OnceLock},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -89,25 +88,6 @@ pub(super) fn request_manager() -> Result<MediaSessionManager, String> {
     })?;
     pollster::block_on(operation)
         .map_err(|error| media_error("Failed to open the Windows media session manager", error))
-}
-
-thread_local! {
-    static POLL_MANAGER: RefCell<Option<MediaSessionManager>> = const { RefCell::new(None) };
-}
-
-fn poll_manager() -> Result<MediaSessionManager, String> {
-    POLL_MANAGER.with(|cached| {
-        if let Some(manager) = cached.borrow().as_ref() {
-            return Ok(manager.clone());
-        }
-        let manager = request_manager()?;
-        cached.replace(Some(manager.clone()));
-        Ok(manager)
-    })
-}
-
-pub(super) fn release_poll_manager() {
-    POLL_MANAGER.with(|cached| cached.replace(None));
 }
 
 pub(super) fn resolve_session(
@@ -245,36 +225,39 @@ pub(super) fn run_play_pause(session: &MediaSession) -> Result<bool, String> {
     }
 }
 
-pub(super) fn run_toggle_shuffle(session: &MediaSession) -> Result<bool, String> {
-    let current = session
-        .GetPlaybackInfo()
-        .ok()
-        .and_then(|info| info.IsShuffleActive().ok())
-        .and_then(|value| value.Value().ok())
-        .unwrap_or(false);
-    let operation = session
-        .TryChangeShuffleActiveAsync(!current)
-        .map_err(|error| media_error("Failed to request shuffle", error))?;
-    pollster::block_on(operation).map_err(|error| media_error("Failed to change shuffle", error))
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PlayModeRejections {
+    shuffle_rejected: bool,
+    repeat_rejected: bool,
 }
 
-pub(super) fn run_cycle_repeat(session: &MediaSession) -> Result<bool, String> {
-    let current = session
-        .GetPlaybackInfo()
-        .ok()
-        .and_then(|info| info.AutoRepeatMode().ok())
-        .and_then(|value| value.Value().ok())
-        .unwrap_or(RepeatMode::None);
-    let next = match current {
-        RepeatMode::None => RepeatMode::List,
-        RepeatMode::List => RepeatMode::Track,
-        _ => RepeatMode::None,
-    };
-    let operation = session
-        .TryChangeAutoRepeatModeAsync(next)
-        .map_err(|error| media_error("Failed to request repeat mode", error))?;
-    pollster::block_on(operation)
-        .map_err(|error| media_error("Failed to change repeat mode", error))
+pub(super) fn set_play_mode(
+    target: String,
+    shuffle: Option<bool>,
+    repeat: Option<RepeatMode>,
+) -> Result<PlayModeRejections, String> {
+    on_media_thread(move || {
+        let manager = request_manager()?;
+        let session = session_by_id(&manager, &target)?
+            .ok_or_else(|| "The selected media source is no longer available.".to_string())?;
+        let controls = session.GetPlaybackInfo().and_then(|info| info.Controls())
+            .map_err(|error| media_error("Failed to read media controls", error))?;
+        let mut rejected = PlayModeRejections { shuffle_rejected: false, repeat_rejected: false };
+        if let Some(shuffle) = shuffle {
+            rejected.shuffle_rejected = !controls.IsShuffleEnabled().unwrap_or(false)
+                || !pollster::block_on(session.TryChangeShuffleActiveAsync(shuffle)
+                    .map_err(|error| media_error("Failed to request shuffle", error))?)
+                    .map_err(|error| media_error("Failed to change shuffle", error))?;
+        }
+        if let Some(repeat) = repeat {
+            rejected.repeat_rejected = !controls.IsRepeatEnabled().unwrap_or(false)
+                || !pollster::block_on(session.TryChangeAutoRepeatModeAsync(repeat)
+                    .map_err(|error| media_error("Failed to request repeat mode", error))?)
+                    .map_err(|error| media_error("Failed to change repeat mode", error))?;
+        }
+        Ok(rejected)
+    })
 }
 
 pub(super) fn run_session_command(
@@ -295,8 +278,6 @@ pub(super) fn run_session_command(
                 .map_err(|error| media_error("Failed to request the previous track", error))?,
         )
         .map_err(|error| media_error("Failed to change to the previous track", error)),
-        MediaCommand::ToggleShuffle => run_toggle_shuffle(session),
-        MediaCommand::CycleRepeat => run_cycle_repeat(session),
     }
 }
 
@@ -307,9 +288,10 @@ pub(super) fn send_media_key(key: VIRTUAL_KEY) {
 }
 
 pub(super) fn read_media_state(target: Option<&str>) -> Result<MediaState, String> {
-    match poll_manager() {
-        Ok(manager) => read_media_state_from_manager(&manager, target)
-            .inspect_err(|_| release_poll_manager()),
+    // The manager and its sessions can keep the snapshot from RequestAsync for seconds
+    // (observed with NetEase), even after a fresh manager already reports the new state.
+    match request_manager() {
+        Ok(manager) => read_media_state_from_manager(&manager, target),
         Err(_) => read_media_state_without_session(),
     }
 }
@@ -389,7 +371,10 @@ pub(super) fn read_media_state_from_manager(
         .unwrap_or(1.0);
 
     let now_ms = current_unix_millis();
-    let (position_ms, duration_ms) = read_timeline(&session, is_playing, playback_rate, now_ms);
+    let sample = timeline_sample(&session).filter(|sample| sample.has_timeline(now_ms));
+    let (position_ms, duration_ms) = sample.map_or((0, 0), |sample| {
+        timeline::observe(source_app.as_deref().unwrap_or_default(), sample, is_playing, playback_rate, now_ms)
+    });
     let Metadata { title, artist, album, thumbnail, track_id } = read_metadata(&session, source_app.as_deref());
 
     Ok(MediaState {
@@ -406,7 +391,7 @@ pub(super) fn read_media_state_from_manager(
         track_id,
         position_ms,
         duration_ms,
-        has_timeline: timeline_sample(&session).is_some_and(|sample| sample.has_timeline(now_ms)),
+        has_timeline: sample.is_some(),
         can_seek,
         can_next,
         can_previous,
@@ -415,8 +400,8 @@ pub(super) fn read_media_state_from_manager(
         repeat_mode,
         can_repeat,
         volume,
+        active_session_id: source_app.clone(),
         source_app,
-        active_session_id: session_id(&session),
         sessions,
         // The time the position is for, not when the metadata read finished.
         updated_at: now_ms,
@@ -470,19 +455,6 @@ impl MediaState {
             updated_at: current_unix_millis(),
         }
     }
-}
-
-/// The elapsed time and length of the session's track at `now_ms` (see `timeline`).
-pub(super) fn read_timeline(
-    session: &MediaSession,
-    is_playing: bool,
-    playback_rate: f64,
-    now_ms: i64,
-) -> (i64, i64) {
-    let Some(sample) = timeline_sample(session) else { return (0, 0); };
-    if !sample.has_timeline(now_ms) { return (0, 0); }
-    let key = session_id(session).unwrap_or_default();
-    timeline::observe(&key, sample, is_playing, playback_rate, now_ms)
 }
 
 pub(super) fn timeline_sample(session: &MediaSession) -> Option<TimelineSample> {
@@ -691,6 +663,10 @@ pub(super) fn repeat_mode_label(mode: RepeatMode) -> &'static str {
 pub(super) fn friendly_app_label(id: &str) -> String {
     let lowered = id.to_ascii_lowercase();
     let known = [
+        ("cn.toside.music.desktop", "LX Music"),
+        ("lx-music", "LX Music"),
+        ("lxmusic", "LX Music"),
+        ("lx_music", "LX Music"),
         ("spotify", "Spotify"),
         ("chrome", "Chrome"),
         ("msedge", "Edge"),
@@ -767,6 +743,16 @@ mod tests {
         player_track_id, resolve_artist_album, split_apple_music_artist, thumbnail_is_fresh,
         CachedThumbnail,
     };
+
+    #[test]
+    fn lx_players_are_named_before_the_generic_netease_rule() {
+        assert_eq!(super::friendly_app_label("cn.toside.music.desktop"), "LX Music");
+        assert_eq!(super::friendly_app_label("CN.TOSIDE.MUSIC.DESKTOP.NETEASE"), "LX Music");
+        assert_eq!(super::friendly_app_label("lx-music-desktop.exe"), "LX Music");
+        assert_eq!(super::friendly_app_label("LXMusic"), "LX Music");
+        assert_eq!(super::friendly_app_label("lx_music"), "LX Music");
+        assert_eq!(super::friendly_app_label("cloudmusic.exe"), "NetEase Music");
+    }
 
     #[test]
     fn a_missing_or_new_cover_is_read_again() {

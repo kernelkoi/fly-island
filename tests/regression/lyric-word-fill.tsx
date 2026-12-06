@@ -21,6 +21,8 @@ const lrc = [
   "[00:01.00]<00:01.00>逐字<00:03.00><00:04.00>歌词填充<00:08.00>",
   "[00:09.00]普通歌词",
   "[00:14.00]<00:14.00>这是一句非常非常长的逐字填色歌词，用来验证在窄小岛上同时开启逐字填充与超长滚动时互不干扰<00:22.00>",
+  "[00:25.00]<00:25.00>先<00:25.12>",
+  "[00:25.12]<00:25.12>后<00:25.80>",
 ].join("\n");
 const queries: Array<Record<string, unknown>> = [];
 mockIPC((command, payload) => {
@@ -58,8 +60,11 @@ if (preview) {
   check(words().every((word) => getComputedStyle(word).animationPlayState === "paused"), "暂停时不继续填充");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   check(getComputedStyle(words()[0]).animationTimingFunction === (reduced ? "steps(1, start)" : "linear"), "减少动态效果时逐词点亮，普通模式平滑填充");
-  const paused = Number.parseFloat(getComputedStyle(words()[0]).backgroundPositionX);
+  const filledStyle = getComputedStyle(words()[0]);
+  const paused = Number.parseFloat(filledStyle.maskPosition);
   check(reduced ? paused === 0 : Math.abs(paused - 50) < 1, "文字渐变位置与半词时间对应");
+  check(filledStyle.color === getComputedStyle(text()).color && filledStyle.fontWeight === getComputedStyle(text()).fontWeight,
+    "逐字填充继承收起岛歌词的原有字色与字重");
 
   await render({ positionMs: 1500, updatedAt: Date.now() }); await tick();
   check(words()[0].style.animationDelay === "-500ms", "同一句内 seek 立即重建动画起点");
@@ -68,9 +73,9 @@ if (preview) {
 
   await render({ positionMs: 1000, updatedAt: Date.now(), playbackStatus: "playing" }); await tick();
   const word = words()[0]; const box = text().getBoundingClientRect();
-  const before = Number.parseFloat(getComputedStyle(word).backgroundPositionX);
+  const before = Number.parseFloat(getComputedStyle(word).maskPosition);
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 120)); });
-  const after = Number.parseFloat(getComputedStyle(word).backgroundPositionX);
+  const after = Number.parseFloat(getComputedStyle(word).maskPosition);
   check(reduced || after < before, "播放中填充随浏览器动画帧前进");
   check(word === words()[0] && text().getBoundingClientRect().width === box.width && text().getBoundingClientRect().height === box.height,
     "填充期间 DOM 与布局尺寸不变");
@@ -78,15 +83,26 @@ if (preview) {
   check(words().every((word) => word.style.animationPlayState === "paused"), "折叠歌词不可见时停掉填充");
   await render({ positionMs: 2000, updatedAt: Date.now() }, true, false);
   check(words().length === 0 && text().textContent === "逐字歌词填充", "关闭设置只显示原来的行级文字");
+  const previousBar = text();
   await render({ positionMs: 9500, updatedAt: Date.now() });
   check(words().length === 0 && text().textContent === "普通歌词", "没有逐字数据时仍显示普通歌词");
+  check(text() === previousBar && text().getAnimations({ subtree: true }).length === 0,
+    "收起岛原位置直接换句，不播放竖向入场动画");
   await render({ trackId: "QQ-new", positionMs: 2000 });
   check(queries.some((query) => query.trackId === "QQ-new" && query.wordFill === true)
     && queries.some((query) => query.trackId === "QQ-97773" && query.wordFill === false), "歌曲 ID 和逐字开关变化会触发对应查询");
   await act(async () => root.render(<I18nProvider><LyricsView lines={parseLrc(lrc)} mediaState={{ ...base, updatedAt: Date.now() }} offsetMs={0} wordFillEnabled /></I18nProvider>));
   const expanded = document.querySelector<HTMLElement>(".lyrics-view__word");
-  check(Boolean(expanded) && Math.abs(Number.parseFloat(getComputedStyle(expanded!).backgroundPositionX) - (reduced ? 0 : 50)) < 1,
+  check(Boolean(expanded) && Math.abs(Number.parseFloat(getComputedStyle(expanded!).maskPosition) - (reduced ? 0 : 50)) < 1,
     "展开态逐字歌词在当前词中间显示填充");
+  check(getComputedStyle(expanded!).color === getComputedStyle(expanded!.parentElement!).color
+    && getComputedStyle(expanded!).fontWeight === getComputedStyle(expanded!.parentElement!).fontWeight, "展开态填充同样保留原字色与字重");
+  const betweenRapidLines = { ...base, positionMs: 25_060, updatedAt: Date.now() };
+  await render(betweenRapidLines);
+  check(words()[0]?.textContent === "先" && words()[0].style.animationDelay === "-60ms", "折叠态短句按实际时间填完，紧接的下一句不会抢先显示");
+  await act(async () => root.render(<I18nProvider><LyricsView lines={parseLrc(lrc)} mediaState={betweenRapidLines} offsetMs={0} wordFillEnabled /></I18nProvider>));
+  const rapidWord = document.querySelector<HTMLElement>(".lyrics-view__word");
+  check(rapidWord?.textContent === "先" && rapidWord.style.animationDelay === "-60ms", "展开态也按实际时间填充相邻的短句");
   check(!normalizeSettings({ lyricWordFill: false }).lyricWordFill && !normalizeSettings({}).lyricWordFill && normalizeSettings({ lyricWordFill: true }).lyricWordFill,
     "旧存档默认关闭，明确开启后保持开启");
   let saved = DEFAULT_SETTINGS;
@@ -101,6 +117,32 @@ if (preview) {
   check(marqueeToggle?.checked === false && marqueeRow?.previousElementSibling === row, "超长歌词滚动开关紧邻逐字填充，默认关闭");
   await act(async () => marqueeToggle?.click());
   check(saved.lyricMarquee === true, "切换超长歌词滚动开关传回开启值");
+  let widthPreviewRequests = 0;
+  let openWidthSettings: (() => void) | undefined;
+  const renderSettings = () => act(async () => root.render(<I18nProvider><LyricsSettingsSection settings={saved}
+    onSettingsChange={(value) => { saved = value; }} onWidthPreview={() => { widthPreviewRequests += 1; }}
+    onOpenWidthSettings={openWidthSettings} /></I18nProvider>));
+  await renderSettings();
+  const slider = document.querySelector<HTMLInputElement>(".settings-slider")!;
+  check(slider.min === "280" && slider.max === "340" && document.querySelector(".settings-slider__value")?.textContent === "默认",
+    "歌词滑块沿用自适应宽度上下限，默认沿用原有宽度");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "320");
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await renderSettings();
+  check(saved.collapsedLyricsWidth === 320 && widthPreviewRequests === 1 && !document.querySelector(".island-preview__island"),
+    "拖动滑块时保存变化并预览顶部小岛，设置页不渲染示意岛");
+  await act(async () => document.querySelector<HTMLButtonElement>(".settings-slider__reset")!.click());
+  check(saved.collapsedLyricsWidth === null && Number(widthPreviewRequests) === 2, "重置宽度恢复默认计算并预览顶部小岛");
+  let openedWidthSettings = false;
+  openWidthSettings = () => { openedWidthSettings = true; };
+  await renderSettings();
+  await act(async () => document.querySelector<HTMLButtonElement>(".settings-link-button")!.click());
+  check(openedWidthSettings && !document.querySelector(".settings-slider"), "在内嵌设置中可打开独立设置窗口调节宽度");
+  saved = { ...saved, collapsedAutoWidth: false };
+  await renderSettings();
+  check(!document.querySelector(".settings-slider, .settings-link-button"), "手动宽度模式隐藏歌词宽度调节入口");
 
   // Collapsed lyric marquee: off keeps ellipsis, on scrolls only overflowing lines, pauses cleanly, and coexists with word fill.
   const fixture = document.getElementById("fixture")!;
@@ -151,6 +193,32 @@ if (preview) {
   await act(async () => { track().dispatchEvent(new AnimationEvent("animationend", { animationName: "collapsed-lyric-scroll", bubbles: true })); });
   check(track().classList.contains("collapsed-lyric__track--scrolling") && !track().classList.contains("collapsed-lyric__track--returning"),
     "兜底文字滚到行尾后停在行尾，不回到开头重复滚动");
+
+  const translated = parseLrc("[00:01.00]短句\n[00:12.00]下一句");
+  translated[0].translation = "A long translated line that overflows the narrow collapsed island.";
+  async function renderTranslation(enabled: boolean, playing: boolean) {
+    await act(async () => root.render(<CollapsedLyric active lines={translated}
+      mediaState={{ ...base, positionMs: 2000, updatedAt: Date.now(), playbackStatus: playing ? "playing" : "paused" }}
+      lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0,
+        collapsedAdditionalLyrics: true, lyricMarquee: enabled }} />));
+    await tick();
+  }
+  await renderTranslation(true, true);
+  const translation = () => document.querySelector<HTMLElement>(".collapsed-lyric--additional")!;
+  check(!text().classList.contains("collapsed-lyric--scrolling") && translation().classList.contains("collapsed-lyric--scrolling"),
+    "双行分别测量，短原文静止而长翻译复用 main 的滚动");
+  const translationTrack = translation().querySelector<HTMLElement>(".collapsed-lyric__track")!;
+  check(translationTrack.classList.contains("collapsed-lyric__track--scrolling")
+    && translationTrack.style.getPropertyValue("--lyric-scroll-delay") === "1000ms"
+    && (reduced || getComputedStyle(translationTrack).animationName === "collapsed-lyric-scroll"),
+    "翻译使用 main 的首停时间和 CSS 动画");
+  await renderTranslation(true, false);
+  check(translation().classList.contains("collapsed-lyric--paused")
+    && translation().querySelector<HTMLElement>(".collapsed-lyric__track")!.style.animationPlayState === "paused",
+    "双行翻译随暂停停止滚动");
+  await renderTranslation(false, true);
+  check(!translation().classList.contains("collapsed-lyric--scrolling")
+    && getComputedStyle(translation()).textOverflow === "ellipsis", "main 的滚动开关同时控制翻译");
 
   results.dataset.result = "passed"; results.textContent = passed.join("\n");
 } catch (error) {

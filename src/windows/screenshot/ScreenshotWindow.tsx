@@ -1,6 +1,7 @@
 // 截图覆盖层：冻结画面 + 框选 + 标注 + 复制/保存/OCR。
 // 状态在 useScreenshotEditor，指针交互在 useScreenshotGestures，抓屏与导出在 useScreenshotCapture。
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { currentMonitor, type Monitor } from "@tauri-apps/api/window";
 import { dismissScreenshot, type RawFrame, type ScreenRect } from "../../features/screenshot/api";
 import { isFullScreen } from "../../features/screenshot/selection";
 import { hitAnnotation } from "../../features/screenshot/annotationEditing";
@@ -16,44 +17,15 @@ import { useScreenshotGestures, windowAt } from "./useScreenshotGestures";
 import { useScreenshotKeys } from "./useScreenshotKeys";
 import { ScreenshotMagnifier, type ColorProbe } from "./ScreenshotMagnifier";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
-import { ScrollReadyDialog } from "./ScrollReadyDialog";
-import { useScrollArm } from "./useScrollArm";
+import { ScreenshotScrollOverlay } from "./ScreenshotScrollOverlay";
+import { scrollOverlayPlacement } from "./scrollOverlayPlacement";
+import { useScrollCapture } from "./useScrollCapture";
 import { useToolbarDrag } from "./useToolbarDrag";
+import { clampToViewport, monitorWorkArea } from "./toolbarPlacement";
 import "./ScreenshotWindow.css";
 import "./ScreenshotSelection.css";
-import "./ScreenshotScroll.css";
 
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
-
-/**
- * 工具栏贴在选区右下角；优先选区外下方，放不下就收进选区内右下角，
- * 全屏/选区顶到屏幕边则收进屏幕右下角。三种情况都保证在屏幕内可见。
- * right/bottom 用 CSS 变量交给样式表做定位。
- */
-function toolbarStyle(rect: ScreenRect, barHeight: number) {
-  const pinRight = Math.max(8, window.innerWidth - (rect.x + rect.width));
-  const selectionBottom = rect.y + rect.height;
-  const roomBelow = window.innerHeight - selectionBottom;
-  // 1) 选区外右下角：下方有足够空间。紧贴选区（4px 缝隙），不留大块空白。
-  if (roomBelow >= barHeight + 4) {
-    return {
-      "--pin-right": `${pinRight}px`,
-      "--pin-bottom": `${roomBelow - barHeight - 4}px`,
-    } as React.CSSProperties;
-  }
-  // 2) 选区内右下角：下方不够但选区自身够高，收进选区内侧。
-  if (rect.height >= barHeight + 16) {
-    return {
-      "--pin-right": `${pinRight + 8}px`,
-      "--pin-bottom": `${window.innerHeight - selectionBottom + 8}px`,
-    } as React.CSSProperties;
-  }
-  // 3) 全屏/选区顶到屏幕边：收进屏幕右下角，保证可见。
-  return {
-    "--pin-right": "8px",
-    "--pin-bottom": "8px",
-  } as React.CSSProperties;
-}
 
 export function ScreenshotWindow() {
   const preferences = useScreenshotSettings();
@@ -61,15 +33,19 @@ export function ScreenshotWindow() {
   const editor = useScreenshotEditor();
   const gestures = useScreenshotGestures(editor);
   const backdropRef = useRef<HTMLCanvasElement | null>(null);
+  const translationCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<RawFrame | null>(null);
   const probe = useRef<ColorProbe>({ text: "" });
   const windowRects = useRef<ScreenRect[]>([]);
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  const toolbarDrag = useToolbarDrag();
+  const failureRef = useRef<HTMLParagraphElement>(null);
   const resetScroll = useRef<() => void>(() => {});
+  const resetTranslation = useRef<() => void>(() => {});
 
   const [savePng, setSavePng] = useState<string | null>(null);
+  const [monitor, setMonitor] = useState<Monitor | null>(null);
+  const toolbarDrag = useToolbarDrag();
+  const resetToolbarDrag = toolbarDrag.reset;
   const resetEditor = editor.reset;
   const setHoverIndex = editor.setHoverIndex;
   const sessionId = useRef<number | null>(null);
@@ -78,21 +54,28 @@ export function ScreenshotWindow() {
     sessionId.current = null;
     // 先清掉选区和标注：没有整屏遮罩后，剩下的冻结画面和真实桌面一样，隐藏前不会闪。
     resetEditor();
+    resetToolbarDrag();
     resetScroll.current();
+    resetTranslation.current();
     setSavePng(null);
     const frame = frameRef.current;
     void dismissScreenshot(id).catch(() => {})
       .finally(() => { if (frameRef.current === frame) frameRef.current = null; });
-  }, [resetEditor]);
+  }, [resetEditor, resetToolbarDrag]);
 
   // 必须稳定引用：capture 内部的事件订阅 useEffect 依赖 arm，arm 又依赖这些回调。
   const handleArm = useCallback((cursor: Point, id: number) => {
     sessionId.current = id;
+    setMonitor(null);
+    void currentMonitor().then((value) => {
+      if (sessionId.current === id) setMonitor(value);
+    }).catch(() => {});
     resetEditor(cursor);
+    resetToolbarDrag();
     resetScroll.current();
     setSavePng(null);
     setHoverIndex(windowAt(windowRects.current, cursor));
-  }, [resetEditor, setHoverIndex]);
+  }, [resetEditor, resetToolbarDrag, setHoverIndex]);
   const handlePinError = useCallback((message: string) => {
     console.error("贴图失败", message);
   }, []);
@@ -101,6 +84,7 @@ export function ScreenshotWindow() {
     rect: editor.rect,
     editing: editor.editing,
     canvasRef,
+    translationCanvasRef,
     backdropRef,
     frameRef,
     windowRects,
@@ -109,22 +93,29 @@ export function ScreenshotWindow() {
     onSaveRequest: setSavePng,
     onPinError: handlePinError,
   });
+  resetTranslation.current = capture.resetTranslation;
 
   const { rect, items, draft, editing, hoverIndex } = editor;
-  const scroll = useScrollArm(rect, editing ? applyTextEdit(items, editing) : items,
-    capture.physicalRect, capture.scale, capture.scaleY, capture.setFailure);
-  resetScroll.current = () => { scroll.reset(); toolbarDrag.reset(); };
+  const workArea = useMemo(() => monitorWorkArea(monitor, capture.scale, capture.scaleY), [monitor, capture.scale, capture.scaleY]);
+  const scroll = useScrollCapture(sessionId, capture.physicalRect, capture.scale, capture.scaleY, capture.setFailure, close);
+  const scrollLayout = rect && scrollOverlayPlacement(rect, { width: innerWidth, height: innerHeight }, workArea);
+  const startScroll = () => {
+    if (!rect || !scrollLayout?.toolbar) { capture.setFailure(t.scroll.noRoom); return; }
+    const annotations = editing ? applyTextEdit(items, editing) : items;
+    if (editing) editor.commitText(editing);
+    void scroll.start(rect, annotations);
+  };
+  resetScroll.current = scroll.reset;
   const adjusting = editor.dragging && (editor.drag.current?.mode === "create" || editor.drag.current?.mode === "resize");
   const picking = !rect || adjusting;
   // 关闭时 start 清空：隐藏窗口的最后一帧里不留放大镜和提示，下次显示时不会闪一下旧内容。
   const live = editor.start !== null;
   useScreenshotKeys({
-    editor, capture, close, sessionId, saving: savePng !== null, closeSave: () => setSavePng(null), probe, picking,
+    editor, capture, close, sessionId, saving: savePng !== null, closeSave: () => setSavePng(null), probe, picking: !rect,
     actions: preferences.actions, scrolling: scroll.capturing,
     escapeScroll: () => {
-      if (scroll.capturing) scroll.control("edit");
-      else if (scroll.armed) scroll.reset();
-      else return false;
+      if (!scroll.capturing) return false;
+      scroll.control("cancel");
       return true;
     },
   });
@@ -134,18 +125,26 @@ export function ScreenshotWindow() {
   const shade = `M0 0H${innerWidth}V${innerHeight}H0Z`;
   const hole = highlight ? `M${highlight.x} ${highlight.y}h${highlight.width}v${highlight.height}h${-highlight.width}Z` : "";
 
-  // 工具栏真实高度实测：写死估算值会让「贴选区外下方」的公式留出一大块空白。
-  const [barHeight, setBarHeight] = useState(92);
+  const { failure, setFailure } = capture;
+  useEffect(() => {
+    if (!failure) return;
+    const timer = window.setTimeout(() => setFailure(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [failure, setFailure]);
   useLayoutEffect(() => {
-    if (!rect || editor.dragging) return;
-    const bar = toolbarRef.current;
-    if (!bar) return;
-    const measure = () => { if (bar.offsetHeight > 0) setBarHeight(bar.offsetHeight); };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [rect, editor.dragging, editor.tool, editor.selected]);
+    const toast = failureRef.current;
+    if (!toast) return;
+    if (!highlight) {
+      toast.style.left = toast.style.top = toast.style.transform = "";
+      return;
+    }
+    const { offsetWidth, offsetHeight } = toast;
+    const above = highlight.y - offsetHeight - 8;
+    const top = above >= 0 ? above : highlight.y + 24;
+    toast.style.left = `${clampToViewport(highlight.x + (highlight.width - offsetWidth) / 2, offsetWidth, innerWidth)}px`;
+    toast.style.top = `${clampToViewport(top, offsetHeight, innerHeight)}px`;
+    toast.style.transform = "none";
+  }, [failure, highlight]);
 
   // 标注层：每次改动整块重画（撤销也就是少画最后一条）。
   useEffect(() => {
@@ -173,21 +172,24 @@ export function ScreenshotWindow() {
     <div
       className={`screenshot-overlay${scroll.capturing ? " screenshot-scroll-live" : ""}`}
       tabIndex={-1}
-      onPointerDown={(event) => gestures.onOverlayDown(event, windowRects.current)}
-      onPointerMove={(event) => gestures.onOverlayMove(event, windowRects.current)}
-      onPointerUp={gestures.onOverlayUp}
-      onWheel={(event) => { if (!scroll.wheel(event)) gestures.onWheel(event, windowRects.current); }}
+      onPointerDown={scroll.capturing ? undefined : (event) => gestures.onOverlayDown(event, windowRects.current)}
+      onPointerMove={scroll.capturing ? undefined : (event) => gestures.onOverlayMove(event, windowRects.current)}
+      onPointerUp={scroll.capturing ? undefined : gestures.onOverlayUp}
+      onPointerCancel={scroll.capturing ? undefined : gestures.onOverlayUp}
+      onWheel={scroll.capturing ? undefined : (event) => gestures.onWheel(event, windowRects.current)}
       onContextMenu={(event) => {
         event.preventDefault();
-        if (savePng || scroll.capturing) return;
+        if (scroll.capturing) { scroll.control("cancel"); return; }
+        if (savePng) return;
         // 和微信一致：有选区时右键取消选区、回到选择状态；没有选区时右键退出。
         if (rect) {
           editor.drag.current = null;
           editor.setDragging(false);
-          editor.setItems([]);
+          editor.clearAnnotations();
           editor.setSelected(null);
-          editor.setEditing(null);
           editor.setRect(null);
+          editor.setSelectionSource("snap");
+          resetToolbarDrag();
           scroll.reset();
           setHoverIndex(windowAt(windowRects.current, { x: event.clientX, y: event.clientY }));
         } else {
@@ -202,26 +204,30 @@ export function ScreenshotWindow() {
           <path d={shade + hole} fillRule="evenodd" />
         </svg>
       ) : null}
-      {capture.failure ? <p className="screenshot-failure">{capture.failure}</p> : null}
+      {live && failure ? <p ref={failureRef} role="status" className="screenshot-failure">{failure}</p> : null}
 
       {preferences.showMagnifier ? (
         <ScreenshotMagnifier backdropRef={backdropRef} frameRef={frameRef} scale={capture.scale} scaleY={capture.scaleY}
           active={live && picking && !savePng} start={editor.start} probe={probe} />
       ) : null}
 
-      {highlight ? (
+      {highlight && !scroll.capturing ? (
           <div
-            className={`${rect ? "screenshot-selection" : "screenshot-hover"}${fullScreen ? " screenshot-selection-fullscreen" : ""}${highlight.y < 26 ? " screenshot-selection-top" : ""}`}
+            className={`${rect ? "screenshot-selection" : "screenshot-hover"}${fullScreen ? " screenshot-selection-fullscreen" : ""}${highlight.y < 20 ? " screenshot-selection-top" : ""}`}
             style={{
               left: highlight.x, top: highlight.y, width: highlight.width, height: highlight.height,
-              "--screenshot-line-x": `${2 / capture.scale}px`,
-              "--screenshot-line-y": `${2 / capture.scaleY}px`,
+              "--screenshot-line-x": `${Math.max(2, Math.round(1.5 * capture.scale)) / capture.scale}px`,
+              "--screenshot-line-y": `${Math.max(2, Math.round(1.5 * capture.scaleY)) / capture.scaleY}px`,
+              "--screenshot-edge-left": `${Math.max(0, 3 - highlight.x)}px`,
+              "--screenshot-edge-top": `${Math.max(0, 3 - highlight.y)}px`,
+              "--screenshot-edge-right": `${Math.max(0, highlight.x + highlight.width - innerWidth + 3)}px`,
+              "--screenshot-edge-bottom": `${Math.max(0, highlight.y + highlight.height - innerHeight + 3)}px`,
             } as React.CSSProperties}
           >
             <span className="screenshot-size">
-              {Math.round(highlight.width * capture.scale)} × {Math.round(highlight.height * capture.scaleY)}
+              {Math.round(highlight.width * capture.scale)} x {Math.round(highlight.height * capture.scaleY)}
             </span>
-            {rect && !scroll.capturing ? <>{HANDLES.map((handle) => (
+            {rect ? <>{HANDLES.map((handle) => (
               <span key={handle} className={`screenshot-handle screenshot-handle-${handle}`} onPointerDown={gestures.startResize(handle)} />
             ))}
             {/* 四条边：拖动只改这一边，单独调宽或调高。 */}
@@ -236,12 +242,18 @@ export function ScreenshotWindow() {
       {rect && !scroll.capturing ? (
         <>
           <canvas
+            ref={translationCanvasRef}
+            className="screenshot-translation-canvas"
+            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+          />
+          <canvas
             ref={canvasRef}
             className="screenshot-canvas"
             style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, cursor: gestures.canvasCursor }}
             onPointerDown={gestures.onCanvasDown}
             onPointerMove={gestures.onCanvasMove}
             onPointerUp={gestures.onCanvasUp}
+            onPointerCancel={gestures.onCanvasUp}
             onDoubleClick={(event) => {
               event.stopPropagation();
               const at = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
@@ -271,6 +283,10 @@ export function ScreenshotWindow() {
                     editor.drag.current = null;
                     editor.setDragging(false);
                   }}
+                  onPointerCancel={() => {
+                    editor.drag.current = null;
+                    editor.setDragging(false);
+                  }}
                 />
               ))
             : null}
@@ -279,25 +295,14 @@ export function ScreenshotWindow() {
 
           {/* 拖拽选区/控制点时隐藏工具栏，松手后再显示，避免挡住拖拽。 */}
           {!editor.dragging ? (
-            <div ref={toolbarRef} className="screenshot-rows" style={{ ...toolbarStyle(rect, barHeight), ...toolbarDrag.style }}
-              onPointerDown={(event) => {
-                event.stopPropagation();
-                editor.rememberTextSelection();
-                // Buttons can act without taking focus; native selects and numeric inputs must still receive it.
-                if (editor.editing && (event.target as HTMLElement).closest("button")) event.preventDefault();
-              }}>
-              <ScreenshotToolbar editor={editor} capture={capture} scroll={scroll} toolbarDrag={toolbarDrag} />
-            </div>
+            <ScreenshotToolbar editor={editor} capture={capture} scroll={startScroll} selection={rect} workArea={workArea} toolbarDrag={toolbarDrag} />
           ) : null}
         </>
       ) : (
         !rect && preferences.showHints && live ? <p className="screenshot-hint">{t.hint}</p> : null
       )}
 
-      {scroll.armed && rect ? (
-        <ScrollReadyDialog rect={rect} backdrop={backdropRef} sx={capture.scale} sy={capture.scaleY}
-          onAuto={scroll.auto} onCancel={scroll.reset} scroll={scroll} />
-      ) : null}
+      {scroll.capturing && scrollLayout && <ScreenshotScrollOverlay layout={scrollLayout} scroll={scroll} />}
       {savePng ? (
         <ScreenshotSaveDialog png={savePng}
           onDone={() => { setSavePng(null); close(); }}

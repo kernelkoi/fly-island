@@ -13,6 +13,7 @@ import { useLocale, useTranslation } from "../../i18n";
 import { formatCenteredClock, useCenteredClock } from "../../features/centered-clock";
 import { useTodoRotation } from "./useIslandAutomation";
 import { getCollapsedTextUnits } from "../../utils/text";
+import { clamp } from "../../utils/number";
 import { collapsedWidthTarget, type CollapsedWidthContent } from "./collapsedWidth";
 import { nextCollapsedItem, resolveCollapsedItem } from "./collapsedItem";
 import { selectRotatingTodos } from "../../features/todos/todoRotation";
@@ -22,12 +23,11 @@ import type { TodoRotationDisplay } from "./CollapsedTodoContent";
 
 // Stands in for the agent icon (16px plus gap) when sizing the island for a session title.
 const AGENT_ICON_TEXT = "MM";
-// Lyric lines come and go every few seconds; the island keeps its widest size for them rather
-// than resizing with each line.
+// The default reserves a stable text area while letting status slots add their own width.
 const LYRICS_WIDTH_TEXT = "♪".repeat(24);
 const NO_RUNNING_AGENTS: readonly RunningAgent[] = [];
-// The song's cover (22px) and the gap after it.
-const COVER_WIDTH = 30;
+// The 20px cover and the gap after it.
+const ARTWORK_WIDTH = 28;
 // An alert's icon and the spacing round its parts.
 const ALERT_CHROME = 30;
 // A countdown pill beside the todo title: gap, padding and about 7px a digit (12px a CJK glyph).
@@ -42,7 +42,7 @@ function timerPillWidth(text: string, fontScale: number) {
  * of those that have something to show (`collapsedItem`); a todo only claims its rank once one is
  * started (pickCollapsedItem). The wheel can choose another; an agent task that starts then shows
  * for a moment over that choice (`peekedAgent`, useAgentPeek). Also the width that needs, with room
- * for the song's cover beside the lyric line when `coverWanted`.
+ * for the artwork beside a lyric line or a todo.
  */
 export function useCollapsedTodo(
   todos: TodoItem[],
@@ -50,9 +50,11 @@ export function useCollapsedTodo(
   settings: IslandSettings,
   isRotationPaused: boolean,
   agentTitle: string | null = null,
-  { lyricsPlaying = false, lyricsAvailable = false, agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false, pluginFocus = null }: {
+  { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, todoIconPreview = false, centeredClockPreview = false, widthPreview,
+    agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false, pluginFocus = null }: {
     lyricsPlaying?: boolean; coverWanted?: boolean; timer?: TodoTimer | null; activeIds?: string[]; timers?: TodoTimer[];
-    lyricsAvailable?: boolean; agentActive?: boolean;
+    lyricsAvailable?: boolean; lyricsPreview?: boolean; todoIconPreview?: boolean; agentActive?: boolean;
+    centeredClockPreview?: boolean; widthPreview?: number;
     notice?: CollapsedWidthContent | null; alertText?: string | null;
     runningAgents?: readonly RunningAgent[]; agentPeekAllowed?: boolean;
     pluginFocus?: PluginFocusController | null;
@@ -73,10 +75,8 @@ export function useCollapsedTodo(
   // Only the automatic width is measured; a manual width is the whole island.
   const chrome = useCollapsedChrome(settings.collapsedAutoWidth, settings.islandFontPercent / 100,
     `${settings.fontFamily}:${settings.localFontFamily}`);
-  const pendingTodoIds = useMemo(
-    () => todos.filter((todo) => !todo.completed && !isUpdateTodo(todo)).map((todo) => todo.id),
-    [todos],
-  );
+  const regularTodos = useMemo(() => todos.filter((todo) => !isUpdateTodo(todo)), [todos]);
+  const pendingTodoIds = useMemo(() => regularTodos.filter((todo) => !todo.completed).map((todo) => todo.id), [regularTodos]);
   const rotationTodos = useMemo(() => selectRotatingTodos(todos, activeIds ?? (activeTodoId ? [activeTodoId] : [])), [todos, activeIds, activeTodoId]);
   const rotationIds = useMemo(() => rotationTodos.map((todo) => todo.id), [rotationTodos]);
   const rotating = settings.rotateTodos && rotationTodos.length > 0;
@@ -112,12 +112,12 @@ export function useCollapsedTodo(
   const focusTitle = pluginFocusTitle ?? collapsedTaskTitle;
   const shownTimer = pluginFocusTitle === null ? collapsedTimer : null;
   const shownRotation = pluginFocusTitle === null ? todoRotation : null;
-  // "0 todos left" is not worth a hint; with nothing pending the bar shows what it
-  // would without a todo count.
   const pendingTodoCount = pendingTodoIds.length;
-  const collapsedTodoCount = settings.showIdleTodoCount && !focusTitle && pendingTodoCount > 0
+  const idleTodoCount = settings.showIdleTodoCount && !focusTitle && regularTodos.length > 0
     ? pendingTodoCount
     : null;
+  const previewTodoCount = regularTodos.length > 0 ? pendingTodoCount : 3;
+  const collapsedTodoCount = todoIconPreview && !focusTitle ? previewTodoCount : idleTodoCount;
   const available = {
     centeredClock: centeredClockOn,
     agent: agentTitle !== null,
@@ -129,13 +129,17 @@ export function useCollapsedTodo(
   const selection = resolveCollapsedItem(settings.collapsedPriority, available, canSwitchTo, choice,
     activeTodoId !== null && pendingTodoIds.includes(activeTodoId), Boolean(timers?.length || timer || pluginFocusTimer));
   if (choice !== selection.choice) setChoice(selection.choice);
+  const contentPreview = lyricsPreview ? "lyrics" : todoIconPreview ? "todo" : centeredClockPreview && centeredClockOn ? "centeredClock" : null;
   const { peekedAgent, cancelAgentPeek } = useAgentPeek(runningAgents, {
-    allowed: agentPeekAllowed && settings.showCollapsedText && alertText === null,
+    allowed: agentPeekAllowed && settings.showCollapsedText && alertText === null && contentPreview === null,
     overChoice: selection.choice !== null && selection.choice !== "agent",
   });
   // A plugin task the user started claims the todo slot outright: an agent session or a lyric
   // line must not push its title (or its countdown) off the face.
-  const collapsedItem = pluginFocusTitle !== null || pluginFocusTimer ? "todo" : peekedAgent ? "agent" : selection.item;
+  const collapsedItem = pluginFocusTitle !== null || pluginFocusTimer ? "todo" : contentPreview ?? (peekedAgent ? "agent" : selection.item ?? (idleTodoCount === 0 ? "todo" : null));
+  const todoBadge = collapsedItem === "todo" ? {
+    settings: { style: settings.todoIconStyle, svg: settings.customTodoIconSvg }, count: todoIconPreview ? previewTodoCount : pendingTodoCount,
+  } : null;
   const shownAgentTitle = peekedAgent?.title ?? agentTitle;
   const switchCollapsedItem = (direction: 1 | -1) => {
     if (!settings.showCollapsedText) return;
@@ -157,41 +161,48 @@ export function useCollapsedTodo(
       const text = round.notified ? t.todo.timeUp : formatTodoCountdown(round.durationMinutes * 60);
       return !widest || text.length > widest.length ? text : widest;
     }, null);
+    const restingTodoText = collapsedTodoCount === 0 ? t.island.allTodosDone
+      : collapsedTodoCount === null ? null : idleDisplay.pending ?? t.island.pendingTodos(collapsedTodoCount);
     const todoText = rotating && rotationTodos.length && pluginFocusTitle === null
       ? rotationTodos.reduce((widest, todo) => getCollapsedTextUnits(todo.title) > getCollapsedTextUnits(widest) ? todo.title : widest, "")
-      : focusTitle ?? (collapsedTodoCount !== null ? idleDisplay.pending ?? t.island.pendingTodos(collapsedTodoCount) : null);
+      : focusTitle ?? restingTodoText;
     const centerText = formatCenteredClock(new Date(2026, 0, 2, 12, 34, 56), centeredClock.settings, locale);
+    const showingLyrics = collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview);
     const itemText = collapsedItem === "agent"
-      ? AGENT_ICON_TEXT + shownAgentTitle
-      : collapsedItem === "lyrics" ? LYRICS_WIDTH_TEXT : collapsedItem === "todo" ? todoText : collapsedItem === "centeredClock" ? centerText : null;
+      ? AGENT_ICON_TEXT + shownAgentTitle : showingLyrics ? LYRICS_WIDTH_TEXT
+      : collapsedItem === "todo" ? todoText : collapsedItem === "centeredClock" ? centerText : null;
     // A focus round's pill is fixed for the round too, so ticks never resize the window.
     const focusPill = pluginFocusTimer && collapsedItem === "todo" && settings.showCollapsedText
       ? timerPillWidth(pluginFocusTimer.notified ? t.todo.timeUp : formatTodoCountdown(pluginFocusTimer.durationMinutes * 60), fontScale)
       : 0;
     return {
-      text: collapsedItem === "centeredClock" ? (centerClock ? centerText : "") : settings.showCollapsedText ? itemText ?? "" : "",
+      text: collapsedItem === "centeredClock" ? (centerClock ? centerText : "") : settings.showCollapsedText || showingLyrics ? itemText ?? "" : "",
       brand: settings.showCollapsedText ? idleDisplay.brand : null,
-      fixedText: collapsedItem === "lyrics",
+      fixedText: showingLyrics,
+      preferredWidth: showingLyrics ? settings.collapsedLyricsWidth ?? undefined : undefined,
       extraWidth: (widestTimer && collapsedItem === "todo" && settings.showCollapsedText ? timerPillWidth(widestTimer, fontScale) : 0) + focusPill,
     };
   }, [centerClock, centeredClock.settings, locale, shownAgentTitle, collapsedItem, collapsedTodoCount,
     focusTitle, pluginFocusTitle, pluginFocusTimer, fontScale, settings.showCollapsedText,
-    idleDisplay.brand, idleDisplay.pending, t, collapsedTimer, timers, rotating, rotationTodos]);
+    idleDisplay.brand, idleDisplay.pending, t, collapsedTimer, timers, rotating, rotationTodos,
+    lyricsPreview, settings.collapsedLyricsWidth]);
 
-  const statusFit = fitClockWeather(settings.collapsedAutoWidth ? settings.collapsedAutoWidthMax : settings.collapsedWidth,
+  const autoWidth = content.preferredWidth === undefined ? settings.collapsedAutoWidthMax
+    : clamp(content.preferredWidth, settings.collapsedAutoWidthMin, settings.collapsedAutoWidthMax);
+  const statusFit = fitClockWeather(widthPreview ?? (settings.collapsedAutoWidth ? autoWidth : settings.collapsedWidth),
     clockOn, weather !== null, fontScale);
-  const coverWidth = coverWanted && collapsedItem === "lyrics" ? COVER_WIDTH : 0;
+  const coverWidth = coverWanted && collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview) ? ARTWORK_WIDTH : 0;
   const replacement = notice ?? (alertText === null ? null : { text: alertText, extraWidth: ALERT_CHROME });
   const collapsedIslandWidth = collapsedWidthTarget({
-    manual: settings.collapsedWidth,
-    range: settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
+    manual: widthPreview ?? settings.collapsedWidth,
+    range: widthPreview === undefined && settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
     content: { ...content, extraWidth: content.extraWidth + coverWidth },
-    preview: replacement && { ...replacement, extraWidth: replacement.extraWidth + coverWidth },
+    preview: replacement,
     fontScale, chrome: chrome.width, measure: chrome.measure,
     stageWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio,
   });
   return {
-    collapsedTaskTitle: focusTitle, collapsedTodoCount, collapsedItem, peekedAgent, switchCollapsedItem,
+    collapsedTaskTitle: focusTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem,
     collapsedIslandWidth, statusFit, idleDisplay, todoRotation: shownRotation, collapsedTimer: shownTimer,
     /** The countdown of the focused plugin task, shown beside its title. */
     pluginFocusTimer,

@@ -6,14 +6,14 @@ import { mockIPC,mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import { I18nProvider,TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotDocumentWindow } from "../../src/windows/screenshot-document/ScreenshotDocumentWindow";
-import { ScrollPreview } from "../../src/windows/screenshot-scroll/ScrollPreview";
+import { ScrollPreview } from "../../src/windows/screenshot/ScrollPreview";
 import { clearDocumentImages,paintDocument } from "../../src/features/screenshot/scroll/renderDocument";
 import type { DocumentInfo,Progress } from "../../src/features/screenshot/scroll/api";
-import "../../src/windows/screenshot-scroll/ScreenshotScrollWindow.css";
+import "../../src/windows/screenshot/ScreenshotScrollOverlay.css";
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 Object.defineProperty(window,"devicePixelRatio",{value:1,configurable:true});
 const t=TRANSLATIONS["zh-CN"].screenshot;
-localStorage.clear();localStorage.setItem("fly-island-locale","zh-CN");mockWindows("screenshot-document-owned");
+localStorage.clear();localStorage.setItem("fly-island-locale","zh-CN");localStorage.setItem("fly-island-translation-settings",JSON.stringify({provider:"siliconflow"}));/* batches of 2,400 chars, unlike MyMemory */mockWindows("screenshot-document-owned");
 HTMLElement.prototype.setPointerCapture=()=>{};
 const result:string[]=[];const check=(ok:unknown,label:string)=>result.push(`${ok?"PASS":"FAIL"} ${label}`);
 const finish=()=>{document.getElementById("results")!.textContent=result.join("\n");document.documentElement.dataset.testResult=result.some(v=>v.startsWith("FAIL"))?"failed":"passed";};
@@ -45,7 +45,10 @@ mockIPC(async(command,payload)=>{
     await new Promise<void>(resolve=>{releaseOcr=resolve;});
     return Array.from({length:100},(_,i)=>`Natural line ${i}: 中文文字 English words.`);
   }
-  if(command==="translate_text"){translations++;directions.push(String(p.direction));await pause(20);if(failTranslation)throw new Error("Owned provider failure");return "Translated paragraph";}
+  if(command==="translate_text"||command==="translate_text_batch"){
+    translations++;directions.push(String(p.direction));await pause(20);if(failTranslation)throw new Error("Owned provider failure");
+    return Array.isArray(p.texts)?p.texts.map(text=>`Translated ${text}`):`Translated ${p.text}`;
+  }
   if(command==="screenshot_document_pin"){pinned=true;return "pinned-image-owned";}
   if(command==="plugin:window|close"){closed=true;return null;}
   return null;
@@ -61,7 +64,7 @@ const initialReads=reads;check(initialReads>6,"initial viewport decodes more tha
 const host=document.querySelector<HTMLElement>(".document-canvas-viewport")!,box=host.getBoundingClientRect();
 const image=document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.getBoundingClientRect();
 let gestureReads=0,toolRow=0;
-for(const tool of [t.toolShape,t.toolArrow,t.toolPen,t.toolMosaic]){
+for(const tool of [t.shapeRect,t.toolArrow,t.toolPen,t.toolBlur]){
   await click(tool);await act(async()=>{await pause(250);});const before=pixels(),beforeReads=reads;
   const top=box.y+40+toolRow++*100;
   await event(host,"pointerdown",image.x+90,top);
@@ -71,7 +74,7 @@ for(const tool of [t.toolShape,t.toolArrow,t.toolPen,t.toolMosaic]){
   gestureReads+=reads-beforeReads;
 }
 check(gestureReads===0,"drawing four tools reuses the background without any extra PNG IPC or decoding");
-await click(t.toolMove);await act(async()=>{await pause(250);});
+await click(t.toolBlur);await act(async()=>{await pause(250);});
 const moveReads=reads;
 await event(host,"pointerdown",image.x+200,box.y+370);const beforeMove=pixels();
 await event(host,"pointermove",image.x+240,box.y+410);
@@ -90,13 +93,18 @@ check(pixels()===beforeMove,"long-image keyboard undo restores the previous posi
 await render(<div/>);await render(<StrictMode><I18nProvider><ScreenshotDocumentWindow/></I18nProvider></StrictMode>);
 await click(t.recognize);await until(()=>!!document.querySelector("aside")?.textContent?.includes("Partial first band"));
 check(exports===0&&ocrCalls===1&&!!document.querySelector('[role="status"]')?.textContent?.includes("18%"),"first OCR band is readable while the rest is still running, without exporting the original");
-await act(async()=>{releaseOcr!();await pause();});await click(t.translate);
-await until(()=>translations>0&&!button(t.recognize).disabled);
-check(ocrCalls===1&&exports===0&&translations<5&&translations>1,"translation reuses OCR and sends a few natural paragraphs instead of 100 line requests");
+await act(async()=>{releaseOcr!();await pause();});
+await until(()=>document.querySelectorAll("aside textarea").length===100);
+await click(t.translate);
+const translationDone=()=>document.querySelector<HTMLSelectElement>(".document-results .translation-language-selects select")?.disabled===false;
+await until(()=>translations>0&&translationDone());
+check(ocrCalls===1&&exports===0&&translations<5&&translations>1&&document.querySelector("aside")?.textContent?.includes("Translated Natural line 99"),
+  "translation reuses OCR and maps all 100 lines back from a few batches");
 const [sourceLanguage,targetLanguage]=document.querySelectorAll<HTMLSelectElement>(".document-results .translation-language-selects select");
 await act(async()=>{sourceLanguage.value="fr";sourceLanguage.dispatchEvent(new Event("change",{bubbles:true}));});
 await act(async()=>{targetLanguage.value="ja";targetLanguage.dispatchEvent(new Event("change",{bubbles:true}));});
-failTranslation=true;await click(t.translate);await until(()=>!button(t.recognize).disabled);
+const beforeFailure=translations;
+failTranslation=true;await click(t.translate);await until(()=>translations>beforeFailure&&translationDone());
 check(sourceLanguage.value==="fr"&&targetLanguage.value==="ja"&&directions[directions.length-1]==="fr/ja","long-image translation preserves the mainline source and target language choices");
 check(document.querySelector("aside")?.textContent?.includes("Owned provider failure"),"translation failure replaces pending text and releases busy state");
 await click(t.pin);
@@ -108,17 +116,20 @@ const joined=document.createElement("canvas");await paintDocument(joined,tiny,{x
 const column=joined.getContext("2d")!.getImageData(20,0,1,joined.height).data;
 check(Array.from({length:joined.height},(_,y)=>column[y*4]<250&&column[y*4+3]===255).every(Boolean),"62% editor zoom covers every row across 100 fractional strip seams");
 clearDocumentImages();
-const progress=(count:number):Progress=>({width:740,height:count*80,automatic:false,status:"",edge:"bottom",previews:info.tiles.slice(0,count)});
-const preview=(count:number)=><StrictMode><div style={{height:100,display:"flex"}}><ScrollPreview progress={progress(count)}/></div></StrictMode>;
+const progress=(count:number):Progress=>({captureId:1,width:740,height:count*80,revision:count,previews:info.tiles.slice(0,count)});
+const preview=(count:number)=><StrictMode><ScrollPreview progress={progress(count)} placement={{left:20,bottom:10,width:140,maxHeight:100}}/></StrictMode>;
+const pixel=(edge:"top"|"bottom")=>{
+  const canvas=document.querySelector<HTMLCanvasElement>(".screenshot-scroll-preview canvas")!;
+  return canvas.getContext("2d")!.getImageData(4,edge==="top"?0:canvas.height-1,1,1).data[0];
+};
 await render(preview(30));
-const previewHost=document.querySelector<HTMLElement>(".scroll-controller-preview")!;
-await until(()=>previewHost.scrollTop>300&&!!previewHost.querySelector("canvas")?.width);
-await render(preview(50));await until(()=>previewHost.scrollTop>550);
-check(previewHost.scrollTop>550,"growing preview follows the newly captured tail automatically");
-await until(()=>{const c=previewHost.querySelector("canvas")!;if(c.height<=50)return false;const data=c.getContext("2d")!.getImageData(0,50,128,1).data;let red=0;for(let x=0;x<128;x++)red+=data[x*4];return red/128>90;});
-check(true,"tail pixels change to the newly captured strip, not only the dimensions and scrollbar");
-await act(async()=>{previewHost.scrollTop=0;previewHost.dispatchEvent(new Event("scroll"));});
-await render(preview(60));check(previewHost.scrollTop===0,"manual review of earlier content is not pulled back to the tail");
-await until(()=>!!previewHost.querySelector("canvas")&&previewHost.querySelector("canvas")!.getContext("2d")!.getImageData(60,10,1,1).data[3]===255);
-check(true,"preview completes a visible frame despite newer progress arriving during delayed image loads");
+await render(preview(50));
+await render(preview(60));
+const previewHost=document.querySelector<HTMLElement>(".screenshot-scroll-preview")!;
+await until(()=>pixel("bottom")>100&&pixel("bottom")<240);
+check(previewHost.getBoundingClientRect().height===100&&previewHost.scrollTop===0,"growing preview remains a fixed-height overview without a scrollbar");
+const earlierTail=pixel("bottom");
+await render(preview(70));
+await until(()=>pixel("bottom")>earlierTail&&pixel("bottom")<240);
+check(pixel("top")<100&&pixel("bottom")>earlierTail,"delayed tiles still paint early content and the newly captured tail together");
 finish();

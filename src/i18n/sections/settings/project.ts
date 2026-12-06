@@ -71,6 +71,18 @@ export type SettingsProjectText = {
     restore: string;
     restoreLatest: string;
   };
+  /** GitHub 加速：镜像开关、站点选择与测速。 */
+  githubMirror: {
+    title: string;
+    enabled: string;
+    enabledHint: string;
+    site: string;
+    siteHint: string;
+    auto: string;
+    probe: string;
+    probing: string;
+    unavailable: string;
+  };
 };
 
 export const zhCN: SettingsProjectText = {
@@ -136,6 +148,17 @@ export const zhCN: SettingsProjectText = {
     restore: "还原到正式版",
     restoreLatest: "已是正式版的最新版本",
   },
+  githubMirror: {
+    title: "GitHub 加速",
+    enabled: "启用 GitHub 加速",
+    enabledHint: "下载更新、插件和模型时，若直连 GitHub 失败，会按顺序依次回退到这些反向代理站。",
+    site: "代理站",
+    siteHint: "「自动」按顺序依次回退各站点；固定某个站点后只回退到该站点。点击「测速」可手动测试各站延迟。",
+    auto: "自动（顺序回退）",
+    probe: "测速",
+    probing: "测速中…",
+    unavailable: "不可用",
+  },
 };
 
 export const en: SettingsProjectText = {
@@ -200,5 +223,16 @@ export const en: SettingsProjectText = {
     restoreHint: "New betas keep coming; go back to the latest stable release whenever you like.",
     restore: "Back to stable",
     restoreLatest: "Already on the latest stable release",
+  },
+  githubMirror: {
+    title: "GitHub acceleration",
+    enabled: "Accelerate GitHub downloads",
+    enabledHint: "When direct GitHub downloads fail, updates, plugins and models fall back sequentially through these reverse-proxy sites.",
+    site: "Proxy site",
+    siteHint: "Automatic falls back through sites in order; picking one uses only that site as fallback. Click Measure to test latency manually.",
+    auto: "Automatic (in order)",
+    probe: "Measure",
+    probing: "Measuring…",
+    unavailable: "unavailable",
   },
 };

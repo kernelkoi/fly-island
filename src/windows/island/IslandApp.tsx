@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { panelPreviewPage, previewCollapsedWidth } from "./panelPreviewPlan";
 import { useIslandScreenshot } from "./useIslandScreenshot";
 import { visibleCollapsedSlots } from "../../features/appearance/collapsedLayout";
 // First: the message panels it loads bring CSS that must come before the page panels' and the shell's.
@@ -69,7 +70,8 @@ export function IslandApp() {
   useIslandScreenshot();
   const t = useTranslation();
   const navigation = useIslandNavigation();
-  const { mode, isTucked, page, setPage, collapseIsland, tuckIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
+  const { mode, isTucked, page: currentPage, setPage, collapseIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
+  const page = panelPreviewPage(navigation.previewMode) ?? currentPage;
   useIslandMemoryPressure(mode);
   const [settings, setSettings] = useIslandSettings();
   const detachedSettings = useSettingsPresentation();
@@ -79,10 +81,14 @@ export function IslandApp() {
   const game = useGameMode(settings, { mode, isTucked, tuckSource: navigation.tuckSource, collapseIsland, tuckForGame: navigation.tuckForGame, revealIsland });
   const notices = useIslandNotices(settings, { mode, isTucked, quiet: game.quiet });
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
-  const { qqNotifications, wechatReminders, qqMail, telegram, preview, hasMessagePreview } = notices;
-  // The output level shows only on the collapsed island (its waveform).
-  const media = useMediaState(settings.musicEnabled, mode === "collapsed", settings.musicWaveformPlayingOnly);
-  const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages } =
+  const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview } = notices;
+  // The output level shows only on the visible collapsed island (its waveform).
+  const media = useMediaState(
+    settings.musicEnabled,
+    mode === "collapsed" && !isTucked && !settings.collapsedHidden.includes("music"),
+    settings.musicWaveformPlayingOnly,
+  );
+  const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages, agentListHeight, setAgentListHeight } =
     useIslandAgents(settings);
   const quotaAlert = useQuotaAlert(alertUsages, settings.agentStatusEnabled ? settings.agentQuotaAlertPercent : 0, {
     quiet: game.quiet,
@@ -97,7 +103,8 @@ export function IslandApp() {
   }), [collapseIsland]);
 
   const battery = useIslandBattery(settings, mode, page, isTucked);
-  const songPlaying = settings.musicEnabled && media.mediaState.playbackStatus === "playing" && Boolean(media.mediaState.title);
+  // A paused song keeps its lyric line (frozen) on the collapsed island instead of leaving it blank.
+  const songPlaying = settings.musicEnabled && media.mediaState.playbackStatus !== "unavailable" && Boolean(media.mediaState.title);
   const { lines: collapsedLyrics } = useLyrics(media.mediaState, settings, songPlaying);
   // "Stay out while music plays" follows the media session itself, not the lyric line.
   const musicHoldsIsland = useMusicGrace(settings.musicEnabled && media.mediaState.playbackStatus === "playing");
@@ -116,7 +123,7 @@ export function IslandApp() {
     wechatEnabled: wechatReminders.snapshot.enabled,
     telegramEnabled: telegram.active,
     qqMail,
-    page,
+    page: currentPage,
     hasBattery: battery.snapshot !== null,
     messageSource,
     setPage,
@@ -130,14 +137,23 @@ export function IslandApp() {
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   const collapsed = mode === "collapsed" && !isTucked;
-  const { collapsedTaskTitle, collapsedTodoCount, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer, pluginFocusTimer } =
+  const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert;
+  const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled;
+  const todoIconPreview = previewAllowed && navigation.previewMode === "todoIcon";
+  const widthPreview = previewAllowed ? previewCollapsedWidth(navigation.previewRequest, settings) : undefined;
+  const preview = realPreview ?? (previewAllowed && navigation.previewMode === "message" ? {
+    source: "plugin" as const, title: t.settings.messageSources.previewSampleTitle,
+    body: t.settings.messageSources.previewSampleBody, receivedAt: 0,
+  } : null);
+  const { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer, pluginFocusTimer } =
     useCollapsedTodo(
       settings.todoEnabled ? todos : NO_TODOS,
       settings.todoEnabled ? activeTodoId : null,
       settings.todoEnabled ? settings : { ...settings, showIdleTodoCount: false },
       !collapsed || !settings.showCollapsedText || hasMessagePreview,
       agentSession?.title ?? null,
-      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(collapsedLyrics?.some((line) => line.text.trim())),
+      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview, todoIconPreview, widthPreview,
+        centeredClockPreview: previewAllowed && navigation.previewMode === "centeredClock",
         agentActive: activeAgentSessionCount > 0 || agentVisualState === "running" || Boolean(agentStatus.others?.some((agent) => agent.phase === "running")),
         runningAgents, agentPeekAllowed: collapsed && !hasMessagePreview,
         coverWanted: Boolean(cover), timer: settings.todoEnabled ? timer : null,
@@ -149,7 +165,8 @@ export function IslandApp() {
     );
   const collapsedCover = collapsedItem === "lyrics" ? cover : null;
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
-  const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed);
+  const liveWidth = lyricsPreview || widthPreview !== undefined;
+  const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed, liveWidth);
   const collapsedIslandWidth = widthMotion.width;
   const nativeHoverRef = useIslandTucking({
     settings,
@@ -186,7 +203,12 @@ export function IslandApp() {
     todoVisibleRows: settings.todoVisibleRows,
     agentVisibleRows: settings.agentVisibleRows,
     agentSessionCount: listedAgentSessions.length,
+    agentSessions: listedAgentSessions,
     agentSessionView: settings.agentSessionView,
+    agentSessionSort: settings.agentSessionSort,
+    agentSessionGroup: settings.agentSessionGroup,
+    agentShowActivity: settings.agentShowActivity,
+    agentListHeight,
     fontScale: settings.islandFontPercent / 100,
     agentUsageLines: settings.agentShowUsage ? usageLineCount(agentUsages) : 0,
     agentAlertRowHeight: agentCardHeight,
@@ -194,6 +216,7 @@ export function IslandApp() {
     shelfItems: fileShelf.items.length,
     pluginPanel: pluginPage ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note } : undefined,
     showBatteryHistory: settings.batteryHistoryEnabled,
+    vinylMusic: settings.musicPageStyle === "vinyl" && Boolean(media.mediaState.title),
   }));
   const scheme = useDocumentTheme(settings);
   const colors = useMemo(() => resolveSchemeColors(settings, scheme), [settings, scheme]);
@@ -227,6 +250,7 @@ export function IslandApp() {
     quiet: game.quiet,
     browserOnIslandMonitor: game.browserOnIslandMonitor,
     hasMessagePreview,
+    hasAlert: Boolean(quotaAlert || batteryAlert),
     namesAgent: settings.showCollapsedText && collapsedItem === "agent" && !quotaAlert && !batteryAlert,
     openEnabledPage,
   });
@@ -256,7 +280,13 @@ export function IslandApp() {
   );
 
   return (
-    <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} style={stageStyle}>
+    <main
+      className={`stage stage--font-${settings.fontFamily}`}
+      data-tone={colors.tone}
+      data-live-width={liveWidth || undefined}
+      data-lyric-fill-colors={settings.lyricFilledColor || settings.lyricUnfilledColor ? "" : undefined}
+      style={stageStyle}
+    >
       <IslandShell
         qqMail={qqMail}
         qqNotifications={qqNotifications}
@@ -282,18 +312,20 @@ export function IslandApp() {
         widthMoving={widthMotion.enabled}
         brandText={idleDisplay.brand}
         pendingText={idleDisplay.pending}
-        showCollapsedText={settings.showCollapsedText}
+        showCollapsedText={settings.showCollapsedText || lyricsPreview}
         collapsedTaskTitle={collapsedTaskTitle}
         todoRotation={todoRotation}
         todoTimer={settings.todoEnabled ? collapsedTimer : null}
         pluginFocusTimer={pluginFocusTimer}
         collapsedTodoCount={collapsedTodoCount}
+        todoBadge={todoBadge}
         collapsedItem={collapsedItem}
-        onSwitchCollapsedItem={switchCollapsedItem}
+        onSwitchCollapsedItem={todoIconPreview ? undefined : switchCollapsedItem}
         collapsedLyrics={collapsedLyrics}
+        lyricsPreview={lyricsPreview}
         collapsedOrder={settings.collapsedLayout}
-        collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden,
-          ...(media.showWaveform ? [] : ["music" as const]),
+        collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden.filter((slot) => !todoIconPreview || slot !== "todoIcon"),
+          ...(media.showWaveform || (previewAllowed && navigation.previewMode === "musicWave") ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
         battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}
@@ -321,7 +353,6 @@ export function IslandApp() {
         onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
         onOpenTranslator={settings.translationEnabled ? openTranslator : null}
         onOpenSettings={openSettings}
-        onTuck={tuckIsland}
         onContextTuck={minimizeToEdge}
         onReveal={tuckedHover.hoverTucked}
         clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen}
@@ -354,6 +385,7 @@ export function IslandApp() {
           alertedSession={alertedSession}
           agentApprovals={agentApprovals}
           agentUsages={agentUsages}
+          onAgentListHeight={setAgentListHeight}
           fileShelf={fileShelf}
           isShelfDropping={isShelfDropping}
           notebookProps={notebookProps}

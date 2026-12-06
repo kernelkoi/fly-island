@@ -20,6 +20,8 @@ export const TODO_CALENDAR_EXPANDED_ISLAND_HEIGHT = 424;
 // Room below the new-task field for a six-week date picker, plus the panel's bottom inset.
 export const TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT = 440;
 export const MUSIC_EXPANDED_ISLAND_HEIGHT = 320;
+// The vinyl style needs more height for a record of a useful size above the full-width transport.
+export const MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT = 400;
 // Expanded island around an empty clipboard list: island padding, header and gap (86),
 // then the panel's padding (34), title (30), tabs with search (32), and two gaps (20).
 const CLIPBOARD_CHROME_HEIGHT = 202;
@@ -100,7 +102,9 @@ const AGENT_USAGE_HEIGHT = 30;
 /**
  * Expanded height for the Agent page: fits up to `maxRows` sessions (shrinking to `sessionCount`
  * when fewer are listed, or to the empty state when none are), shown as `view`, below `usageLines`
- * usage lines (true: one).
+ * usage lines (true: one). When `measuredListHeight` is given (actual DOM height or a per-session
+ * estimate of the visible rows and their group headings), the island follows it directly instead
+ * of assuming every list row is two lines tall.
  */
 export function getAgentPageExpandedHeight(
   maxRows: number,
@@ -108,11 +112,15 @@ export function getAgentPageExpandedHeight(
   view: AgentSessionView = "list",
   fontScale = 1,
   sessionCount?: number,
+  measuredListHeight?: number | null,
 ) {
   const usageHeight = Number(usageLines) * AGENT_USAGE_HEIGHT;
   const visibleRows = Math.max(0, sessionCount === undefined ? maxRows : Math.min(sessionCount, maxRows));
   if (visibleRows === 0) {
     return AGENT_PAGE_CHROME_HEIGHT + usageHeight + AGENT_EMPTY_HEIGHT;
+  }
+  if (typeof measuredListHeight === "number" && Number.isFinite(measuredListHeight) && measuredListHeight > 0) {
+    return AGENT_PAGE_CHROME_HEIGHT + usageHeight + Math.ceil(measuredListHeight);
   }
   const { height, gap } = AGENT_ROWS[view];
   // List rows can have a title and two lines of reply. Reserve the extra leading for larger text.

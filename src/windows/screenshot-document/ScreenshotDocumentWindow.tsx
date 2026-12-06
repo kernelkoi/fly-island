@@ -20,7 +20,8 @@ export function ScreenshotDocumentWindow(){
   const editor=useScreenshotEditor(),crop=useDocumentCrop(editor),actions=useDocumentActions(editor,crop.crop);
   const {snapshot,pinned,busy,error}=actions;const [zoom,setZoom]=useState(.7);const fitted=useRef(false);
   useEffect(()=>{if(snapshot&&!fitted.current){fitted.current=true;setZoom(Math.min(1,Math.max(.01,(innerWidth-70)/snapshot.original.width)));}},[snapshot]);
-  useEffect(()=>{const key=(event:KeyboardEvent)=>{
+  const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (event: KeyboardEvent) => {
     if(actions.saveOpen){if(event.key==='Escape'){event.preventDefault();actions.setSaveOpen(false);}return;}
     if(event.target instanceof HTMLElement&&event.target.closest("input,textarea,[contenteditable=true]")){
       if(event.target.matches(".screenshot-text-input")&&buildShortcutFromEvent(event)===preferences.actions.undo){event.preventDefault();editor.undo();}return;}
@@ -32,7 +33,8 @@ export function ScreenshotDocumentWindow(){
       save:actions.capture.save,copy:()=>{void actions.capture.copy();},pin:actions.capture.pin,recognize:()=>{void actions.capture.recognize();},translate:()=>{void actions.capture.translateInline();}};
       if(commands[binding]){event.preventDefault();commands[binding]();return;}}
     const tool=TOOL_SHORTCUTS[event.key.toLowerCase()];if(!event.ctrlKey&&!event.altKey&&!event.metaKey&&tool){event.preventDefault();crop.cancel();editor.setSelected(null);editor.setTool(tool);}
-  };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);});
+  };
+  useEffect(()=>{const key=(event:KeyboardEvent)=>keyHandlerRef.current(event);window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[]);
   const visible=pinned?snapshot?.current:crop.crop??snapshot?.original;
   return <div className={`document-window${pinned?" document-pinned":""}`}>
     <header className="document-title"><strong onPointerDown={()=>void getCurrentWindow().startDragging()}>{pinned?s.pin:s.edit} · {visible?.width??0} × {visible?.height??0} px</strong>
@@ -43,7 +45,7 @@ export function ScreenshotDocumentWindow(){
         <button disabled={busy} title={t.copyAndClose} aria-label={t.copyAndClose} onClick={()=>void actions.capture.copy()}><Copy size={17}/></button>
       </>:<button className={crop.active?"active":""} title={s.crop} aria-label={s.crop} onClick={crop.enable}><Crop size={18}/>{s.crop}</button>}
       <button title={s.close} aria-label={s.close} onClick={()=>void getCurrentWindow().close()}><X size={18}/></button></header>
-    {!pinned?<><div className="document-annotation-toolbar" onPointerDown={event=>{editor.rememberTextSelection();if(editor.editing&&(event.target as HTMLElement).closest("button"))event.preventDefault();}}>
+    {!pinned?<><div className="document-annotation-toolbar">
       <ScreenshotToolbar editor={editor} capture={actions.capture} onToolChange={crop.cancel} hideToolSelection={crop.active}/></div>
       {crop.active||crop.crop?<div className="document-crop-tools">
         {crop.active?<button disabled={!crop.draft||crop.draft.width<1||crop.draft.height<1} onClick={crop.apply}>{s.applyCrop}</button>:null}

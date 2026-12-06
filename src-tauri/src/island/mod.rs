@@ -13,6 +13,7 @@ pub(crate) mod memory;
 pub(crate) mod outside_click;
 pub(crate) mod passthrough;
 mod state;
+mod suspension;
 pub(crate) mod top_edge;
 
 #[cfg(test)]
@@ -42,6 +43,7 @@ pub(crate) use gpu_adapter::start_gpu_adapter_watch;
 pub(crate) use follow::start_monitor_follow_loop;
 pub(crate) use passthrough::start_cursor_passthrough_loop;
 pub(crate) use state::{record_dragged_position, IslandPosition, IslandWindowState};
+pub(crate) use suspension::{reveal_window, wake_island_webview};
 
 pub(crate) const WINDOW_LABEL: &str = "main";
 
@@ -128,7 +130,7 @@ pub fn set_island_interaction(
         if let Some(margin_y) = margin_y {
             state.margin_y = margin_y.clamp(0.0, 160.0);
         }
-        if let Some(expanded_height) = expanded_height {
+        if let Some(expanded_height) = expanded_height.filter(|height| height.is_finite()) {
             state.expanded_height = expanded_height.clamp(
                 MIN_EXPANDED_ISLAND_HEIGHT,
                 DEFAULT_EXPANDED_ISLAND_HEIGHT + EXPANDED_ISLAND_HEIGHT_RANGE,
@@ -167,6 +169,9 @@ pub fn set_island_interaction(
         state.click_through = click_through.unwrap_or(false);
         *state
     });
+    if state.monitor_follow != previous_state.monitor_follow {
+        follow::wake_monitor_follow();
+    }
     if previous_state.custom_position.is_some() && state.custom_position != previous_state.custom_position {
         if let Some(position) = state.custom_position {
             let _ = window.emit("island-position-changed", position);
@@ -296,6 +301,11 @@ pub fn show_ready_island(app: AppHandle) -> Result<(), String> {
     show_island_window(&app, !crate::system::startup::launched_at_startup())
 }
 
+#[tauri::command]
+pub fn wake_island_for_event(app: AppHandle) {
+    wake_island_webview(&app);
+}
+
 pub(crate) fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     app.get_webview_window(WINDOW_LABEL)
         .ok_or_else(|| "Main island window was not found.".to_string())
@@ -310,7 +320,7 @@ pub(crate) fn show_island(app: &AppHandle) -> Result<(), String> {
 fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
     let window = main_window(app)?;
     apply_stage_geometry(&window, read_window_state(), false)?;
-    window.show().map_err(|error| error.to_string())?;
+    reveal_window(&window)?;
     if focus {
         crate::system::window_focus::focus_window(&window)?;
     }
@@ -323,7 +333,7 @@ fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
 pub(crate) fn hide_island(app: &AppHandle) {
     POSITION_ANIMATION_GENERATION.fetch_add(1, Ordering::SeqCst);
     if let Ok(window) = main_window(app) {
-        let _ = window.hide();
+        suspension::hide(&window);
     }
 }
 
@@ -351,6 +361,7 @@ macro_rules! tauri_commands {
             crate::island::memory::set_island_webview_memory_low,
             crate::island::set_island_game_quiet,
             crate::island::show_ready_island,
+            crate::island::wake_island_for_event,
             crate::island::minimize_island,
             crate::island::focus::take_island_hover_focus,
             crate::island::focus::release_island_hover_focus,

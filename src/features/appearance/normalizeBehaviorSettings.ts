@@ -1,8 +1,11 @@
 // Reading saved settings, part 3 (normalizeSettings in settings.ts): behaviour and modules.
 import { normalizeLyricsSettings } from "../media/lyrics/lyricsSettings.ts";
 import { normalizeBatteryPreferences } from "../battery/preferences.ts";
+// Node loads this module in unit tests and cannot parse JSX, so the pure icon settings come direct.
+import { normalizeTodoIcon } from "../todos/icons/todoIconSettings.ts";
 import { DEFAULT_SETTINGS } from "./settingsDefaults.ts";
 import { normalizeOrder } from "../../utils/order.ts";
+import { getColorSetting } from "../../utils/color.ts";
 import { AUTO_COLLAPSE_SECONDS, BROWSER_AUTO_TUCK_DELAY_SECONDS, TUCK_DELAY_SECONDS, TUCK_EDGE_HEIGHT, COLLAPSED_ITEMS, PAGE_DOTS, SHELF_CLEANUP_DAYS, isHeaderPage, oneOf } from "./settingsLimits.ts";
 import type { HeaderPage, IslandSettings, LegacyIslandSettings } from "./types";
 import { normalizeCollapsedHidden, normalizeCollapsedLayout } from "./collapsedLayout.ts";
@@ -12,11 +15,15 @@ import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, MESSAGE_PREVIEW_SECONDS, MESS
 /** Todos, tucking and opening, module switches, the file shelf and lyrics. */
 export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null | undefined) {
   const autoTuck = typeof settings?.autoTuck === "boolean" ? settings.autoTuck : DEFAULT_SETTINGS.autoTuck;
+  const todoIcon = normalizeTodoIcon({ style: settings?.todoIconStyle, svg: settings?.customTodoIconSvg, svgs: settings?.customTodoIconSvgs });
   return {
     positionLocked: settings?.positionLocked === true,
     expandedCtrlDrag: settings?.expandedCtrlDrag !== false,
     rotateTodos: settings?.rotateTodos === true,
     showIdleTodoCount: settings?.showIdleTodoCount !== false,
+    todoIconStyle: todoIcon.style,
+    customTodoIconSvg: todoIcon.svg,
+    customTodoIconSvgs: todoIcon.svgs,
     idleText: normalizeIdleText(settings?.idleText),
     todoPendingDisplay: normalizeTodoPendingDisplay(settings?.todoPendingDisplay),
     todoRotationSeconds: wholeSeconds(settings?.todoRotationSeconds, TODO_ROTATION_SECONDS, TODO_ROTATION_SECONDS.default),
@@ -70,6 +77,8 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     ...normalizeBatteryPreferences(settings),
     musicEnabled: settings?.musicEnabled !== false,
     musicWaveformPlayingOnly: settings?.musicWaveformPlayingOnly === true,
+    musicWaveColor: getColorSetting(settings?.musicWaveColor, ""),
+    musicPageStyle: oneOf(["classic", "vinyl"] as const, settings?.musicPageStyle, DEFAULT_SETTINGS.musicPageStyle),
     agentStatusEnabled: settings?.agentStatusEnabled !== false,
     agentTitleEnabled: settings?.agentTitleEnabled !== false,
     shelfEnabled: settings?.shelfEnabled !== false,

@@ -1,4 +1,5 @@
 .music-wave-button {
+  position: relative;
   width: 28px;
   height: 26px;
   display: inline-flex;
@@ -7,7 +8,7 @@
   gap: 3px;
   flex: 0 0 28px;
   padding: 0;
-  color: var(--text-2);
+  color: var(--music-wave-color, var(--text-2));
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -19,22 +20,53 @@
     opacity 140ms ease;
 }
 
-.music-wave-button span {
+.music-wave-button__bar {
+  --wave-rest: 0.18;
+  --wave-height: var(--wave-scale, var(--wave-fallback));
   width: 3px;
   height: 13px;
   flex: 0 0 auto;
   border-radius: var(--radius-pill);
   background: currentColor;
-  opacity: var(--wave-opacity, 0.72);
-  transform: scaleY(var(--wave-scale, 0.35));
+  opacity: calc(0.56 + var(--wave-height) * 0.22);
+  transform: scaleY(var(--wave-height));
   transform-origin: 50% 50%;
   transition:
-    opacity 100ms linear,
-    transform 100ms linear;
+    opacity 110ms linear,
+    transform var(--wave-duration, 150ms) ease-out;
+}
+
+.music-wave-button--paused .music-wave-button__bar {
+  --wave-height: var(--wave-rest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-wave-button__bar { --wave-height: var(--wave-rest); }
+}
+
+.music-wave-button--volume .music-wave-button__bar {
+  opacity: 0;
+}
+
+/* Absolutely positioned so the wheel-volume readout never shifts the collapsed island layout. */
+.music-wave-button__volume {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-1);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .music-wave-button:hover {
-  color: var(--text-1);
+  color: var(--music-wave-color, var(--text-1));
 }
 
 .music-wave-button:focus-visible {
@@ -43,5 +75,5 @@
 }
 
 .music-wave-button--idle {
-  color: var(--text-3);
+  color: var(--music-wave-color, var(--text-3));
 }

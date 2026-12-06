@@ -7,6 +7,7 @@ pub(crate) mod hotkeys;
 mod service;
 mod session;
 mod session_log;
+mod spectrum;
 mod timeline;
 mod watcher;
 mod worker;
@@ -22,11 +23,12 @@ pub async fn get_media_state(
     app: tauri::AppHandle,
     target: Option<String>,
 ) -> Result<service::MediaState, String> {
-    // Reading the state is what keeps the session event watcher alive.
-    watcher::keep_alive(&app);
-    tauri::async_runtime::spawn_blocking(move || service::get_state(target))
+    let state = tauri::async_runtime::spawn_blocking(move || service::get_state(target))
         .await
-        .map_err(|error| format!("Failed to join the media state task: {error}"))?
+        .map_err(|error| format!("Failed to join the media state task: {error}"))??;
+    watcher::follow_netease(state.active_session_id.as_deref());
+    watcher::keep_alive(&app);
+    Ok(state)
 }
 
 #[tauri::command]
@@ -34,6 +36,11 @@ pub async fn get_audio_level() -> Result<service::AudioLevel, String> {
     tauri::async_runtime::spawn_blocking(service::get_audio_level)
         .await
         .map_err(|error| format!("Failed to join the audio level task: {error}"))?
+}
+
+#[tauri::command]
+pub fn set_audio_spectrum_active(app: tauri::AppHandle, active: bool) -> Result<(), String> {
+    spectrum::set_active(app, active)
 }
 
 #[tauri::command]
@@ -52,13 +59,23 @@ pub async fn media_previous(target: Option<String>) -> Result<service::MediaStat
 }
 
 #[tauri::command]
-pub async fn media_toggle_shuffle(target: Option<String>) -> Result<service::MediaState, String> {
-    run_media_command(service::MediaCommand::ToggleShuffle, target).await
-}
+pub async fn media_set_play_mode(
+    target: String,
+    shuffle: Option<bool>,
+    repeat: Option<String>,
+) -> Result<session::PlayModeRejections, String> {
+    use windows::Media::MediaPlaybackAutoRepeatMode;
 
-#[tauri::command]
-pub async fn media_cycle_repeat(target: Option<String>) -> Result<service::MediaState, String> {
-    run_media_command(service::MediaCommand::CycleRepeat, target).await
+    let repeat = match repeat.as_deref() {
+        Some("none") => Some(MediaPlaybackAutoRepeatMode::None),
+        Some("list") => Some(MediaPlaybackAutoRepeatMode::List),
+        Some("track") => Some(MediaPlaybackAutoRepeatMode::Track),
+        None => None,
+        Some(_) => return Err("Invalid repeat mode.".to_string()),
+    };
+    tauri::async_runtime::spawn_blocking(move || session::set_play_mode(target, shuffle, repeat))
+        .await
+        .map_err(|error| format!("Failed to join the play mode task: {error}"))?
 }
 
 #[tauri::command]
@@ -97,11 +114,11 @@ macro_rules! tauri_commands {
             crate::media_control::hotkeys::set_media_shortcuts,
             crate::media_control::hotkeys::get_media_shortcut_errors,
             crate::media_control::get_audio_level,
+            crate::media_control::set_audio_spectrum_active,
             crate::media_control::media_play_pause,
             crate::media_control::media_next,
             crate::media_control::media_previous,
-            crate::media_control::media_toggle_shuffle,
-            crate::media_control::media_cycle_repeat,
+            crate::media_control::media_set_play_mode,
             crate::media_control::media_seek,
             crate::media_control::media_set_volume,
         ] $($rest)*)

@@ -4,6 +4,11 @@ import { dshProblem, getAgentUsage, getAntigravityUsage, getCodexUsage, getDshUs
 import { EMPTY_ANTIGRAVITY_USAGE, EMPTY_USAGES, withoutPastWindows, type AgentUsages } from "./usage";
 import { usePlugins } from "../plugins";
 
+function hasAnyUsage(u: AgentUsages): boolean {
+  return Boolean(u.claude || u.codex || u.dsh || u.dshProblem || u.kimi || u.zcode || u.relay
+    || (u.antigravity && (u.antigravity.updatedAt !== null || u.antigravity.fiveHour || u.antigravity.sevenDay || u.antigravity.models.length > 0)));
+}
+
 /** claude-hud refreshes its snapshot about once a minute; reading local files is cheap. */
 const REFRESH_MS = 30_000;
 const ALL_SOURCES: SessionFilter = { claudeCode: true, codex: true, dsh: true };
@@ -25,43 +30,60 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
   const showAntigravity = show.antigravity === true;
   const showRelay = show.relay === true;
 
+  const anyShown = showClaude || showCodex || showDsh || showKimi || showZcode || showAntigravity || showRelay;
+
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !anyShown) {
       setUsages(EMPTY_USAGES);
       return;
     }
     let cancelled = false;
+    let requestSeq = 0;
     let zcodeRevision = 0;
     let unlisten: (() => void) | undefined;
     let relayUnlisten: (() => void) | undefined;
     const refresh = () => {
+      const seq = ++requestSeq;
       const revision = zcodeRevision;
       const log = (what: string) => (error: unknown) => {
         console.error(`Failed to read the ${what} usage`, error);
         return null;
       };
-      void Promise.all([
-        showClaude ? getAgentUsage().catch(log("Claude")) : Promise.resolve(null),
-        showCodex ? getCodexUsage().catch(log("Codex")) : Promise.resolve(null),
-        showDsh ? getDshUsage().then((usage) => ({ usage, problem: null }), (error: unknown) => ({ usage: null, problem: dshProblem(error) })) : Promise.resolve(null),
-        showKimi ? getKimiUsage().catch(log("Kimi Code")) : Promise.resolve(null),
-        showZcode ? getZcodeUsage().catch(log("Z Code")) : Promise.resolve(null),
-        showAntigravity ? getAntigravityUsage().catch(log("Antigravity")) : Promise.resolve(null),
-        showRelay ? getRelayUsage().catch(log("Relay")) : Promise.resolve(null),
-      ]).then(([claude, codex, dsh, kimi, zcode, antigravity, relay]) => {
-        if (cancelled) return;
+      // Each source shows as soon as it answers: a slow one (a web service, a 3-second timeout)
+      // must not hold back a ring that was just switched on. Unchanged answers cause no render.
+      const apply = (patch: (previous: AgentUsages, now: number) => Partial<AgentUsages>) => {
+        if (cancelled || seq !== requestSeq) return;
         const now = Date.now();
-        setUsages((previous) => ({
-          claude: withoutPastWindows(claude ?? null, now),
-          codex: withoutPastWindows(codex ?? null, now),
-          dsh: dsh?.usage ?? null,
-          dshProblem: dsh?.problem ?? null,
-          kimi: withoutPastWindows(kimi ?? null, now),
-          zcode: revision === zcodeRevision ? withoutPastWindows(zcode ?? null, now) : previous.zcode,
+        setUsages((previous) => {
+          const changes = patch(previous, now);
+          const changed = (Object.keys(changes) as (keyof AgentUsages)[])
+            .some((key) => JSON.stringify(changes[key]) !== JSON.stringify(previous[key]));
+          return changed ? { ...previous, ...changes, readAt: now } : previous;
+        });
+      };
+      const reads: Promise<void>[] = [];
+      if (showClaude) reads.push(getAgentUsage().catch(log("Claude")).then((claude) => apply((_, now) => ({ claude: withoutPastWindows(claude ?? null, now) }))));
+      if (showCodex) reads.push(getCodexUsage().catch(log("Codex")).then((codex) => apply((_, now) => ({ codex: withoutPastWindows(codex ?? null, now) }))));
+      if (showDsh) {
+        reads.push(getDshUsage().then((usage) => ({ usage, problem: null }), (error: unknown) => ({ usage: null, problem: dshProblem(error) }))
+          .then((dsh) => apply(() => ({ dsh: dsh.usage ?? null, dshProblem: dsh.problem ?? null }))));
+      }
+      if (showKimi) reads.push(getKimiUsage().catch(log("Kimi Code")).then((kimi) => apply((_, now) => ({ kimi: withoutPastWindows(kimi ?? null, now) }))));
+      if (showZcode) {
+        // A poll started before a settings change must not overwrite the newly checked quota.
+        reads.push(getZcodeUsage().catch(log("Z Code")).then((zcode) => apply((_, now) => (revision === zcodeRevision ? { zcode: withoutPastWindows(zcode ?? null, now) } : {}))));
+      }
+      if (showAntigravity) {
+        reads.push(getAntigravityUsage().catch(log("Antigravity")).then((antigravity) => apply((previous, now) => ({
           antigravity: withoutPastWindows(antigravity ?? previous.antigravity ?? EMPTY_ANTIGRAVITY_USAGE, now),
-          relay: relay ?? null,
-          readAt: now,
-        }));
+        }))));
+      }
+      if (showRelay) reads.push(getRelayUsage().catch(log("Relay")).then((relay) => apply(() => ({ relay: relay ?? null }))));
+      // One render per round for the reading time the rings measure "resets in" against; none
+      // while there is nothing to show, so an idle island is not re-rendered every 30 seconds.
+      void Promise.all(reads).then(() => {
+        if (cancelled || seq !== requestSeq) return;
+        setUsages((previous) => (hasAnyUsage(previous) ? { ...previous, readAt: Date.now() } : previous));
       });
     };
     if (showZcode) {
@@ -90,7 +112,7 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
       relayUnlisten?.();
       window.clearInterval(timer);
     };
-  }, [enabled, showClaude, showCodex, showDsh, showKimi, showZcode, showAntigravity, showRelay]);
+  }, [anyShown, enabled, showClaude, showCodex, showDsh, showKimi, showZcode, showAntigravity, showRelay]);
 
   return useMemo(() => ({
     ...usages,

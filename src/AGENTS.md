@@ -11,15 +11,13 @@ src/
 │   ├── island/              # 主窗口：IslandApp（只做组装）、IslandShell、展开后的页面面板（IslandPages）、按职责的接线 hook（useIslandNotices / Todos / Tucking / Shelf / Hover、useAgentIndicator；新功能的接线加在这里，不加进 IslandApp）、窗口尺寸/拖拽/贴边 hook、自动化 hook
 │   ├── settings/            # 设置窗口
 │   ├── clipboard/           # 剪贴板历史独立窗口：自绘标题栏（拖动、图钉置顶、关闭），内容复用 features/clipboard 的面板
-│   ├── screenshot/          # 按需加载的截图覆盖层：微信式框选与放大镜、键盘、标注交互、保存弹窗及自适应文字行
-│   ├── screenshot-scroll/   # 长截图独立控制窗口和采集缩略预览
+│   ├── screenshot/          # 按需加载的截图覆盖层：微信式框选与放大镜、键盘、标注交互、原位译文层、保存弹窗及自适应文字行；ScreenshotScrollOverlay / ScrollPreview 在选区外显示长截图控件
 │   ├── screenshot-document/ # 长图分块视口编辑、保存预览、识别与翻译
-│   ├── screenshot-ocr/      # 独立识别结果：原图对照、顺序文字、逐行编辑与纯文本复制
+│   ├── screenshot-ocr/      # 独立提取文字结果窗口（固定浅色）：左侧原图比例展示与悬停高亮、右侧纯文本编辑与复制
 │   ├── pinned-image/        # 桌面贴图、OCR 文本层与原生菜单动作
-│   ├── screenshot-translation/ # 原图与逐段原文/译文对照、布局切换
 │   └── translation/         # 快捷翻译窗口
 ├── features/                # 业务领域，每个领域自包含
-│   ├── todos/               # 待办、每日笔记、归档、Markdown 导出及可选反向同步
+│   ├── todos/               # 待办、每日笔记、归档、Markdown 导出及可选反向同步；icons/ 为待办图标和自定义 SVG
 │   ├── media/               # 媒体控制、全局快捷键（useMusicShortcuts）、波形、播放器诊断卡片与兼容性设置；lyrics/ 为同步歌词（解析 LRC、跟随进度、点击校准、设置项）
 │   ├── clipboard/           # 剪贴板历史、快捷键
 │   ├── config-transfer/     # 配置备份 / 迁移：格式校验、前缀过滤、批量存储恢复、原生对话框与启动恢复
@@ -30,12 +28,12 @@ src/
 │   ├── plugins/             # 插件宿主的前端：插件快照与动作调用（api.ts / usePlugins.ts）、PluginIcon（宿主内置的品牌标识）、设置 → 插件页、岛上的插件页（PluginTasksPanel / PluginCalendar：待办与日历视图；工具栏和筛选在 PluginTasksToolbar / pluginTaskViewRows，复用 todos 的行、视图开关和月历；task-controls/ 持久化岛上任务控件偏好；额度环复用 agent-status/PluginQuotaRings）
 │   ├── appearance/          # 外观设置、布局编辑器、预设；岛屿设置（fly-island-settings）的范围在 settingsLimits.ts、首次启动值在 settingsDefaults.ts、读取按领域在 normalizeLayout / Agent / BehaviorSettings.ts，新设置加在这几个文件里，settings.ts 只做入口
 │   ├── translation/         # 快捷翻译：服务与模型设置、凭据、快捷键的类型化封装，请求与自动翻译 hook，岛内翻译页
-│   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、选区几何与取色、显示器坐标换算与翻译请求队列
+│   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、选区几何与取色、显示器坐标换算与普通/长截图共用的批量翻译队列
 │   ├── weather/             # 时间与天气内置插件：城市设置/缓存、Open-Meteo IPC、WMO映射、叶子时间与天气、共享低频刷新
 │   ├── centered-clock/      # 居中时钟内置插件：本地格式化、独立偏好、设置控件和叶子显示
 │   └── updater/             # 自动更新
 ├── components/              # 与领域无关的通用 UI（countdown/ 绝对截止时间的叶子倒计时，controls/ 开关、数字输入、下拉等控件，插件页和岛上还在用；settings/ 设置窗口的分组列表：组、行、开关行、滑块行、数字行、颜色、输入框、分段选择、下拉、文字链接，设置页都用它；markdown/ 把外部 Markdown 渲染成元素，不插入 HTML）
-├── lib/                     # 有副作用的通用基础设施，例如 localStorage 安全读写
+├── lib/                     # 有副作用的通用基础设施，例如 localStorage 安全读写、窗口恢复可见时刷新快照、跨窗口发请求前唤醒岛屿
 ├── shared/storage/          # 入口最早执行的 localStorage 更名迁移
 ├── utils/                   # 无副作用的纯函数（文本测量、颜色、日期、数值）
 ├── i18n/                    # 类型化多语言字典与 Provider；sections/ 按分区放文案（settings/ 再按设置页分），types.ts 与 locales/ 只做汇总
@@ -137,6 +135,8 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 **硬性规则：新增插件必须在 `features/plugins/native/catalog.ts` 声明设置归类（`settings`），禁止把设置堆在插件页。** 规则和图标要求见 [插件设置归类规范（长期）](../docs/design/settings.md#插件设置归类规范长期)；设置面板和侧栏只按声明渲染，不写插件 id 分支。
 
-**硬性规则：插件在收起岛上独立展示的内容，必须接入「外观 → 岛上的排列」。** 为它提供可拖动、可隐藏的布局位，并验证真实岛按布局渲染。隐藏状态与插件安装、启用、独立页面和后台功能分开；旧布局保留原有顺序。复用收起岛的宽度测量与布局规则，验证手动窄宽度、自动宽度及文字缩放。插件若复用已有宿主显示位，也必须服从该位的布局开关。
+**硬性规则：内置功能和插件在收起岛上的独立显示项，都必须接入「外观 → 岛上的排列」。** 为它提供可拖动、可隐藏的布局位，并验证真实岛按布局渲染。隐藏状态与功能启用、插件安装、独立页面和后台功能分开；旧布局保留原有顺序。复用收起岛的宽度测量与布局规则，验证手动窄宽度、自动宽度及文字缩放。复用已有宿主显示位的内容同样服从该位的布局开关。
+
+**硬性规则：岛屿外观设置要预览真实小岛。** 设置提交通过 `windows/settings/storage.ts` 的 `requestPanelPreview` 请求相应状态，首次改动前的展开、收起或贴边状态由 `usePanelPreview` 保存并在预览结束后恢复。验证独立设置窗口的跨窗口更新。内嵌设置使用同窗口请求时，要保留原来的设置页并避免打断拖动。
 
 插件 API v1：`features/plugins/` 保存协议类型与共享快照；额度/会话适配在 agent-status 中，插件消息在 messages 中；新增界面仍复用 SettingsRow 与岛屿原生组件。插件在岛上渲染的所有文字必须继承 `--island-font-family` 并使用 `tokens.css` 中的 `--island-text-*` 排版变量，不得写死字体或偏离字重规范（详见 `docs/plugins/specification.md` 与 `docs/plugins/design.md`）。

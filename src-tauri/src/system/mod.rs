@@ -6,10 +6,12 @@ mod browser_apps;
 pub(crate) mod folder_dialog;
 pub(crate) mod fonts;
 pub(crate) mod fullscreen;
+pub(crate) mod github_sources;
 mod fullscreen_hold;
 pub(crate) mod theme_file;
 pub(crate) mod startup;
 pub(crate) mod todo_export;
+pub(crate) mod todo_icon;
 pub(crate) mod todo_sync;
 pub(crate) mod update_channel;
 pub(crate) mod updater;
@@ -43,6 +45,7 @@ macro_rules! tauri_commands {
             crate::system::battery::get_notebook_battery,
             crate::system::todo_export::save_todo_markdown,
             crate::system::todo_export::get_default_todo_save_directory,
+            crate::system::todo_icon::save_todo_icon_template,
             crate::system::todo_sync::read_todo_markdown,
             crate::system::todo_sync::save_todo_markdown_if_unchanged,
             crate::system::folder_dialog::pick_folder,
@@ -54,6 +57,9 @@ macro_rules! tauri_commands {
             crate::system::startup::is_autostart_launch,
             crate::system::updater::get_updater_proxy,
             crate::system::updater::updater_configured,
+            crate::system::github_sources::github_mirror_sites,
+            crate::system::github_sources::set_github_mirror_policy,
+            crate::system::github_sources::github_mirror_probe,
             crate::system::update_channel::updater_check,
             crate::system::update_channel::updater_download,
             crate::system::update_channel::updater_install,

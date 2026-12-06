@@ -13,6 +13,7 @@ import {
   type Shape,
   type Tool,
 } from "../../features/screenshot/annotations";
+import { DEFAULT_BLUR_SIZE, type BlurEffect, type BlurMode } from "../../features/screenshot/blurGeometry";
 import type { ScreenRect } from "../../features/screenshot/api";
 import { FALLBACK_FONTS } from "./useScreenshotCapture";
 import { patchAnnotation, type AnnotationStylePatch } from "../../features/screenshot/annotationEditing";
@@ -20,6 +21,7 @@ import { patchAnnotation, type AnnotationStylePatch } from "../../features/scree
 import { useAnnotationHistory } from "./useAnnotationHistory";
 
 export type TextFormat = { bold: boolean; italic: boolean; underline: boolean; strike: boolean };
+type BlurSettings = { effect: BlurEffect; mode: BlurMode; sizes: Record<BlurEffect, number>; brushWidth: number };
 
 export type Editing = {
   index: number | null;
@@ -35,7 +37,7 @@ import type { Handle } from "../../features/screenshot/selection";
 export type { Handle };
 
 export type Drag =
-  | { mode: "create"; from: Point }
+  | { mode: "create"; from: Point; selection?: ScreenRect }
   | { mode: "move"; from: Point; origin: ScreenRect }
   | { mode: "resize"; handle: Handle; from: Point; origin: ScreenRect }
   | { mode: "draw" }
@@ -44,6 +46,7 @@ export type Drag =
   | { mode: "node"; index: number; key: string; from: Point; origin: Annotation };
 
 export type EditorState = ReturnType<typeof useScreenshotEditor>;
+export type SelectionSource = "snap" | "drag";
 
 /** 选区最小的边长（CSS 像素）：再小就当没选。 */
 export const MIN_SELECTION = 4;
@@ -70,9 +73,10 @@ export function useScreenshotEditor() {
   const [textFormat, setTextFormat] = useState<TextFormat>({ bold: false, italic: false, underline: false, strike: false });
   const [numberStyle, setNumberStyle] = useState<NumberStyle>("arabic");
   const [numberSize, setNumberSize] = useState(28);
-  const [mosaicSize, setMosaicSize] = useState(12);
+  const [blur, setBlur] = useState<BlurSettings>({ effect: "mosaic", mode: "rectangle", sizes: DEFAULT_BLUR_SIZE, brushWidth: 32 });
   const [color, setColor] = useState(COLORS[0]);
   const [rect, setRect] = useState<ScreenRect | null>(null);
+  const [selectionSource, setSelectionSource] = useState<SelectionSource>("snap");
   const history = useAnnotationHistory(applyTextEdit);
   const { items, setItems, editing, setEditing, beginChange, endChange,
     reset: resetHistory, commitText: commitHistoryText, undo: undoHistory } = history;
@@ -115,6 +119,7 @@ export function useScreenshotEditor() {
   const reset = useCallback((cursor: Point | null = null) => {
     setTool("move");
     setRect(null);
+    setSelectionSource("snap");
     resetHistory();
     setDraft(null);
     setSelected(null);
@@ -227,15 +232,19 @@ export function useScreenshotEditor() {
     setNumberStyle,
     numberSize,
     setNumberSize,
-    mosaicSize,
-    setMosaicSize,
+    blur,
+    setBlur,
     color,
     setColor,
     rect,
     setRect,
+    selectionSource,
+    setSelectionSource,
     items,
     setItems,
+    clearAnnotations: resetHistory,
     undo,
+    canUndo: history.canUndo,
     beginChange,
     endChange,
     draft,

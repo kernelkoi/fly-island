@@ -4,3 +4,4 @@ export { TodoCountdown } from "./TodoCountdown";
 export { TodoDurationPicker } from "./TodoDurationPicker";
 export { TodoMonthGrid } from "./TodoMonthGrid";
 export { createTodoTimer, type TodoDuration, type TodoTimer } from "./timer.ts";
+export { DEFAULT_TODO_ICON, normalizeTodoIcon, type TodoIconLibrary, type TodoIconSettings } from "./icons/todoIconSettings.ts";

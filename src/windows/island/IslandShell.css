@@ -27,9 +27,6 @@
    */
   --island-collapsed-scale: var(--island-collapsed-scale-target, 1);
   --island-expanded-scale: var(--island-expanded-scale-target, 1);
-  --glass-pointer-x: 50%;
-  --glass-pointer-y: 18%;
-  --glass-page-accent: 116, 214, 255;
   /*
    * Island corner radii from the appearance settings (stageStyle.ts): the open island's, with its
    * panels scaled from it, and the collapsed bar's, set on its own (2026-11-18).
@@ -89,6 +86,10 @@
   transition-timing-function: var(--island-width-ease), var(--island-motion), var(--island-motion);
 }
 
+[data-live-width] .island.island--collapsed.island--width-motion {
+  --island-width-duration: 0ms;
+}
+
 .island--width-motion .island__collapsed {
   transition:
     opacity var(--island-panel-fade-duration) ease var(--island-collapsed-fade-delay),
@@ -105,10 +106,16 @@
   }
 }
 
+/*
+ * clip, not hidden: hidden only hides the scrollbar, and focus() or scrollIntoView() inside the
+ * taller page panel could still scroll this box. The scroll stayed, so the collapsed text and the
+ * open page sat higher than the frame until a restart (#177). hidden stays for old engines.
+ */
 .island__surface {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  overflow: clip;
   border-radius: inherit;
   corner-shape: var(--island-corner-shape, round);
 }
@@ -127,19 +134,6 @@
   corner-shape: var(--island-corner-shape, round);
   box-shadow: inset 0 0 0 1px var(--island-rim);
   pointer-events: none;
-}
-
-.island--music {
-  --glass-page-accent: 182, 156, 255;
-}
-
-.island--clipboard {
-  --glass-page-accent: 244, 167, 196;
-}
-
-.island--shelf {
-  /* Neutral like the panel inside it: the files' own colours lead. */
-  --glass-page-accent: 248, 246, 240;
 }
 
 .island__glass {
@@ -161,6 +155,15 @@
     linear-gradient(180deg, color-mix(in srgb, var(--island-shade-top) calc(var(--island-fill-alpha, 1) * 100%), transparent), color-mix(in srgb, var(--island-shade-bottom) calc(var(--island-fill-alpha, 1) * 100%), transparent)),
     var(--island-fill, var(--island-background-color));
   box-shadow: none;
+}
+
+/*
+ * Small collapsed radii use analytic round corners instead of path-clipped superellipse so
+ * Chromium's GPU RRect antialiasing keeps bottom corners smooth across all materials.
+ */
+.island--collapsed:not(.island--tucked):not(.island--shoulders) {
+  --island-corner-shape: round;
+  --island-shape-radius-collapsed: var(--island-collapsed-round-radius, calc(var(--island-radius-collapsed) * var(--island-collapsed-scale)));
 }
 
 /* Lit only for keyboard focus: a mouse click on one of its buttons should not leave a white line. */
@@ -234,7 +237,7 @@
   /* Settings → Appearance → Collapsed island → Side space (18px by default). */
   padding: 0 var(--collapsed-island-padding, 18px);
   opacity: 1;
-  transform: scale(var(--island-collapsed-scale));
+  transform: var(--island-collapsed-shown, scale(var(--island-collapsed-scale)));
   transition-delay: var(--island-collapsed-fade-delay), 0s;
 }
 
@@ -249,8 +252,16 @@
 .island--expanded .island__collapsed {
   pointer-events: none;
   opacity: 0;
-  transform: translateY(-6px) scale(var(--island-collapsed-scale));
+  transform: var(--island-collapsed-hidden, translateY(-6px) scale(var(--island-collapsed-scale)));
   transition-delay: 0s;
+}
+
+/* Pause infinite keyframe animations inside invisible panes so Chromium stops compositing them at 60 fps. */
+.island--collapsed .island__expanded *,
+.island--tucked .island__expanded *,
+.island--expanded .island__collapsed *,
+.island--tucked .island__collapsed * {
+  animation-play-state: paused;
 }
 
 .island__expanded {

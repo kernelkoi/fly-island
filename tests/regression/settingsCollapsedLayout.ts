@@ -53,7 +53,7 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
     "Only an installed clock/weather plugin adds the two draggable slots");
   const order = () => [...island().children].map((node) => (node as HTMLElement).dataset.slot).join();
   const hiddenOrder = () => [...box().querySelectorAll<HTMLElement>("[data-slot]")].map((node) => node.dataset.slot).join();
-  check(order().startsWith("pulse,text,mail") && !island().querySelector(".collapsed-layout__slot--text .collapsed-layout__pulse"),
+  check(order().startsWith("pulse,todoIcon,text,mail") && !island().querySelector(".collapsed-layout__slot--text .collapsed-layout__pulse"),
     `The status light is its own slot, left of the text (${order()})`);
   check(hiddenOrder() === "" && box().textContent?.includes("拖到这里"), "The empty box under the island says what it is for");
 
@@ -107,7 +107,14 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
 
   const reset = editor.closest(".settings-group")!.querySelector<HTMLButtonElement>(".settings-link-button, .settings-link");
   await act(async () => { reset?.click(); });
-  check(order().startsWith("pulse,text,mail") && hiddenOrder() === "", "Reset puts every slot back on the island in the default order");
+  check(order().startsWith("pulse,todoIcon,text,mail") && hiddenOrder() === "", "Reset puts every slot back on the island in the default order");
+  await drag("todoIcon", centre(box()));
+  check(hiddenOrder() === "todoIcon" && saved().collapsedHidden?.includes("todoIcon")
+    && island().querySelector("[data-slot='text']"), "The todo icon can be hidden independently of the text");
+  const farRight = island().getBoundingClientRect();
+  await drag("todoIcon", [farRight.right - 2, farRight.top + farRight.height / 2]);
+  check(order().endsWith(",todoIcon") && !saved().collapsedHidden?.includes("todoIcon"), "The todo icon can be moved to the other side of the island");
+  await act(async () => { reset?.click(); });
   // TickTick is a market plugin: its slot appears once the plugin is installed, and hiding it is
   // its own arrangement decision, separate from switching the plugin off.
   const dida365Manifest = {
@@ -149,12 +156,12 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
   check(hiddenOrder() === "" && order().startsWith("dida365,"), `Dragged back, TickTick returns to the island (${order()})`);
   // The plugin leaves again: its slot goes off the island, and the rest keeps its places.
   await setPluginInstalled(false);
-  check(order().startsWith("pulse,text") && !order().includes("dida365"), `With the plugin gone, the rest keeps its places (${order()})`);
+  check(order().startsWith("pulse,todoIcon,text") && !order().includes("dida365"), `With the plugin gone, the rest keeps its places (${order()})`);
   pluginMock.handle = previousPluginMock;
   // The hidden box is empty again, so the countdown check below starts from a clean slate.
   const resetAfterPlugin = editor.closest(".settings-group")!.querySelector<HTMLButtonElement>(".settings-link-button, .settings-link");
   await act(async () => { resetAfterPlugin?.click(); });
-  check(hiddenOrder() === "" && order().startsWith("pulse,text,mail"), "The reset also takes the plugin's slot out of the hidden box");
+  check(hiddenOrder() === "" && order().startsWith("pulse,todoIcon,text,mail"), "The reset also takes the plugin's slot out of the hidden box");
   if (!clockWeather) return;
   await act(async () => { setNativePluginInstalled("offWorkCountdown", true); setNativePluginInstalled("centeredClock", true); });
   check(order().includes("centeredClock") && order().endsWith("offWorkCountdown"), "Installed countdown and centered clock get their own layout slots");

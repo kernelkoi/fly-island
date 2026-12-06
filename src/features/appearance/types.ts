@@ -1,5 +1,6 @@
 import type { BatteryPreferences } from "../battery/preferences";
 import type { TodoPendingDisplay } from "./idleText.ts";
+import type { TodoIconSettings } from "../todos";
 export type TranslationTarget = "window" | "island";
 
 /**
@@ -12,6 +13,8 @@ export type Material = "classic" | "liquidGlass" | "frostedGlass";
 export type ColorScheme = "dark" | "light" | "system";
 export type IslandFont = "system" | "pixel" | "local";
 export type PageButtonStyle = "capsule" | "icon" | "iconLabel";
+/** Expanded music page layout: the default compact cover view, or a spinning vinyl record. */
+export type MusicPageStyle = "classic" | "vinyl";
 /** Shape of the island's corners: CSS `corner-shape: squircle`, or a circular arc. */
 export type IslandCornerShape = "squircle" | "round";
 /** Notch: flush with the top edge (the original look). Capsule: a floating pill below it (islandShape.ts). */
@@ -54,7 +57,7 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  * the new-mail badge, files on the shelf, the music waveform, running Agent sessions (or the tuck
  * dot). Icons before the text sit on its left.
  */
-export type CollapsedSlot = "pulse" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown" | "dida365";
+export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown" | "dida365";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
 export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history";
 /** A header dot of the expanded island: a built-in page, the messages entry, the shared plugin tasks page, or a plugin's own page. */
@@ -78,6 +81,8 @@ export type IslandSettings = BatteryPreferences & {
   collapsedAutoWidth: boolean;
   collapsedAutoWidthMin: number;
   collapsedAutoWidthMax: number;
+  /** Preferred width of the collapsed island while showing lyrics in adaptive mode. */
+  collapsedLyricsWidth: number | null;
   collapsedWidth: number;
   collapsedHeight: number;
   /** Space (px) between the collapsed island's sides and its first and last items. */
@@ -153,6 +158,11 @@ export type IslandSettings = BatteryPreferences & {
   showTitle: boolean;
   showCollapsedText: boolean;
   showIdleTodoCount: boolean;
+  todoIconStyle: TodoIconSettings["style"];
+  /** The custom SVG in use when `todoIconStyle` is "custom"; always one of `customTodoIconSvgs`. */
+  customTodoIconSvg: string;
+  /** Every uploaded custom SVG, newest first. */
+  customTodoIconSvgs: string[];
   /** Custom text for the idle collapsed island; empty keeps "fly-island" (idleText.ts). */
   idleText: string;
   /** What shows when todos are pending but none is started. */
@@ -225,7 +235,11 @@ export type IslandSettings = BatteryPreferences & {
    */
   todoEnabled: boolean;
   musicEnabled: boolean;
+  /** Hide the collapsed waveform while there is no available media session. */
   musicWaveformPlayingOnly: boolean;
+  /** Optional custom hex color for the music waveform bars; "" follows the theme ink. */
+  musicWaveColor: string;
+  musicPageStyle: MusicPageStyle;
   agentStatusEnabled: boolean;
   shelfEnabled: boolean;
   /** Off hides the island's translate button and releases the global translation shortcut. */
@@ -252,11 +266,20 @@ export type IslandSettings = BatteryPreferences & {
   lyricsChinese: boolean;
   /** Fill word-timed lyrics as they are sung, in both island states. */
   lyricWordFill: boolean;
+  /** Optional custom hex color for lyrics text; "" follows the island text color. */
+  lyricTextColor: string;
+  /** Optional custom hex color for the filled/sung part of word-timed lyrics. */
+  lyricFilledColor: string;
+  /** Optional custom hex color for the unfilled/unsung part of word-timed lyrics. */
+  lyricUnfilledColor: string;
   /** Scroll collapsed lyric lines that overflow the lyric slot. */
   lyricMarquee: boolean;
+  /** Show a translated second lyric line on the collapsed island when available. */
+  collapsedAdditionalLyrics: boolean;
   /** With online lyrics, also ask Apple Music for its own word-timed lyrics. */
   lyricsAppleMusic: boolean;
   /** The port of LX Music's local open-api, asked when that player is the media source. */
+  lyricsLxEnabled: boolean;
   lyricsLxPort: number;
   /** Lyrics shown this many ms later (positive) or earlier than the position Windows reports. */
   lyricsOffsetMs: number;

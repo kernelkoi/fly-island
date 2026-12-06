@@ -61,8 +61,6 @@ pub(crate) enum MediaCommand {
     PlayPause,
     Next,
     Previous,
-    ToggleShuffle,
-    CycleRepeat,
 }
 
 pub(crate) fn get_state(target: Option<String>) -> Result<MediaState, String> {
@@ -97,8 +95,7 @@ pub(crate) fn run_command(
             let session = session_by_id(&manager, id)?
                 .ok_or_else(|| "The selected media source is no longer available.".to_string())?;
             if run_session_command(&session, command)? {
-                thread::sleep(Duration::from_millis(40));
-                return read_media_state_from_manager(&manager, Some(id));
+                return read_media_state(Some(id));
             }
             return Err("The selected media source did not accept the command.".to_string());
         }
@@ -108,16 +105,13 @@ pub(crate) fn run_command(
         if let Ok(manager) = request_manager() {
             if let Ok(Some(session)) = target_session(&manager) {
                 if run_session_command(&session, command).unwrap_or(false) {
-                    thread::sleep(Duration::from_millis(40));
-                    return read_media_state_from_manager(&manager, None);
+                    return read_media_state(None);
                 }
             }
         }
 
-        if let Some(key_command) = command.as_media_key() {
-            send_media_key(key_command);
-            thread::sleep(Duration::from_millis(80));
-        }
+        send_media_key(command.as_media_key());
+        thread::sleep(Duration::from_millis(80));
         read_media_state(None)
     })
 }
@@ -184,8 +178,7 @@ pub(crate) fn seek(position_ms: i64, target: Option<String>) -> Result<MediaStat
         if let Some(id) = session_id(&session) {
             timeline::seeked(&id, elapsed_ms, current_unix_millis());
         }
-        thread::sleep(Duration::from_millis(40));
-        read_media_state_from_manager(&manager, target.as_deref())
+        read_media_state(target.as_deref())
     })
 }
 
@@ -197,12 +190,11 @@ pub(crate) fn set_volume(level: f32) -> Result<MediaState, String> {
 }
 
 impl MediaCommand {
-    pub(super) fn as_media_key(self) -> Option<VIRTUAL_KEY> {
+    pub(super) fn as_media_key(self) -> VIRTUAL_KEY {
         match self {
-            MediaCommand::PlayPause => Some(VK_MEDIA_PLAY_PAUSE),
-            MediaCommand::Next => Some(VK_MEDIA_NEXT_TRACK),
-            MediaCommand::Previous => Some(VK_MEDIA_PREV_TRACK),
-            MediaCommand::ToggleShuffle | MediaCommand::CycleRepeat => None,
+            MediaCommand::PlayPause => VK_MEDIA_PLAY_PAUSE,
+            MediaCommand::Next => VK_MEDIA_NEXT_TRACK,
+            MediaCommand::Previous => VK_MEDIA_PREV_TRACK,
         }
     }
 }

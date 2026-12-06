@@ -16,6 +16,7 @@ mod kugou_cache;
 mod local;
 mod lrclib;
 mod lxmusic;
+pub(crate) use lxmusic::is_player as is_lx_music_player;
 mod matching;
 mod netease;
 mod online;
@@ -73,13 +74,26 @@ pub struct LyricsQuery {
     /// SMTC AUMID/process name; absent in older frontends.
     #[serde(default)]
     source_app_id: Option<String>,
-    /// The port of LX Music's local open-api; the player's default when absent.
+    #[serde(default)]
+    lx_enabled: bool,
+    /// The port of LX Music's local open-api; the player's default when absent and enabled.
     #[serde(default)]
     lx_port: Option<u16>,
+    /// Skip the local API after the frontend's bounded LX wait; online preferences still apply.
+    #[serde(default)]
+    lx_fallback: bool,
     #[serde(default)]
     word_fill: bool,
     #[serde(default)]
     apple_music: bool,
+}
+
+impl LyricsQuery {
+    fn lx_local_port(&self) -> Option<u16> {
+        let port = self.lx_port.unwrap_or(lxmusic::DEFAULT_PORT);
+        (self.lx_enabled && !self.lx_fallback && port != 0
+            && lxmusic::is_player(self.source_app_id.as_deref())).then_some(port)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -175,7 +189,7 @@ fn write_cache(dir: &Path, key: &str, answer: Option<&Answer>, now: u64) {
         duration_ms: answer.and_then(|(_, found)| found.duration_ms),
         durations: true,
         fetched_at: now,
-        schema_version: 4,
+        schema_version: 5,
     };
     if let Ok(text) = serde_json::to_string(&entry) {
         let _ = fs::write(cache_path(dir, key), text);
@@ -201,17 +215,19 @@ fn prune_cache(dir: &Path, keep: usize) {
     }
 }
 
-/// Lyrics as shown: a track named in simplified Chinese gets simplified lyrics and translation,
-/// since many Chinese lyrics on LRCLIB were uploaded in traditional characters.
+/// Lyrics as shown: clean credit lines and trailing artist/title metadata across every source,
+/// and convert traditional Chinese lyrics to simplified when the track is named in simplified.
 fn for_display(source: &'static str, found: FoundLyrics, title: &str, artist: &str) -> Lyrics {
-    let simplify = |text: String| {
-        if named_in_simplified(title, artist) && traditional_chars(&text) > 2 {
+    let normalize = |text: String| {
+        let simplified = if named_in_simplified(title, artist) && traditional_chars(&text) > 2 {
             to_simplified(&text).unwrap_or(text)
         } else {
             text
-        }
+        };
+        found::clean_lrc(&simplified, title, artist)
     };
-    Lyrics { source, lrc: simplify(found.lrc), translation: found.translation.map(simplify), duration_ms: found.duration_ms }
+    let translation = found.translation.map(normalize).filter(|text| !text.trim().is_empty());
+    Lyrics { source, lrc: normalize(found.lrc), translation, duration_ms: found.duration_ms }
 }
 
 /// Synced lyrics for the playing track, or null when none were found. Errors only when no
@@ -231,17 +247,12 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
             return Ok(Some(for_display("local", FoundLyrics { lrc, translation: None, duration_ms: None }, &query.title, &query.artist)));
         }
     }
-    // The LX Music player serves its own synced lyrics over a local open-api: the exact lines it
-    // displays, with the translation it loaded. They win over any search and need no online
-    // toggle — the service listens on this computer only.
-    if lxmusic::is_player(query.source_app_id.as_deref()) {
+    if let Some(port) = query.lx_local_port() {
         let playing = scoring::Playing { title: &query.title, artist: &query.artist, album: &query.album, duration_ms: query.duration_ms };
-        let port = query.lx_port.unwrap_or(lxmusic::DEFAULT_PORT);
-        match lxmusic::fetch(&playing, port).await {
-            Ok(Some((found, _))) => return Ok(Some(for_display("lxmusic", found, &query.title, &query.artist))),
-            Ok(None) => {}
-            Err(error) => eprintln!("lx music lyrics unavailable: {error}"),
-        }
+        // Bound each local attempt so a silent player cannot postpone the online fallback.
+        return tokio::time::timeout(Duration::from_millis(800), lxmusic::fetch(&playing, port)).await
+            .map_err(|_| "LX Music lyrics request timed out".to_string())?.map(|answer|
+            answer.map(|(found, _)| for_display("lxmusic", found, &query.title, &query.artist)));
     }
     // Native client caches precede online caches, so a newly downloaded word-timed lyric wins.
     if query.chinese {
@@ -284,6 +295,8 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
         .is_some_and(|entry| entry.key == key && entry.schema_version >= 3
             // Misses from before the scored search are asked again; lyrics found then are kept.
             && (entry.schema_version >= 4 || entry.lrc.is_some())
+            // Older conversions discarded lines with overlapping word times. Keep them as offline fallback.
+            && (!query.word_fill || entry.schema_version >= 5 || entry.lrc.is_none())
             && (entry.lrc.as_ref().is_some_and(|text| text.contains('<')) || now.saturating_sub(entry.fetched_at) < MISSING_TTL.as_secs()));
     let answer = if fresh && cached.is_some() { cached.flatten() } else {
         match online::fetch(&query).await {
@@ -303,12 +316,14 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
 pub async fn set_apple_music_token(app: AppHandle, token: String) -> Result<(), String> {
     applemusic::write_token(&token)?;
     use tauri::Emitter;
+    crate::island::wake_island_webview(&app);
     app.emit(APPLE_TOKEN_CHANGED, ()).map_err(|error| error.to_string())
 }
 #[tauri::command]
 pub async fn clear_apple_music_token(app: AppHandle) -> Result<(), String> {
     applemusic::clear_token()?;
     use tauri::Emitter;
+    crate::island::wake_island_webview(&app);
     app.emit(APPLE_TOKEN_CHANGED, ()).map_err(|error| error.to_string())
 }
 #[tauri::command]
@@ -330,6 +345,25 @@ pub(crate) use tauri_commands;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lx_local_api_requires_an_explicit_opt_in_and_a_valid_lx_session() {
+        let mut query: LyricsQuery = serde_json::from_value(serde_json::json!({
+            "title": "Song", "sourceAppId": "cn.toside.music.desktop.netease", "lxPort": 4242,
+        })).unwrap();
+        assert_eq!(query.lx_local_port(), None);
+        query.lx_enabled = true;
+        assert_eq!(query.lx_local_port(), Some(4242));
+        query.lx_port = Some(0);
+        assert_eq!(query.lx_local_port(), None);
+        query.lx_port = None;
+        assert_eq!(query.lx_local_port(), Some(lxmusic::DEFAULT_PORT));
+        query.lx_fallback = true;
+        assert_eq!(query.lx_local_port(), None);
+        query.lx_fallback = false;
+        query.source_app_id = Some("cloudmusic.exe".into());
+        assert_eq!(query.lx_local_port(), None);
+    }
 
     fn found(lrc: &str, translation: Option<&str>) -> FoundLyrics {
         FoundLyrics { lrc: lrc.into(), translation: translation.map(Into::into), duration_ms: None }

@@ -1,6 +1,13 @@
 export type SettingsMusicSourcesText = {
   title: string;
+  waveColor: string;
   waveformPlayingOnly: string;
+  waveformPlayingOnlyHint: string;
+  pageStyle: string;
+  pageStyles: {
+    classic: string;
+    vinyl: string;
+  };
   footer: string;
   /** Why a cover may be missing: the player does not hand it to Windows. */
   coverHint: string;
@@ -19,7 +26,14 @@ export type SettingsMusicSourcesText = {
 
 export const zhCN: SettingsMusicSourcesText = {
   title: "播放器顺序",
-  waveformPlayingOnly: "仅播放时显示波形",
+  waveColor: "波形颜色",
+  waveformPlayingOnly: "仅有播放器时显示波形",
+  waveformPlayingOnlyHint: "播放器暂停时保留静止波形。",
+  pageStyle: "音乐页样式",
+  pageStyles: {
+    classic: "经典",
+    vinyl: "唱片",
+  },
   footer: "几个播放器同时在放时，岛显示排在前面的那个；都没在放时，显示排在前面的已打开的播放器。拖动调整顺序。",
   coverHint: "不显示封面？请在播放器的设置里打开 SMTC（系统媒体控制）。",
   empty: "还没发现播放器。放一首歌，它就会出现在这里。",
@@ -35,7 +49,14 @@ export const zhCN: SettingsMusicSourcesText = {
 
 export const en: SettingsMusicSourcesText = {
   title: "Player order",
-  waveformPlayingOnly: "Show waveform only during playback",
+  waveColor: "Waveform color",
+  waveformPlayingOnly: "Show waveform only when a player is open",
+  waveformPlayingOnlyHint: "The waveform stays still while playback is paused.",
+  pageStyle: "Music page style",
+  pageStyles: {
+    classic: "Classic",
+    vinyl: "Vinyl",
+  },
   footer: "When several players are playing, the island shows the first; when none is, the first one that is open. Drag to reorder.",
   coverHint: "No cover art? Turn on SMTC (System Media Transport Controls) in the player's own settings.",
   empty: "No players found yet. Play a song and it shows up here.",

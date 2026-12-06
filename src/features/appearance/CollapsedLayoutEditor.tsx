@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, type CSSProperties, type
 import { AudioLines, Inbox, Mail } from "lucide-react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
+import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { moveItem } from "../../utils/order.ts";
 import { WeatherIcon, useClockWeather } from "../weather";
@@ -9,6 +10,7 @@ import { BatteryReadout } from "../battery/BatteryReadout";
 import { useCenteredClock } from "../centered-clock";
 import { useNativePluginStates, PluginIcon, usePlugins } from "../plugins";
 import { useWorkCountdownSettings } from "../off-work-countdown";
+import { TodoNotebookIcon } from "../todos/icons";
 import { placeCollapsedLayout, visibleCollapsedSlots } from "./collapsedLayout";
 import { COLLAPSED_SLOTS } from "./settingsLimits";
 import type { CollapsedSlot, IslandSettings } from "./types";
@@ -27,6 +29,7 @@ const BATTERY_SAMPLE = { percent: 72, state: "onBattery", low: false } as const;
 function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
   return {
     pulse: true,
+    todoIcon: settings.todoEnabled,
     text: true,
     mail: settings.mailEnabled,
     shelf: settings.shelfEnabled && settings.shelfShowCount,
@@ -40,8 +43,7 @@ function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
  * Appearance → On the island: a collapsed island to arrange by hand. Hold the light, the text or a
  * status icon and drag it left or right (or press the arrow keys on it); icons left of the text sit
  * on the island's left. Dropped in the box below the island, a slot is taken off the island
- * (用户要求 2026-11-19), and dragged back it returns where it is dropped. Like the real island,
- * the agent count shows as the tuck dot while the AI Agent switch is off.
+ * (用户要求 2026-11-19), and dragged back it returns where it is dropped.
  */
 export function CollapsedLayoutEditor({
   children,
@@ -53,7 +55,8 @@ export function CollapsedLayoutEditor({
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
 }) {
-  const text = useTranslation().settings.appearance.collapsedIsland.layout;
+  const { appearance, lyrics } = useTranslation().settings;
+  const text = appearance.collapsedIsland.layout;
   const preview = islandPreviewStyle(settings, useResolvedScheme(settings.colorScheme));
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
@@ -63,12 +66,14 @@ export function CollapsedLayoutEditor({
   // TickTick is a market plugin, so its install state comes from the plugin snapshot, not the native one.
   const dida365 = usePlugins().registry.installed["dida365"];
   const dida365On = dida365?.enabled === true;
-  // Plugin slots exist once their plugin is installed; until then they keep their saved places.
+  // Unavailable slots keep their saved places so the layout is restored when they come back.
+  const { agentStatusEnabled } = settings;
   const absent = useMemo<readonly CollapsedSlot[]>(
-    () => [...(installed.clockWeather ? [] : CLOCK_WEATHER_SLOTS), ...(installed.battery ? [] : ["battery" as const]),
+    () => [...(agentStatusEnabled ? [] : ["agents" as const]), ...(installed.clockWeather ? [] : CLOCK_WEATHER_SLOTS),
+      ...(installed.battery ? [] : ["battery" as const]),
       ...(installed.centeredClock ? [] : ["centeredClock" as const]), ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const]),
       ...(dida365 ? [] : ["dida365" as const])],
-    [dida365, installed],
+    [agentStatusEnabled, dida365, installed],
   );
   const arrangement = useMemo<SlotArrangement>(() => ({
     shown: visibleCollapsedSlots(settings.collapsedLayout, settings.collapsedHidden).filter((slot) => !absent.includes(slot)),
@@ -117,11 +122,12 @@ export function CollapsedLayoutEditor({
 
   const content: Record<CollapsedSlot, ReactNode> = {
     pulse: <span className="collapsed-layout__pulse" />,
+    todoIcon: <TodoNotebookIcon settings={{ style: settings.todoIconStyle, svg: settings.customTodoIconSvg }} count={3} />,
     text: text.textSample,
     mail: <Mail size={15} strokeWidth={1.6} absoluteStrokeWidth />,
     shelf: <><Inbox size={13} strokeWidth={1.6} absoluteStrokeWidth />2</>,
     music: <AudioLines size={15} strokeWidth={1.6} absoluteStrokeWidth />,
-    agents: settings.agentStatusEnabled ? "1" : null,
+    agents: "1",
     clock: "12:34",
     weather: <><WeatherIcon code={2} />23°</>,
     battery: <BatteryReadout level={BATTERY_SAMPLE} value="72%" readoutStyle={settings.batteryReadoutStyle} />,
@@ -132,7 +138,6 @@ export function CollapsedLayoutEditor({
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",
     `collapsed-layout__slot--${slot}`,
-    slot === "agents" && !settings.agentStatusEnabled ? "collapsed-layout__slot--tuck" : "",
     on[slot] ? "" : "collapsed-layout__slot--off",
   ].filter(Boolean).join(" ");
   const slotButton = (slot: CollapsedSlot, label: string) => (
@@ -174,6 +179,9 @@ export function CollapsedLayoutEditor({
           </div>
         )}
       </div>
+      <SettingsToggleRow title={lyrics.collapsedAdditional} description={lyrics.collapsedAdditionalHint}
+        checked={settings.collapsedAdditionalLyrics}
+        onChange={(collapsedAdditionalLyrics) => onSettingsChange({ ...settings, collapsedAdditionalLyrics })} />
       {children}
     </SettingsGroup>
   );

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::frame::ArmPayload;
-use crate::win32::{capture_activation as activation, scroll_panel};
+use crate::win32::{capture_activation as activation, screenshot_region};
 
 /// 窗口 label，同时也是 `?window=` 参数值（对外契约，不要改）。
 pub(crate) const WINDOW_LABEL: &str = "screenshot";
@@ -38,6 +38,7 @@ fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
     // 注意：URL 里只能有 window=screenshot 这一个查询参数。
     // 额外参数会让资产解析丢掉查询串，页面就会退化成小岛、收不到快捷键事件。
     let window = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html?window=screenshot".into()))
+        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
         .decorations(false)
         // 不透明：整屏画面由页面自己画，透明窗口会让 WebView2 不合成、不接收点击。
         .transparent(false)
@@ -55,6 +56,8 @@ fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
         crate::win32::desktop_duplication::exclude_from_capture(handle, true);
         crate::win32::window::disable_show_animation(handle);
     }
+    // 空闲时只是一个隐藏窗口：让 WebView2 少留缓存，截图时 arm 再调回正常。
+    let _ = crate::win32::webview_memory::set_low(&window, true);
     Ok(window)
 }
 
@@ -127,6 +130,7 @@ fn arm(app: &AppHandle, mut payload: ArmPayload) -> Result<(), String> {
         None => build(app)?,
     };
     position_on_monitor(&window, &payload)?;
+    let _ = crate::win32::webview_memory::set_low(&window, false);
     payload.scale = window.scale_factor().map_err(|error| error.to_string())?;
     if READY.load(Ordering::Acquire) {
         window.emit(ARM_EVENT, payload).map_err(|error| format!("无法通知截图窗口：{error}"))?;
@@ -178,9 +182,12 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
     if let Some(view) = overlay {
         if let Err(error) = view.hide() {
             view.destroy().map_err(|destroy| format!("无法隐藏截图窗口：{error}；无法销毁窗口：{destroy}"))?;
-        }
-        if let Some(handle) = hwnd.filter(|_| scroll_panel::is_clipped()) {
-            scroll_panel::restore(handle);
+        } else if let Some(handle) = hwnd {
+            if let Err(error) = screenshot_region::restore(handle) {
+                view.destroy().map_err(|destroy| format!("{error}；无法销毁截图窗口：{destroy}"))?;
+            } else {
+                let _ = crate::win32::webview_memory::set_low(view, true);
+            }
         }
     }
     Ok(())
@@ -188,7 +195,9 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
 
 fn restore_main(app: &AppHandle) {
     if RESTORE_MAIN.swap(false, Ordering::AcqRel) {
-        if let Some(main) = app.get_webview_window("main") { let _ = main.show(); }
+        if let Ok(main) = crate::island::main_window(app) {
+            let _ = crate::island::reveal_window(&main);
+        }
     }
 }
 
@@ -215,9 +224,10 @@ pub(crate) fn destroyed() {
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::frame::clear();
     super::hotkey::set_escape(false);
-    super::scroll_capture::stop();
-    scroll_panel::clear_clipped();
-    if let Some(id) = SESSION.active_id() { super::hotkey::release_activation(id); }
+    if let Some(id) = SESSION.active_id() {
+        super::scroll_capture::cancel(id);
+        super::hotkey::release_activation(id);
+    }
     SESSION.invalidate();
 }
 
@@ -252,8 +262,6 @@ fn position_on_monitor(window: &WebviewWindow, payload: &ArmPayload) -> Result<(
         && window.inner_size().ok() == Some(size) {
         return Ok(());
     }
-    // A reused scrolling panel has a manually positioned controller.
-    restore_viewport(window)?;
     window.set_fullscreen(false).map_err(|error| error.to_string())?;
     window.set_position(position).map_err(|error| error.to_string())?;
     window.set_size(size).map_err(|error| error.to_string())?;
@@ -278,15 +286,6 @@ pub(super) fn preparing() -> bool {
 #[cfg(test)]
 pub(super) fn session_active() -> bool { SESSION.active_id().is_some() }
 
-pub(super) fn restore_viewport(window: &WebviewWindow) -> Result<(), String> {
-    let view: &tauri::Webview = window.as_ref();
-    view.set_auto_resize(true).map_err(|error| error.to_string())?;
-    view.set_bounds(tauri::Rect {
-        position: tauri::PhysicalPosition::new(0, 0).into(),
-        size: window.inner_size().map_err(|error| error.to_string())?.into(),
-    }).map_err(|error| error.to_string())
-}
-
 /// 页面画好冻结帧后调用：显示覆盖层并抢到前台。
 #[tauri::command]
 pub async fn screenshot_activate(window: WebviewWindow, id: Option<u64>) -> Result<(), String> {
@@ -300,7 +299,7 @@ pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), Strin
         let overlay = window.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
         window.run_on_main_thread(move || {
-            if SESSION.active_id() != Some(id) || scroll_panel::is_clipped() {
+            if SESSION.active_id() != Some(id) {
                 let _ = sender.send(Ok(true));
                 return;
             }
@@ -350,7 +349,7 @@ pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), Strin
 /// 1 秒内连按两次仍在截图，可能是页面没有响应，原生侧同时强制收起。
 pub(crate) fn escape_pressed(app: &AppHandle) {
     let Some(id) = SESSION.active_id() else { return };
-    if super::scroll_capture::finish_from_escape() { return; }
+    if super::scroll_capture::cancel(id) { return; }
     let repeated = LAST_ESCAPE.lock().ok().map(|mut last| {
         let now = Instant::now();
         let repeated = last.is_some_and(|(last_id, previous)| last_id == id && now.duration_since(previous) < Duration::from_secs(1));
@@ -404,16 +403,33 @@ pub(super) async fn dismiss(window: WebviewWindow, id: u64) -> Result<(), String
 }
 
 #[tauri::command]
-pub(crate) async fn screenshot_failed(window: WebviewWindow, id: u64, title: String, message: String) -> Result<(), String> {
+pub(crate) async fn screenshot_failed(
+    window: WebviewWindow, id: u64, title: String, message: String, diagnostic: Option<super::start_failure::StartFailure>,
+) -> Result<(), String> {
     use tauri_plugin_dialog::DialogExt;
     if window.label() != WINDOW_LABEL { return Err("无效的截图窗口。".into()); }
     if SESSION.active_id() != Some(id) { return Ok(()); }
+    if let Some(diagnostic) = &diagnostic { diagnostic.record(window.scale_factor().ok()); }
     let app = window.app_handle().clone();
     dismiss(window, id).await?;
     // A new capture can already be in progress when the old close finishes.
     if SESSION.active_id().is_none() {
+        rebuild_overlay(&app);
         app.dialog().message(message.chars().take(2000).collect::<String>())
             .title(title.chars().take(100).collect::<String>()).kind(tauri_plugin_dialog::MessageDialogKind::Error).show(|_| {});
     }
     Ok(())
+}
+
+/// 常驻的隐藏覆盖层在显示器缩放切换后可能一直带着旧的 DPI / 视口，之后每次截图都会同样失败。
+/// 启动失败就换一个新窗口：只走失败这条路，正常截图仍复用常驻窗口；后台预建，下次按快捷键不用等冷启动。
+fn rebuild_overlay(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if SESSION.active_id().is_some() { return; }
+        if let Some(window) = handle.get_webview_window(WINDOW_LABEL) {
+            if window.destroy().is_err() { return; }
+        }
+        prewarm(&handle);
+    });
 }

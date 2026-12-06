@@ -1,10 +1,15 @@
 use super::*;
 fn fixture()->Document{
+    fixture_for(&RgbaImage::from_pixel(64,100,image::Rgba([11,22,33,255])))
+}
+pub(in crate::screenshot) fn fixture_for(frame: &RgbaImage) -> Document {
     let id=format!("test-{}",getrandom::u64().unwrap());let base=std::env::temp_dir().join("fly-document-tests");let root=base.join(&id);
     std::fs::create_dir_all(&root).unwrap();let initial=root.join("capture-1.png");
-    image::RgbaImage::from_pixel(64,100,image::Rgba([11,22,33,255])).save(&initial).unwrap();
-    Document{id,base,root,width:64,frame_height:100,initial:initial.clone(),pieces:vec![Piece{path:initial,y:0,source_y:0,height:100,id:1,source_height:100}],
-        top:0,bottom:0,minimum:0,maximum:100,position:0,next:2,live:false,automatic:false,status:String::new(),revision:0,export:None,exported:None,annotations:"[]".into(),view:"edit".into(),motion:None,background:Vec::new(),static_finished:false,static_split:None}
+    let (width, height) = frame.dimensions();
+    frame.save(&initial).unwrap();
+    for name in ["edge-top.png", "edge-bottom.png"] { frame.save(root.join(name)).unwrap(); }
+    Document{id,base,root,width,frame_height:height,initial:initial.clone(),pieces:vec![Piece{path:initial,y:0,source_y:0,height,id:1,source_height:height}],
+        top:0,bottom:0,minimum:0,maximum:i64::from(height),position:0,next:2,live:false,status:String::new(),revision:0,export:None,exported:None,annotations:"[]".into(),view:"edit".into(),motion:None,background:Vec::new(),static_finished:false,static_split:None}
 }
 #[test]
 fn bidirectional_scroll_only_appends_new_rows_and_keeps_bands_once(){
@@ -21,6 +26,32 @@ fn bidirectional_scroll_only_appends_new_rows_and_keeps_bands_once(){
 fn failed_alignment_preserves_position_and_previous_data(){
     let mut doc=fixture();let image=image::RgbaImage::new(64,100);
     assert!(doc.append(&image,200).is_err());assert_eq!(doc.position,0);assert_eq!(doc.info().height,100);
+}
+
+#[test]
+fn first_upward_capture_keeps_the_fixed_header_once() {
+    let scene = |offset: u32| RgbaImage::from_fn(64, 100, |x, y| {
+        if y < 12 { return image::Rgba([15, 20, 25, 255]); }
+        let row = y + offset;
+        let color = ((x * 23 + row * 59 + (x / 3) * (row / 7) * 13) % 211) as u8;
+        image::Rgba([color, color, color, 255])
+    });
+    let mut doc = fixture();
+    let first = scene(51);
+    let next = scene(15);
+    first.save(&doc.initial).unwrap();
+    for name in ["edge-top.png", "edge-bottom.png"] { first.save(doc.root.join(name)).unwrap(); }
+    doc.observe_motion(&first, &next, 32, -36);
+    doc.append(&next, -36).unwrap();
+    doc.finish_static().unwrap();
+    let output = image::open(super::super::document_export::original_png(&doc).unwrap()).unwrap().into_rgba8();
+    let expected = RgbaImage::from_fn(64, 136, |x, y| {
+        if y < 100 { *next.get_pixel(x, y) } else { *first.get_pixel(x, y - 36) }
+    });
+    assert_eq!(output.dimensions(), expected.dimensions());
+    for (row, (actual, expected)) in output.rows().zip(expected.rows()).enumerate() {
+        assert!(actual.eq(expected), "row {row}");
+    }
 }
 #[test]
 fn stationary_panes_gain_background_between_original_top_and_bottom_instead_of_repeated_text(){
@@ -101,4 +132,24 @@ fn animated_photo_is_not_cut_into_different_frames_by_micro_scrolls(){
     let path=super::super::document_export::original_png(&doc).unwrap();let output=image::open(path).unwrap().into_rgba8();
     let phase=output.get_pixel(100,80)[0];
     for y in 80..290{for x in 20..300{assert_eq!(output.get_pixel(x,y).0,[phase,(x%180) as u8,(y%180) as u8,255],"photo was split at {x},{y}");}}
+}
+
+#[test]
+fn preview_thumbnails_stay_sharp_without_upscaling_narrow_captures() {
+    let dir = std::env::temp_dir().join(format!("fly-preview-thumb-{}", getrandom::u64().unwrap()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let wide = RgbaImage::from_pixel(1200, 600, image::Rgba([10, 20, 30, 255]));
+    let wide_path = dir.join("wide.png");
+    write_thumbnail(&wide, &wide_path).unwrap();
+    let wide_out = image::open(&wide_path).unwrap();
+    assert_eq!((wide_out.width(), wide_out.height()), (PREVIEW_MAX_WIDTH, 240));
+
+    let narrow = RgbaImage::from_pixel(240, 120, image::Rgba([40, 50, 60, 255]));
+    let narrow_path = dir.join("narrow.png");
+    write_thumbnail(&narrow, &narrow_path).unwrap();
+    let narrow_out = image::open(&narrow_path).unwrap();
+    assert_eq!((narrow_out.width(), narrow_out.height()), (240, 120));
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

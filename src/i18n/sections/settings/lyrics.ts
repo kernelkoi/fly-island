@@ -6,7 +6,19 @@ export type SettingsLyricsText = {
   chinese: string;
   chineseHint: string;
   wordFill: string;
+  textColor: string;
+  filledColor: string;
+  unfilledColor: string;
   marquee: string;
+  width: string;
+  widthHint: string;
+  widthDefault: string;
+  widthOpenWindow: string;
+  widthSample: string;
+  collapsedAdditional: string;
+  collapsedAdditionalHint: string;
+  lxEnabled: string;
+  lxEnabledHint: string;
   lxPort: string;
   lxPortHint: string;
   appleMusic: string;
@@ -25,9 +37,21 @@ export type SettingsLyricsText = {
 
 export const zhCN: SettingsLyricsText = {
   wordFill: "逐字歌词填充",
+  textColor: "歌词颜色",
+  filledColor: "已填充颜色",
+  unfilledColor: "未填充颜色",
   marquee: "歌词过长时滚动显示",
+  width: "歌词显示时的岛屿宽度",
+  widthHint: "在独立设置窗口中拖动时，屏幕顶部的小岛会实时调整。宽度受外观中的自适应范围限制。",
+  widthDefault: "默认",
+  widthOpenWindow: "在独立窗口中调节",
+  widthSample: "让旋律沿着夜色慢慢流淌",
+  collapsedAdditional: "收起态附加歌词",
+  collapsedAdditionalHint: "有翻译时在收起小岛的原文下方显示第二行，随「文字」一起移动。适用于所有歌词来源。",
+  lxEnabled: "读取 LX Music 本机歌词",
+  lxEnabledHint: "先在 LX Music（落雪音乐）的「设置 → 开放 API」中启用服务。读取失败时，只有开启了「在线查找歌词」才会在线查找。",
   lxPort: "LX Music 本地接口端口",
-  lxPortHint: "LX Music（落雪音乐）播放时，直接读取它本机开放接口里的歌词和翻译，不需要在线查找，也不发送任何数据。端口在 LX 的「设置 → 开放 API」里查看，默认 23330。",
+  lxPortHint: "端口须与 LX Music 的「设置 → 开放 API」一致，默认 23330。",
   title: "歌词",
   hint: "找到带时间轴的歌词时，音乐页会跟着播放滚动显示。某首歌的歌词对不上时，可以在音乐页上单独调它的快慢。",
   online: "在线查找歌词",
@@ -50,9 +74,21 @@ export const zhCN: SettingsLyricsText = {
 
 export const en: SettingsLyricsText = {
   wordFill: "Word-by-word lyric fill",
+  textColor: "Lyrics color",
+  filledColor: "Filled lyric color",
+  unfilledColor: "Unfilled lyric color",
   marquee: "Scroll lyrics that don't fit",
+  width: "Island width for lyrics",
+  widthHint: "Drag in the separate settings window to resize the island at the top of your screen within the adaptive range set in Appearance.",
+  widthDefault: "Default",
+  widthOpenWindow: "Adjust in a separate window",
+  widthSample: "Let the melody drift through the night",
+  collapsedAdditional: "Additional collapsed lyrics",
+  collapsedAdditionalHint: "Show a translation below the original line when available. It moves with the Text slot and works with all lyric sources.",
+  lxEnabled: "Read local LX Music lyrics",
+  lxEnabledHint: "First enable Open API in LX Music’s settings. If local lyrics are unavailable, Fly Island searches online only when Find lyrics online is enabled.",
   lxPort: "LX Music local API port",
-  lxPortHint: "When LX Music plays, its own local open-api serves the lyrics and translation it displays — no online lookup and nothing sent. The port is in LX Music's Settings → Open API; the default is 23330.",
+  lxPortHint: "Match the port in LX Music’s Settings → Open API. The default is 23330.",
   title: "Lyrics",
   hint: "When synced lyrics are found, the music page scrolls them along with the song. A song whose lyrics run out of step can be moved on its own on the music page.",
   online: "Find lyrics online",

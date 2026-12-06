@@ -3,7 +3,7 @@
 pub(crate) mod file_icon;
 mod hotkey;
 mod image_access;
-mod smart_slice;
+mod listener;
 mod location;
 mod selection;
 mod service;
@@ -19,7 +19,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-use service::{notify_clipboard_changed, start_workers};
+use listener::{notify_clipboard_changed, start_workers};
 pub(crate) use service::copy_transient_text;
 use location::{custom_directory, ClipboardStorageInfo, StorageLocation};
 use store::load_history;
@@ -65,10 +65,6 @@ pub struct ClipboardHistorySettings {
     shortcut: String,
     #[serde(default = "default_true")]
     shortcut_enabled: bool,
-    #[serde(default = "default_true")]
-    pub(crate) smart_slice: bool,
-    #[serde(default = "default_smart_slice_height")]
-    pub(crate) smart_slice_max_height: u32,
 }
 
 impl Default for ClipboardHistorySettings {
@@ -79,15 +75,12 @@ impl Default for ClipboardHistorySettings {
             max_items: DEFAULT_MAX_ITEMS,
             shortcut: default_clipboard_shortcut(),
             shortcut_enabled: true,
-            smart_slice: true,
-            smart_slice_max_height: default_smart_slice_height(),
         }
     }
 }
 
 impl ClipboardHistorySettings {
     fn normalized(mut self) -> Self {
-        self.smart_slice_max_height = self.smart_slice_max_height.clamp(200, 20_000);
         self.max_items = self.max_items.clamp(MIN_MAX_ITEMS, MAX_MAX_ITEMS);
         // The default parses to its own label (see hotkey tests), so falling back
         // to the constant matches falling back to its parsed binding.
@@ -108,8 +101,6 @@ pub(crate) struct ShortcutBinding {
 fn default_true() -> bool {
     true
 }
-
-fn default_smart_slice_height() -> u32 { 2000 }
 
 fn default_clipboard_shortcut() -> String {
     DEFAULT_SHORTCUT.to_string()
@@ -281,7 +272,7 @@ pub async fn read_clipboard_history_thumbnail(id: String) -> Result<String, Stri
 pub async fn show_clipboard_history_island(app: AppHandle) -> Result<(), String> {
     let window = app.get_webview_window(MAIN_WINDOW_LABEL)
         .ok_or_else(|| "Main island window was not found.".to_string())?;
-    window.show().map_err(|error| error.to_string())?;
+    crate::island::reveal_window(&window)?;
     crate::island::focus::focus_island_for_shortcut(&window);
     Ok(())
 }

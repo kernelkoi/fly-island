@@ -6,7 +6,6 @@ import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
-import { ScreenshotScrollWindow } from "../../src/windows/screenshot-scroll/ScreenshotScrollWindow";
 import { ScreenshotDocumentWindow } from "../../src/windows/screenshot-document/ScreenshotDocumentWindow";
 import { exportImage } from "../../src/features/screenshot/scroll/exportImage";
 import { paintPreview } from "../../src/features/screenshot/scroll/paintPreview";
@@ -20,7 +19,7 @@ localStorage.clear();localStorage.setItem("fly-island-locale",lang);mockWindows(
 const t=TRANSLATIONS[lang].screenshot,s=t.scroll;
 let started:Record<string,unknown>|null=null;let exported:{width:number;height:number}|null=null;let rows=0;let chunks=0;let recognized=false;let nativeImageReads=0;let copiedImage=false;let pinnedImage=false;let closed=false;const controls:string[]=[];
 let nativeScrolling=false;let rawCaptures=0;let activations=0;let dismissals=0;
-const translationRequests:string[]=[];
+const translationRequests:string[][]=[];
 const source=document.createElement("canvas");source.width=740;source.height=120;
 const context=source.getContext("2d")!;for(let y=0;y<120;y++){context.fillStyle=`rgb(${y},${255-y},50)`;context.fillRect(0,y,source.width,1);}
 const pngSource=source.toDataURL("image/png");const path="C:/owned-native-fixture/source.png";
@@ -31,10 +30,9 @@ mockIPC((command,payload)=>{const p=(payload??{}) as Record<string,unknown>;
   if(command==="screenshot_fonts")return ["Microsoft YaHei","SimSun"];
   if(command==="screenshot_activate"){activations++;return null;}
   if(command==="screenshot_dismiss"){dismissals++;return null;}
-  if(command==="screenshot_scroll_active")return nativeScrolling;
-  if(command==="screenshot_scroll_start"){started=p;nativeScrolling=true;return null;}
-  if(command==="screenshot_scroll_control"){controls.push(String(p.action));if(["edit","pin","ocr","cancel"].includes(String(p.action)))nativeScrolling=false;return {width:740,height:2000,automatic:p.action==="auto",status:"",previews:[]};}
-  if(command==="screenshot_document_info")return {original:editorInfo,current:editorInfo,annotations:"[]",view:"edit"};
+  if(command==="screenshot_scroll_start"){started=p;nativeScrolling=true;return {captureId:p.captureId,width:740,height:400,revision:0,previews:[]};}
+  if(command==="screenshot_scroll_control"){controls.push(String(p.action));nativeScrolling=false;return null;}
+  if(command==="screenshot_document_info")return {original:editorInfo,current:editorInfo,annotations:"[]",view:"save"};
   if(command==="screenshot_document_image"){nativeImageReads++;return Uint8Array.from(atob(pngSource.split(",")[1]),c=>c.charCodeAt(0)).buffer;}
   if(command==="screenshot_document_export"){
     if(p.action==="begin"){exported={width:Number(p.width),height:Number(p.height)};rows=0;chunks=0;}
@@ -45,7 +43,7 @@ mockIPC((command,payload)=>{const p=(payload??{}) as Record<string,unknown>;
   if(command==="screenshot_document_copy"){copiedImage=true;return null;}
   if(command==="screenshot_document_pin"){pinnedImage=true;return "pinned-image-owned";}
   if(command==="plugin:window|close"){closed=true;return null;}
-  if(command==="translate_text"){translationRequests.push(String(p.text));return "Translated text";}
+  if(command==="translate_text_batch"&&Array.isArray(p.texts)){translationRequests.push(p.texts);return p.texts.map(()=>"Translated text");}
   if(command==="screenshot_document_ocr"){recognized=true;return ["First line","第二行"];}return null;
 },{shouldMockEvents:true});
 // Source pictures intentionally have no usable asset URL: export must use owned native PNG bytes.
@@ -61,77 +59,119 @@ const drag=async(target:Element,x:number,y:number,tx:number,ty:number)=>{await p
 const button=(label:string)=>[...document.querySelectorAll<HTMLButtonElement>("button")].find(b=>b.getAttribute("aria-label")===label||b.title===label||b.textContent?.trim()===label)!;
 const click=async(label:string)=>{if(!button(label))throw new Error(`Missing button: ${label}; last check: ${messages[messages.length-1]}`);await act(async()=>{button(label).click();await wait();});};
 await act(async()=>root.render(<I18nProvider><ScreenshotWindow/></I18nProvider>));
-const firstCapture = await act(async()=>{ const payload = await arm(); await wait(); return payload; });
-await drag(document.querySelector(".screenshot-overlay")!,80,innerHeight-200,500,innerHeight-40);
+const firstCapture = await act(async()=>{const payload=await arm();await wait();return payload;});
+const retainedOverlay=document.querySelector(".screenshot-overlay")!;
+const bottom=innerHeight-40;
+await drag(retainedOverlay,80,bottom-160,500,bottom);
+check(button(t.translate).nextElementSibling===button(t.extractText)&&button(t.extractText).nextElementSibling===button(s.arm),"translation, recognition and scroll tools stay in order");
 await click(s.arm);
-const edgePanel=document.querySelector<HTMLElement>('.screenshot-scroll-ready')!;
-const edgeBox=edgePanel.getBoundingClientRect();
-const preparedCanvas=edgePanel.querySelector('canvas');const preparedFinish=button(s.finish);const finishBox=preparedFinish.getBoundingClientRect();
-check(!!preparedFinish&&!!button(s.pin)&&!!button(s.ocr)&&edgePanel.querySelector('strong')?.textContent===s.title,"ready mode already uses the final title, preview and complete action layout");
-check(edgeBox.bottom<=innerHeight-8&&edgeBox.right<=innerWidth-8,"bottom-edge selection keeps the complete ready panel inside the screen");
-check([...edgePanel.querySelectorAll('button')].every(b=>{const r=b.getBoundingClientRect();return r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),"all ready-panel actions are visible and hit-testable near the bottom edge");
-await act(async()=>{document.querySelector('.screenshot-canvas')!.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,clientX:100,clientY:innerHeight-100,deltaY:100}));await wait();});
-check(document.querySelector('.screenshot-scroll-ready')===edgePanel&&!!button(s.finish)&&button(s.finish).getBoundingClientRect().bottom<=innerHeight,"first manual wheel retains the same visible panel with a reachable finish action");
-check(edgePanel.querySelector('canvas')===preparedCanvas&&button(s.finish)===preparedFinish,"first wheel retains the same preview canvas and finish button without remounting");
-check(edgePanel.getBoundingClientRect().x===edgeBox.x&&edgePanel.getBoundingClientRect().y===edgeBox.y&&preparedFinish.getBoundingClientRect().y===finishBox.y,"ready-to-live transition keeps panel and action positions instead of jumping to the screen corner");
-const retainedOverlay=document.querySelector('.screenshot-overlay');const readsBeforeLate=rawCaptures;
-await act(async()=>{await emit('screenshot-arm', firstCapture);await wait();});
-check(nativeScrolling&&rawCaptures===readsBeforeLate&&document.querySelector('.screenshot-scroll-ready')===edgePanel&&!!document.querySelector('.screenshot-scroll-live'),"a late ordinary-capture arm event cannot recapture or clear active scrolling controls");
+const request=started as Record<string,unknown>|null;
+check(nativeScrolling&&request?.captureId===firstCapture.id&&JSON.stringify(request.rect)===JSON.stringify([-innerWidth*2+160,(bottom-160)*2,840,320])&&Object.keys(request).sort().join(",")==="annotations,captureId,rect","click starts capture with physical bounds, without a panel or injection");
+const controlsBar=document.querySelector<HTMLElement>(".screenshot-scroll-tools")!;
+check(!!controlsBar&&!document.querySelector(".screenshot-scroll-ready,.screenshot-selection,.screenshot-size,.screenshot-handle"),"live overlay has no ready panel, selection frame, size badge or handles");
+check([...controlsBar.querySelectorAll("button")].map(item=>item.getAttribute("aria-label")).join("|")===[s.edit,t.save,s.cancel,s.finish].join("|"),"toolbar shows only edit, save, cancel and complete in order");
+check(button(s.cancel).classList.contains("screenshot-tool-cancel")&&button(s.finish).classList.contains("screenshot-tool-primary"),"cancel is red and complete is green");
+check(document.querySelector(".screenshot-scroll-hint")?.textContent===s.hint,"instruction is shown above the selection");
+check(controlsBar.getBoundingClientRect().bottom<=bottom-160&&[...controlsBar.querySelectorAll("button")].every(item=>{
+  const box=item.getBoundingClientRect();return item.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+}),"bottom-edge selection puts a fully hit-testable toolbar above it");
+const preview=()=>document.querySelector<HTMLElement>(".screenshot-scroll-preview")!;
+const rightCard=preview().getBoundingClientRect();
+const rightCanvas=preview().querySelector("canvas")!;
+check(rightCard.left===512&&rightCard.width===140&&rightCard.bottom===bottom&&preview().children.length===1&&preview().textContent==="","right preview is 12px away, 140px wide, bottom-aligned and image-only");
+check(rightCanvas.width===Math.round(rightCanvas.getBoundingClientRect().width*devicePixelRatio)&&rightCanvas.height===Math.round(rightCanvas.getBoundingClientRect().height*devicePixelRatio),
+  "live preview canvas uses devicePixelRatio physical backing dimensions for crisp rendering");
+await act(async()=>{await emit("screenshot-scroll-progress",{captureId:firstCapture.id,width:740,height:60000,revision:1,previews:[]});await wait();});
+const tallCard=preview().getBoundingClientRect();
+const tallImage=preview().querySelector("canvas")!.getBoundingClientRect();
+check(tallCard.top===12&&tallCard.bottom===innerHeight-12&&tallCard.height===innerHeight-24&&tallImage.width<140&&Math.abs(tallImage.width-(740/60000)*tallImage.height)<1,"tall preview expands across available screen height proportionally without clipping or scrolling");
+const readsBeforeLate=rawCaptures;
+await act(async()=>{await emit("screenshot-arm",firstCapture);await wait();});
+check(nativeScrolling&&rawCaptures===readsBeforeLate&&document.querySelector(".screenshot-scroll-tools")===controlsBar,"late arm cannot recapture or replace live controls");
 await click(s.finish);
-check(!nativeScrolling&&controls.includes('edit')&&document.querySelector('.screenshot-overlay')===retainedOverlay,"native finish keeps the reusable overlay mounted when opening the separate image editor");
+check(!nativeScrolling&&controls[controls.length-1]==="complete"&&document.querySelector(".screenshot-overlay")===retainedOverlay,"complete uses the clipboard-only action and retains the overlay WebView");
 const capturesBeforeReopen=rawCaptures;const activationsBeforeReopen=activations;
 await act(async()=>{await arm();await wait();});
 const secondCapture=rawCaptures===capturesBeforeReopen+1&&activations>activationsBeforeReopen;
-check(secondCapture&&document.querySelector('.screenshot-overlay')===retainedOverlay&&!document.querySelector('.screenshot-scroll-live')&&!document.querySelector('.screenshot-scroll-ready')&&!document.querySelector('.screenshot-selection'),"finishing long capture allows the second screenshot on the same mounted overlay and resets stale scrolling state");
+check(secondCapture&&document.querySelector(".screenshot-overlay")===retainedOverlay&&!document.querySelector(".screenshot-scroll-live,.screenshot-selection"),"second screenshot reuses the overlay and clears stale scrolling state");
 const closesBeforeEscape=dismissals;const capturesBeforeThird=rawCaptures;const activationsBeforeThird=activations;
-await act(async()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await wait();});
+await act(async()=>{window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));await wait();});
 check(dismissals===closesBeforeEscape+1,"the second ordinary screenshot exits through the native dismiss command");
 await act(async()=>{await arm();await wait();});
 const thirdCapture=rawCaptures===capturesBeforeThird+1&&activations>activationsBeforeThird;
-check(thirdCapture&&document.querySelector('.screenshot-overlay')===retainedOverlay&&!document.querySelector('.screenshot-scroll-live'),"exiting the second screenshot permits a third screenshot without recreating the WebView");
-if(!secondCapture||!thirdCapture)throw new Error('Reusable screenshot overlay became one-shot after long capture');
-started=null;controls.length=0;
-await drag(document.querySelector(".screenshot-overlay")!,80,80,500,400);
-check(button(t.translate).nextElementSibling===button(s.arm),"scrolling capture is immediately after screenshot translation");
-await click(s.arm);check(!!document.querySelector('[role="dialog"].screenshot-scroll-ready canvas'),"long capture remains armed and adjustable before first wheel");
-await act(async()=>document.querySelector('.screenshot-scroll-ready')!.dispatchEvent(new WheelEvent('wheel',{bubbles:true,clientX:100,clientY:100,deltaY:100})));
-check(started===null,"scrolling the ready dialog never starts capture when it overlaps the selected area");
-await drag(document.querySelector(".screenshot-handle-se")!,500,400,540,430);
-check(document.querySelector<HTMLElement>(".screenshot-selection")?.style.width==="460px","armed selection still supports resizing");
-const readyPanel=document.querySelector(".screenshot-scroll-ready");const readyBounds=readyPanel!.getBoundingClientRect();
-const grip=button(s.drag);const bounds=grip.getBoundingClientRect();await drag(grip,bounds.x+5,bounds.y+5,200,200);
-check(document.querySelector<HTMLElement>(".screenshot-rows")?.style.left!=="","toolbar grip sets a draggable position without moving selection");
-await act(async()=>{document.querySelector(".screenshot-canvas")!.dispatchEvent(new WheelEvent("wheel",{bubbles:true,cancelable:true,clientX:100,clientY:100,deltaY:-100}));await wait();});
-check(document.querySelector(".screenshot-scroll-ready")===readyPanel&&readyPanel!.getBoundingClientRect().height===readyBounds.height,"first wheel reuses the same panel element and height without creating another dialog");
-check(controls.includes('status')&&readyPanel?.querySelector('b')?.textContent==='740 × 2000 px',"panel recovers current dimensions even when no progress event arrives during startup");
-await click(s.automatic);await click(s.pause);
-check(controls.slice(-2).join(',')==='auto,pause',"the original panel directly controls auto-scroll and pause after capture begins");
-const request=started as Record<string,unknown>|null;
-check(request?.delta===120&&JSON.stringify(request?.rect)===JSON.stringify([-innerWidth*2+160,160,920,700]),"first upward wheel starts one native session using physical coordinates at 200% scale");
-check(JSON.stringify(request?.point)===JSON.stringify([-innerWidth*2+200,200]),"first wheel keeps the actual target pane rather than the selection center");
-await act(async()=>root.render(<I18nProvider><ScreenshotScrollWindow/></I18nProvider>));await act(wait);
-await click(s.automatic);await click(s.pause);await click(s.finish);
-check(controls.includes("auto")&&controls.includes("pause")&&controls.includes("edit"),"secondary toolbar has an explicit finish button that opens editing after capture");
+check(thirdCapture&&document.querySelector(".screenshot-overlay")===retainedOverlay&&!document.querySelector(".screenshot-scroll-live"),"exiting the second screenshot permits a third without recreating the WebView");
+if(!secondCapture||!thirdCapture)throw new Error("Reusable screenshot overlay became one-shot after long capture");
+await drag(retainedOverlay,innerWidth-430,80,innerWidth-40,400);
+await click(s.arm);
+await act(async()=>{await emit("screenshot-scroll-progress",{captureId:firstCapture.id,width:740,height:60000,revision:1000,previews:[]});await wait();});
+const leftCard=preview().getBoundingClientRect();
+check(leftCard.right===innerWidth-442&&leftCard.bottom===400&&leftCard.width===140&&leftCard.height<100,"left fallback is bottom-aligned and ignores progress from a closed capture");
+await act(async()=>{await emit("screenshot-scroll-progress",{captureId:Number((started as Record<string,unknown>)?.captureId),width:740,height:6000,revision:2,previews:[]});await wait();});
+const upperTall=preview().getBoundingClientRect();
+check(upperTall.top===12&&upperTall.bottom===innerHeight-12&&upperTall.height>=innerHeight*0.85,
+  "upper-screen selection preview expands downward to occupy most of the usable screen height without overflowing");
+check(document.querySelector(".screenshot-scroll-tools")!.getBoundingClientRect().top>=400,"toolbar prefers below when there is room");
+await act(async()=>{retainedOverlay.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}));await wait();});
+check(controls[controls.length-1]==="cancel","right-click cancels the entire capture");
+await act(async()=>{await arm();await wait();});
+await drag(retainedOverlay,220,0,innerWidth-220,innerHeight-1);
+await click(s.arm);
+const edgeTools=document.querySelector<HTMLElement>(".screenshot-scroll-tools")!.getBoundingClientRect();
+check(edgeTools.right<=220&&preview().getBoundingClientRect().left===innerWidth-208,
+  "a tall selection uses opposite exterior lanes rather than overlapping the selection or hiding the preview");
+await click(s.cancel);
+for(const [label,action] of [[s.edit,"edit"],[t.save,"save"],[s.cancel,"cancel"],[null,"cancel"]] as const){
+  await act(async()=>{await arm();await wait();});
+  await drag(retainedOverlay,80,80,500,400);
+  await click(s.arm);
+  if(label)await click(label);
+  else await act(async()=>{window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));await wait();});
+  check(controls[controls.length-1]===action,`scroll toolbar or Esc dispatches ${action}`);
+}
 const seamCanvas=document.createElement("canvas");
-await paintPreview(seamCanvas,{width:740,height:1656,automatic:false,status:"",previews:[
+await paintPreview(seamCanvas,{captureId:1,width:740,height:1656,revision:0,previews:[
   {id:0,path,y:0,sourceY:31,height:930,sourceHeight:1000},{id:1,path,y:930,sourceY:0,height:83,sourceHeight:83},
-  {id:2,path,y:1013,sourceY:0,height:643,sourceHeight:643}]},0,220);
+  {id:2,path,y:1013,sourceY:0,height:643,sourceHeight:643}]},98,220);
 const seamPixels=seamCanvas.getContext("2d")!.getImageData(60,0,1,220).data;
 check(Array.from({length:220},(_,y)=>seamPixels[y*4+2]===50&&seamPixels[y*4+3]===255).every(Boolean),"fractional 740px preview strips cover every row without black or blank seams");
 await act(async()=>root.render(<I18nProvider><ScreenshotDocumentWindow/></I18nProvider>));await act(wait);
-check(!!button(s.crop)&&!!button(t.toolMosaic)&&!!button(t.pin)&&!!button(t.recognize),"editor exposes crop, redaction, pin and recognition controls");
+check(!!document.querySelector(".screenshot-save-dialog"), "save mode directly opens the existing save panel");
+await act(async()=>{window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));await wait();});
+check(!!button(s.crop)&&!!button(t.toolBlur)&&!!button(t.pin)&&!!button(t.recognize),"editor exposes crop, redaction, pin and recognition controls");
+const docTools=[...document.querySelectorAll<HTMLButtonElement>(".document-annotation-toolbar .screenshot-tool")];
+const lum=(rgb:string)=>{const [r,g,b]=rgb.match(/\d+/g)?.map(Number)??[0,0,0];return 0.2126*r+0.7152*g+0.0722*b;};
+check(docTools.length>0&&docTools.every(btn=>{
+  const style=getComputedStyle(btn);
+  return Math.abs(lum(style.color)-lum(style.backgroundColor))>60&&!!btn.querySelector("svg");
+}),"long-screenshot editor toolbar icons have clear contrast against their button backgrounds");
+const docViewport=document.querySelector<HTMLElement>(".document-canvas-viewport")!.getBoundingClientRect();
+const docScrollbar=document.querySelector<HTMLInputElement>(".document-scrollbar")!;
+const barBox=docScrollbar.getBoundingClientRect();
+check(barBox.height>barBox.width&&barBox.left>=docViewport.right-1&&barBox.bottom<=docViewport.bottom+1&&docScrollbar.getAttribute("aria-orientation")==="vertical",
+  "long-screenshot scroll bar is vertical on the right side of the canvas rather than horizontal at the bottom");
+await act(async()=>{
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(docScrollbar,"200");
+  docScrollbar.dispatchEvent(new Event("input",{bubbles:true}));
+  await wait();
+});
+check(Number(docScrollbar.value)===200,"vertical side scroll bar adjusts vertical scroll position");
+await act(async()=>{
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(docScrollbar,"0");
+  docScrollbar.dispatchEvent(new Event("input",{bubbles:true}));
+  await wait();
+});
 check(document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.height<2000,"long image uses a viewport canvas rather than a full bitmap");
 check(nativeImageReads>0,"real file paths use native PNG bytes and origin-clean blob images, without an asset URL shortcut");
-await click(t.toolShape);const host=document.querySelector<HTMLElement>(".document-canvas-viewport")!;const rect=host.getBoundingClientRect();const image=document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.getBoundingClientRect();
+await click(t.shapeRect);const host=document.querySelector<HTMLElement>(".document-canvas-viewport")!;const rect=host.getBoundingClientRect();const image=document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.getBoundingClientRect();
 await drag(host,image.x+100,rect.y+20,image.x+300,rect.y+80);
 await pointer(host,"pointerdown",image.x+100,rect.y+50);await pointer(host,"pointerup",image.x+100,rect.y+50);
 check(document.querySelectorAll(".document-node").length===8,"long image annotations remain selected and resizable after drawing");
 await act(async()=>host.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true})));
 check(document.querySelectorAll(".document-node").length===0,"Del deletes a selected long image annotation");
-for(const label of [t.toolMove,t.toolShape,t.toolArrow,t.toolPen,t.toolNumber,t.toolText,t.toolMosaic])check(!!button(label),`shared screenshot tool is available: ${label}`);
+for(const label of [t.shapeRect,t.shapeEllipse,t.toolArrow,t.toolPen,t.toolNumber,t.toolText,t.toolBlur])check(!!button(label),`shared screenshot tool is available: ${label}`);
 await click(t.toolArrow);await drag(host,image.x+100,rect.y+100,image.x+400,rect.y+200);
 await pointer(host,"pointerdown",image.x+250,rect.y+150);await pointer(host,"pointerup",image.x+250,rect.y+150);
-const heads=document.querySelector<HTMLSelectElement>(`[aria-label="${t.arrowStyle}"]`)!;
+const heads=document.querySelector<HTMLSelectElement>(`select[aria-label="${t.arrowStyle}"]`)!;
 await act(async()=>{heads.value="double";heads.dispatchEvent(new Event("change",{bubbles:true}));});
 check(heads.value==="double"&&heads.options.length===3,"long image uses the same single, double and no-arrow options");
 const endpoint=document.querySelector<HTMLElement>('.document-node[data-node="to"]')!;const oldEndpoint=endpoint.getBoundingClientRect();
@@ -148,7 +188,7 @@ await act(async()=>{font.value="SimSun";font.dispatchEvent(new Event("change",{b
 check(textInput.style.fontFamily.includes("SimSun"),"font changes apply to the active inline text input");
 await act(async()=>textInput.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})));
 check(!document.querySelector(".screenshot-text-input"),"Enter commits inline text without a separate toolbar text field");
-await click(t.toolMove);const moveOrigin=host.getBoundingClientRect();await pointer(host,"pointerdown",image.x+95,moveOrigin.y+250);await pointer(host,"pointerup",image.x+95,moveOrigin.y+250);
+await click(t.toolText);const moveOrigin=host.getBoundingClientRect();await pointer(host,"pointerdown",image.x+95,moveOrigin.y+250);await pointer(host,"pointerup",image.x+95,moveOrigin.y+250);
 await act(async()=>host.dispatchEvent(new MouseEvent("dblclick",{bubbles:true,clientX:image.x+95,clientY:moveOrigin.y+250})));
 check(!!document.querySelector(".screenshot-text-input"),"existing long image text can be reopened for editing without a toolbar-induced canvas jump");
 await act(async()=>document.querySelector(".screenshot-text-input")!.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})));
@@ -173,6 +213,12 @@ const whole=document.createElement("canvas"),strip=document.createElement("canva
 await paintDocument(whole,info,{x:0,y:980,width:80,height:100},1,marks);await paintDocument(strip,info,{x:0,y:1008,width:80,height:64},1,marks);
 const a=whole.getContext("2d")!.getImageData(10,44,1,1).data,b=strip.getContext("2d")!.getImageData(10,16,1,1).data;
 check([...a].join() === [...b].join(),"mosaic cells keep the same pixels across export strip boundaries");
+const blurMarks=[{kind:"gaussian" as const,points:[{x:18,y:1004},{x:60,y:1044}],brushWidth:18,size:12}];
+await paintDocument(whole,info,{x:0,y:980,width:80,height:100},1,blurMarks);
+await paintDocument(strip,info,{x:30,y:1024,width:30,height:48},1,blurMarks);
+const wholePixel=whole.getContext("2d")!.getImageData(42,47,1,1).data;
+const stripPixel=strip.getContext("2d")!.getImageData(12,3,1,1).data;
+check(wholePixel.every((value,index)=>Math.abs(value-stripPixel[index])<=1),"Gaussian brush is consistent across both cropped edges and export strips");
 await click(t.recognize);check(recognized&&document.querySelector("aside")?.textContent?.includes("第二行"),"OCR is available from the image editor and presents readable natural text lines");
 const editResult=async(value:string)=>{await act(async()=>{
   const field=document.querySelector<HTMLTextAreaElement>(".document-results textarea")!;
@@ -180,9 +226,9 @@ const editResult=async(value:string)=>{await act(async()=>{
   field.dispatchEvent(new Event("input",{bubbles:true}));
 });};
 await editResult("Edited OCR source");await click(t.translate);
-check(translationRequests[translationRequests.length-1]==="Edited OCR source\n第二行","translation sends edited OCR source instead of restoring the cached recognition");
+check(translationRequests[0]?.join("\n")==="Edited OCR source\n第二行","translation sends edited OCR source instead of restoring the cached recognition");
 await editResult("Edited bilingual source");await click(t.translate);
-check(translationRequests[translationRequests.length-1]==="Edited bilingual source"&&document.querySelector<HTMLTextAreaElement>(".document-results textarea")?.value==="Edited bilingual source","retranslation sends and retains edits made in the bilingual result");
+check(translationRequests[1]?.join("\n")==="Edited bilingual source\n第二行"&&document.querySelector<HTMLTextAreaElement>(".document-results textarea")?.value==="Edited bilingual source","retranslation sends and retains edits made in the bilingual result");
 closed=false;await click(t.pin);
 check(pinnedImage&&closed,"pin creates a separate native desktop image before closing the editor");
 document.getElementById("results")!.textContent=messages.join("\n");document.documentElement.dataset.testResult=messages.some(line=>line.startsWith("FAIL"))?"failed":"passed";
