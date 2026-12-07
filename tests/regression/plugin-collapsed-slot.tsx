@@ -7,7 +7,8 @@ import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { IslandApp } from "../../src/windows/island/IslandApp";
-import { PluginIslandSlotSettings } from "../../src/windows/settings/PluginIslandSlotSettings";
+import { PluginDefaultViewSettings } from "../../src/windows/settings/PluginDefaultViewSettings";
+import { LEGACY_ISLAND_SLOT_KEY, PLUGIN_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginViewDefault";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { refreshPlugins } from "../../src/features/plugins/usePlugins";
 import { getLocalDateString } from "../../src/utils/date";
@@ -129,7 +130,7 @@ try {
   await settle();
   check(slot() === null, "没有未完成任务时不占位");
   // A chosen list counts only that list's open rows, and the slot names it.
-  const slotKey = "fly-island-plugin-island-slot";
+  const slotKey = PLUGIN_VIEW_STORAGE_KEY;
   rows = [task("p1:a", "工作一", "running"), task("p2:a", "生活一", "running", "p2", "生活"), task("p2:b", "生活二", "completed", "p2", "生活")];
   localStorage.setItem(slotKey, JSON.stringify({ dida365: { lists: [{ id: "p2", name: "生活" }] } }));
   window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
@@ -165,12 +166,14 @@ try {
   check(slotText() === "3", `多个清单与多个日期取并集、再与优先级取交集（${slotText()}）`);
   check(slot()?.getAttribute("title") === "工作, 生活", `悬停提示多个清单名（${slot()?.getAttribute("title")}）`);
   // Old single-list/single-date preferences still read as one pick each.
-  localStorage.setItem(slotKey, JSON.stringify({ dida365: { listId: "p2", listName: "生活", dateFilter: "today" } }));
-  window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
+  localStorage.removeItem(slotKey);
+  localStorage.setItem(LEGACY_ISLAND_SLOT_KEY, JSON.stringify({ dida365: { listId: "p2", listName: "生活", dateFilter: "today" } }));
+  window.dispatchEvent(new StorageEvent("storage", { key: LEGACY_ISLAND_SLOT_KEY }));
   await act(async () => { await refreshPlugins(); });
   await settle();
   check(slotText() === "1", `旧版单选偏好继续生效（${slotText()}）`);
   // The slot's own switch hides it without switching the plugin off.
+  localStorage.removeItem(LEGACY_ISLAND_SLOT_KEY);
   localStorage.setItem(slotKey, JSON.stringify({ dida365: { show: false, lists: [{ id: "p2", name: "生活" }] } }));
   window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
   await act(async () => { await refreshPlugins(); });
@@ -181,14 +184,14 @@ try {
   await act(async () => {
     localStorage.removeItem(slotKey);
     window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
-    settingsRoot.render(<I18nProvider><PluginIslandSlotSettings pluginId="dida365" /></I18nProvider>);
+    settingsRoot.render(<I18nProvider><PluginDefaultViewSettings pluginId="dida365" /></I18nProvider>);
   });
-  const buttons = [...settings.querySelectorAll<HTMLButtonElement>(".plugin-island-slot-filters__bar button")];
+  const buttons = [...settings.querySelectorAll<HTMLButtonElement>(".plugin-default-view-filters__bar button")];
   check(buttons.map((button) => button.textContent).join("/") === "日期/优先级/清单", "三个筛选入口从左到右排列");
   check(buttons.every((button) => getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)"), "筛选入口默认背景透明，不使用系统白色按钮");
-  check(!settings.querySelector('.plugin-island-slot-filters__choices input[type="checkbox"]'), "初始折叠全部筛选选项");
+  check(!settings.querySelector('.plugin-default-view-filters__choices input[type="checkbox"]'), "初始折叠全部筛选选项");
   await act(async () => buttons[2].click());
-  const boxes = [...settings.querySelectorAll<HTMLInputElement>('.plugin-island-slot-filters__choices input[type="checkbox"]')];
+  const boxes = [...settings.querySelectorAll<HTMLInputElement>('.plugin-default-view-filters__choices input[type="checkbox"]')];
   check(boxes.length >= 2, "展开清单可选择多个清单");
   await act(async () => boxes[0].click());
   await act(async () => boxes[1].click());
@@ -196,22 +199,29 @@ try {
   await act(async () => buttons[0].click());
   check(buttons[2].getAttribute("aria-expanded") === "false" && buttons[0].getAttribute("aria-expanded") === "true", "切换到日期时收起清单");
   await act(async () => buttons[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  check(!settings.querySelector('.plugin-island-slot-filters__choices input[type="checkbox"]'), "Escape 收起筛选选项");
+  check(!settings.querySelector('.plugin-default-view-filters__choices input[type="checkbox"]'), "Escape 收起筛选选项");
   // The expanded options follow the light scheme like a settings dropdown, and the mark is the
   // island menu's check rather than a native checkbox.
   document.documentElement.dataset.theme = "light";
   await act(async () => buttons[0].click());
-  const menu = settings.querySelector<HTMLElement>(".plugin-island-slot-filters__choices")!;
+  const menu = settings.querySelector<HTMLElement>(".plugin-default-view-filters__choices")!;
   const firstBox = menu.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   await act(async () => firstBox.click());
   const pickedLabel = firstBox.closest("label")!;
-  const checkMark = pickedLabel.querySelector<HTMLElement>(".plugin-island-slot-filters__check");
+  const checkMark = pickedLabel.querySelector<HTMLElement>(".plugin-default-view-filters__check");
   check(getComputedStyle(menu).backgroundColor === "rgb(255, 255, 255)", "浅色主题下展开选项使用浅色菜单底色");
   check(getComputedStyle(buttons[0]).color === "rgb(26, 26, 32)", "浅色主题下筛选入口使用深色文字");
   check(getComputedStyle(pickedLabel).color === "rgb(26, 26, 32)" && checkMark !== null && checkMark.querySelector("svg") !== null,
     "勾选项变成深色文字并显示菜单式对勾");
   await act(async () => settingsRoot.unmount());
   settings.remove();
+  // The page shares one browser profile with the other regression pages; leave no default view
+  // behind, or a later page opens filtered.
+  await act(async () => {
+    localStorage.removeItem(PLUGIN_VIEW_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_ISLAND_SLOT_KEY);
+    window.dispatchEvent(new StorageEvent("storage", { key: PLUGIN_VIEW_STORAGE_KEY }));
+  });
   results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`;
   results.dataset.result = "passed";
 } catch (error) {

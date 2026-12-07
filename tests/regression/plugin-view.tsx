@@ -1,13 +1,13 @@
-// The saved default view (R28): a bookmark in the toolbar turns the filters on screen into what
-// the page opens with, and clicking it again clears the default and restores the factory view.
-// The shared plugin fixture answers every action, so this page only drives the filters.
+// The default view (R28, unified with the collapsed-island slot): the page opens with the
+// combination edited in Settings, and the toolbar bookmark returns to it. The page itself never
+// writes the default, so the bookmark and Settings cannot drift into different combinations.
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nProvider } from "../../src/i18n";
 import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
-import { PLUGIN_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginViewDefault.ts";
+import { LEGACY_ISLAND_SLOT_KEY, PLUGIN_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginViewDefault.ts";
 import { t } from "./pluginTasksFixture.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
@@ -15,6 +15,7 @@ import "../../src/features/plugins/PluginTasksPanel.css";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.removeItem(PLUGIN_VIEW_STORAGE_KEY);
+localStorage.removeItem(LEGACY_ISLAND_SLOT_KEY);
 const messages: string[] = [];
 function check(condition: unknown, label: string) {
   if (!condition) throw new Error(label);
@@ -31,10 +32,13 @@ const renderPanel = async () => {
   await wait();
   return root;
 };
+const storeDefault = (entry: unknown) => localStorage.setItem(PLUGIN_VIEW_STORAGE_KEY, JSON.stringify({ dida365: entry }));
+const stored = () => JSON.parse(localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY)!);
 // The dida365 block is first in the DOM; its rows, toolbar buttons and chips live inside it.
 const block = () => document.querySelector(".plugin-tasks__plugin")!;
 const titles = () => [...block().querySelectorAll(".plugin-tasks__row .todo-title")].map((title) => title.textContent);
 const bookmark = () => block().querySelector<HTMLButtonElement>(".plugin-tasks__view-default")!;
+const pressed = () => bookmark().getAttribute("aria-pressed") === "true";
 const dateChip = (label: string) => [...block().querySelectorAll<HTMLButtonElement>(".plugin-tasks__date")]
   .find((chip) => chip.textContent === label)!;
 const listItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>(".plugin-list-menu__item")]
@@ -46,54 +50,64 @@ try {
   if (!PLUGIN_RUNTIME_ENABLED) {
     check(!document.querySelector(".plugin-tasks__row"), "关闭时没有任务行");
   } else {
-    check(bookmark().getAttribute("aria-pressed") === "false"
-      && bookmark().getAttribute("aria-label") === t.saveViewDefault, "没有默认时书签读作保存");
+    // Nothing stored yet: the factory view is the default, so the bookmark reports "at default".
+    check(pressed() && bookmark().getAttribute("aria-label") === t.atViewDefault, "出厂视图下书签读作已在默认");
     check(titles().length === 8, "出厂视图列出全部八行");
-    check(dateChip(t.dateFilters.today).getAttribute("aria-pressed") === "false", "日期窗口默认不限");
-    // Set the combination to remember: today, the 工作 list only.
+    check(dateChip(t.dateFilters.all).getAttribute("aria-pressed") === "true", "日期窗口默认不限");
+    // Moving away from the default un-presses the bookmark, without writing anything.
     await act(async () => dateChip(t.dateFilters.today).click()); await wait();
+    check(!pressed() && bookmark().getAttribute("aria-label") === t.viewDefault, "改筛选后书签读作回到默认");
     check(titles().join("|") === "今天要做的活|刚完成的活|已完成的活", "日期窗口「今天」先正常生效（今天到期的行都在，逾期的重复任务不在）");
-    await act(async () => block().querySelector<HTMLButtonElement>(".plugin-tasks__list")!.click()); await wait();
-    await act(async () => listItem("工作").click()); await wait();
+    check(localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY) === null, "页面只改筛选，不写默认视图");
+    // The bookmark restores the default (the factory view here), not the filters on screen.
+    await act(async () => bookmark().click()); await wait();
+    check(pressed() && titles().length === 8 && dateChip(t.dateFilters.all).getAttribute("aria-pressed") === "true",
+      "点书签回到默认：出厂视图下恢复全部行和不限日期");
+    check(localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY) === null, "回到默认也不写存储");
+    // Set the combination the way Settings does: today, the 工作 list only.
+    storeDefault({ view: "today", show: true, dateFilters: ["today"], lists: [{ id: "p1", name: "工作" }], priorities: [] });
+    await act(async () => root.unmount());
+    const remounted = await renderPanel();
+    check(pressed(), "重开页面后书签读作已在默认");
+    check(titles().join("|") === "今天要做的活|已完成的活", "重开页面自动回到默认的今天加工作");
+    check(dateChip(t.dateFilters.today).getAttribute("aria-pressed") === "true"
+      && dateChip(t.dateFilters.all).getAttribute("aria-pressed") === "false", "重开页面日期窗口自动选中今天");
+    // Change the filters away from the default; the stored default must stay untouched.
+    await act(async () => dateChip(t.dateFilters.all).click()); await wait();
+    check(!pressed() && stored().dida365.dateFilters[0] === "today", "改筛选后书签回到未处于默认，存储不变");
     // A list pick keeps the menu open; Escape closes it without touching the picks.
+    await act(async () => block().querySelector<HTMLButtonElement>(".plugin-tasks__list")!.click()); await wait();
+    await act(async () => listItem("生活").click()); await wait();
     await act(async () => document.querySelector(".plugin-list-menu")!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await wait();
-    check(titles().join("|") === "今天要做的活|已完成的活", "筛选到工作的今天，只剩这两行");
-    // Save it as the default and read back what landed in storage.
+    check(titles().length > 0 && !pressed(), "换到另一个清单后仍未处于默认");
     await act(async () => bookmark().click()); await wait();
-    check(bookmark().getAttribute("aria-pressed") === "true"
-      && bookmark().getAttribute("aria-label") === t.savedViewDefault, "保存后书签读作已保存");
-    const saved = JSON.parse(localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY)!);
-    check(saved.dida365?.view === "today" && saved.dida365?.dateFilter === "today" && saved.dida365?.lists[0] === "id:p1"
-      && Array.isArray(saved.dida365?.priorities) && saved.dida365.priorities.length === 0,
-      "默认视图按插件 id 存进本地存储");
-    // Change the filters away from the default; the bookmark must un-press without clearing it.
-    await act(async () => dateChip(t.dateFilters.all).click()); await wait();
-    check(bookmark().getAttribute("aria-pressed") === "false"
-      && JSON.parse(localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY)!).dida365.dateFilter === "today",
-      "改筛选后书签回到未保存，默认仍在存储里");
-    // A fresh mount reads the default: the saved combination comes back.
-    await act(async () => root.unmount());
-    const remounted = await renderPanel();
-    check(bookmark().getAttribute("aria-pressed") === "true", "重开页面后书签读作已保存");
-    check(titles().join("|") === "今天要做的活|已完成的活", "重开页面自动回到保存的今天加工作");
-    check(dateChip(t.dateFilters.today).getAttribute("aria-pressed") === "true", "重开页面日期窗口自动选中今天");
-    // Clicking the bookmark again clears the default and restores the factory view on the next
-    // opening.
-    await act(async () => bookmark().click()); await wait();
-    check(bookmark().getAttribute("aria-pressed") === "false"
-      && localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY) === null, "再点书签清除默认并删掉存储");
+    check(pressed() && titles().join("|") === "今天要做的活|已完成的活"
+      && dateChip(t.dateFilters.today).getAttribute("aria-pressed") === "true", "书签恢复默认的日期与清单");
+    // One default can hold several date windows; the page restores them all.
     await act(async () => remounted.unmount());
+    storeDefault({ view: "today", show: true, dateFilters: ["tomorrow", "today"], lists: [], priorities: [] });
+    const multi = await renderPanel();
+    check(dateChip(t.dateFilters.today).getAttribute("aria-pressed") === "true"
+      && dateChip(t.dateFilters.tomorrow).getAttribute("aria-pressed") === "true"
+      && dateChip(t.dateFilters.all).getAttribute("aria-pressed") === "false", "默认可以同时包含多个日期窗口");
+    // The old island-slot filters still apply until the shared view is written once.
+    await act(async () => multi.unmount());
+    localStorage.removeItem(PLUGIN_VIEW_STORAGE_KEY);
+    localStorage.setItem(LEGACY_ISLAND_SLOT_KEY, JSON.stringify({
+      dida365: { show: false, lists: [{ id: "p1", name: "工作" }], dateFilters: ["today"] },
+    }));
     lastRoot = await renderPanel();
-    check(titles().length === 8, "清除后重开回到出厂视图");
-    check(dateChip(t.dateFilters.today).getAttribute("aria-pressed") === "false", "清除后日期窗口回到不限");
+    check(titles().join("|") === "今天要做的活|已完成的活" && pressed(), "旧版岛上筛选继续作为默认视图生效");
   }
   await act(async () => lastRoot.unmount());
+  // Pages in one worker share localStorage; leave no default behind, or a later page opens with it.
+  localStorage.removeItem(PLUGIN_VIEW_STORAGE_KEY);
+  localStorage.removeItem(LEGACY_ISLAND_SLOT_KEY);
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {
   messages.push(`FAIL ${String(error)}`);
   document.documentElement.dataset.testResult = "failed";
 }
 document.getElementById("results")!.textContent = messages.join("\n");
-

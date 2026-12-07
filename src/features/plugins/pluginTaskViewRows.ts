@@ -1,5 +1,5 @@
 import type { PluginSession } from "./api";
-import { matchesDateFilter, type PluginDateFilter } from "./pluginDateFilter.ts";
+import { matchesDateFilters, type PluginDateFilter } from "./pluginDateFilter.ts";
 import { matchesPriorityFilter, type PluginPriority } from "./pluginPriority.ts";
 import { listKey } from "./pluginTaskLists.ts";
 import type { PluginSearchScope } from "./usePluginSearch";
@@ -17,7 +17,7 @@ export function filterPluginTaskLists(sessions: PluginSession[], lists: string[]
 export function selectPluginTaskRows(
   sessions: PluginSession[],
   inList: PluginSession[],
-  filters: { date: PluginDateFilter; priorities: PluginPriority[] },
+  filters: { dates: PluginDateFilter[]; priorities: PluginPriority[] },
   search: { query: string; matched: { q: string; keys: Set<string> } | null; scope: PluginSearchScope },
   today: string,
 ) {
@@ -30,11 +30,13 @@ export function selectPluginTaskRows(
   if (keyword && scope === "all") {
     return { shown: sessions.filter(matchesKeyword), searching: true, emptyDateFilter: false };
   }
-  const inDate = filters.date === "all" ? inList : inList.filter((session) => matchesDateFilter(session, filters.date, today));
+  const inDate = filters.dates.length === 0
+    ? inList
+    : inList.filter((session) => matchesDateFilters(session, filters.dates, today));
   const filtered = filters.priorities.length === 0 ? inDate : inDate.filter((session) => matchesPriorityFilter(session, filters.priorities));
   return {
     shown: keyword ? filtered.filter(matchesKeyword) : filtered,
     searching: Boolean(keyword),
-    emptyDateFilter: filters.date !== "all" && filtered.length === 0,
+    emptyDateFilter: filters.dates.length > 0 && filtered.length === 0,
   };
 }

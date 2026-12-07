@@ -9,10 +9,12 @@ export type SettingsPluginsText = {
   clockWeather: ClockWeatherText;
   centeredClock: CenteredClockText;
   taskControls: { title: string; hint: string; labels: Record<PluginTaskControl, string> };
-  islandSlot: {
-    title: string; show: string; description: string; list: string;
-    date: string; priority: string; hint: string;
+  defaultView: {
+    title: string; hint: string; view: string;
+    views: { today: string; calendar: string };
+    list: string; date: string; priority: string;
   };
+  islandSlot: { title: string; show: string; description: string; hint: string };
   empty: string; installed: string; available: string; install: string; update: string;
   uninstall: string; enabled: string; permissions: string; retry: string; save: string;
   developer: string; developerMode: string; develop: string; unavailable: string; index: string; directory: string; load: string; secret: string;
@@ -46,20 +48,26 @@ export const zhCN: SettingsPluginsText = {
     title: "岛上显示",
     hint: "选择岛上任务页显示的控件。关闭开关不会更改任务或清单。",
     labels: {
-      calendar: "日历视图", sync: "立即同步", search: "搜索任务", bookmark: "保存默认视图",
+      calendar: "日历视图", sync: "立即同步", search: "搜索任务", bookmark: "回到默认视图",
       listFilter: "按清单筛选", dateFilter: "按日期筛选", priorityFilter: "按优先级筛选", sort: "排序方式",
       quickAdd: "快速添加任务", quickAddDate: "选择日期", quickAddPriority: "选择优先级",
       details: "任务详情", editBody: "编辑正文", schedule: "编辑日程", focus: "专注", deleteTask: "删除任务",
     },
   },
+  defaultView: {
+    title: "默认视图",
+    hint: "任务页打开时套用这里的视图和筛选，工具栏的书签可随时回到这里；收起岛上的图标也按同一组清单、日期和优先级统计未完成数。同一组内选中多个时任一命中即可，三组条件需同时满足；一组都不选时统计该组的全部值。",
+    view: "打开时",
+    views: { today: "待办", calendar: "日历" },
+    list: "清单",
+    date: "日期",
+    priority: "优先级",
+  },
   islandSlot: {
     title: "岛上图标",
     show: "在收起的岛上显示未完成数",
     description: "关闭后收起岛不再显示滴答清单图标；展开岛上的任务页不受影响。",
-    list: "清单",
-    date: "日期",
-    priority: "优先级",
-    hint: "只统计同时符合清单、日期和优先级的未完成任务：同一组内选中多个时任一命中即可，三组条件需同时满足。清单来自最近一次同步，还没有任务的清单不会列出。",
+    hint: "未完成数按「默认视图」的清单、日期和优先级统计。",
   },
   openGuideFailed: "没能打开开发规范，请再试一次。",
   empty: "暂无插件", installed: "已安装", available: "可安装", install: "安装", update: "更新",
@@ -132,20 +140,26 @@ export const en: SettingsPluginsText = {
     title: "Show on the island",
     hint: "Choose which controls appear on the island’s task page. Hiding controls doesn’t change your tasks or lists.",
     labels: {
-      calendar: "Calendar view", sync: "Sync now", search: "Search tasks", bookmark: "Save default view",
+      calendar: "Calendar view", sync: "Sync now", search: "Search tasks", bookmark: "Back to default view",
       listFilter: "Filter by list", dateFilter: "Filter by date", priorityFilter: "Filter by priority", sort: "Sort order",
       quickAdd: "Quick add", quickAddDate: "Choose a date", quickAddPriority: "Choose a priority",
       details: "Task details", editBody: "Edit task description", schedule: "Edit schedule", focus: "Focus", deleteTask: "Delete tasks",
     },
   },
+  defaultView: {
+    title: "Default view",
+    hint: "The task page opens with this view and these filters, and the toolbar bookmark returns to them; the collapsed island’s icon counts open tasks with the same lists, dates and priorities. Within a group, any pick counts; across groups, all must match; an empty group means every value.",
+    view: "Opens with",
+    views: { today: "Tasks", calendar: "Calendar" },
+    list: "Lists",
+    date: "Dates",
+    priority: "Priority",
+  },
   islandSlot: {
     title: "Island icon",
     show: "Show the open-task count on the collapsed island",
     description: "When off, the collapsed island no longer shows the TickTick icon; the task page inside the island stays as it is.",
-    list: "Lists",
-    date: "Dates",
-    priority: "Priority",
-    hint: "Counts open tasks that match the chosen lists, dates and priorities. Within a group, any pick counts; across groups, all must match. Lists come from the latest sync, so lists without tasks are not offered.",
+    hint: "The count follows the lists, dates and priorities of the default view.",
   },
   openGuideFailed: "Could not open the guide. Please try again.",
   empty: "No plugins yet", installed: "Installed", available: "Available", install: "Install", update: "Update",

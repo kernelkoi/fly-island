@@ -11,7 +11,7 @@ export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, avai
   quota: ReactNode;
   showSync: boolean;
   available: boolean;
-  bookmark?: { saved: boolean; toggle: () => void };
+  bookmark?: { saved: boolean; restore: () => void };
   search?: { open: boolean; toggle: () => void };
   children: ReactNode;
 }) {
@@ -27,7 +27,7 @@ export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, avai
     finally { setSyncing(false); }
   };
   const syncLabel = syncing ? t.syncingNow : t.syncNow;
-  const bookmarkLabel = bookmark?.saved ? t.savedViewDefault : t.saveViewDefault;
+  const bookmarkLabel = bookmark?.saved ? t.atViewDefault : t.viewDefault;
   return (
     <div className="plugin-tasks__toolbar">
       {viewSwitch}
@@ -41,7 +41,7 @@ export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, avai
         )}
         {bookmark && (
           <button className="plugin-tasks__view-default" type="button" aria-pressed={bookmark.saved}
-            aria-label={bookmarkLabel} data-tip={bookmarkLabel} onClick={bookmark.toggle}>
+            aria-label={bookmarkLabel} data-tip={bookmarkLabel} onClick={bookmark.restore}>
             <Bookmark size={14} strokeWidth={2.2} fill={bookmark.saved ? "currentColor" : "none"} aria-hidden="true" />
           </button>
         )}

@@ -38,10 +38,10 @@ export type PluginPageText = {
   /** The priority chips beside them, and the toolbar's word for several lists in view at once. */
   filterPriorities: string;
   listsSelected: (count: number) => string;
-  /** The toolbar's bookmark: saving the filters on screen as this page's default, and the wording
-   *  once saved — clicking it again clears the default and returns to the factory view. */
-  saveViewDefault: string;
-  savedViewDefault: string;
+  /** The toolbar's bookmark: returns the page to the default view set in Settings, and the
+   *  wording while the page already shows it. */
+  viewDefault: string;
+  atViewDefault: string;
   /** The calendar's day count and the legend below the month grid. */
   taskCount: (total: number) => string;
   legendOverdue: string;
@@ -197,8 +197,8 @@ export const zhCN: PluginPageText = {
   dateFilters: { all: "不限日期", today: "今天", tomorrow: "明天", week: "未来7天", overdue: "逾期" },
   filterPriorities: "按优先级筛选",
   listsSelected: (count) => `已选 ${count} 个清单`,
-  saveViewDefault: "把当前视图存为默认",
-  savedViewDefault: "已存为默认视图，点击清除",
+  viewDefault: "回到默认视图",
+  atViewDefault: "已在默认视图",
   taskCount: (total) => `${total} 条待办`,
   legendOverdue: "逾期",
   legendToday: "今天",
@@ -321,8 +321,8 @@ export const en: PluginPageText = {
   dateFilters: { all: "Any date", today: "Today", tomorrow: "Tomorrow", week: "Next 7 days", overdue: "Overdue" },
   filterPriorities: "Filter by priority",
   listsSelected: (count) => `${count} lists`,
-  saveViewDefault: "Save current view as default",
-  savedViewDefault: "Saved as default — click to clear",
+  viewDefault: "Back to default view",
+  atViewDefault: "At default view",
   taskCount: (total) => `${total} tasks`,
   legendOverdue: "Overdue",
   legendToday: "Today",

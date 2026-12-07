@@ -19,7 +19,8 @@ import type { PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { pluginPriority, type PluginPriority } from "./pluginPriority";
 import { listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
-import { readViewDefault, sameViewDefault, writeViewDefault, type PluginViewDefault } from "./pluginViewDefault";
+import { DEFAULT_PLUGIN_VIEW, readViewDefault, sameViewDefault, viewListKey, type PluginViewDefault, type PluginViewList } from "./pluginViewDefault";
+import { usePluginViewDefault } from "./usePluginViewDefault";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
 import { usePluginSearch } from "./usePluginSearch";
 import { usePluginTaskControls } from "./usePluginTaskControls";
@@ -33,6 +34,7 @@ import "./PluginTasksPanelSearch.css";
 const NO_SESSIONS: PluginSession[] = [];
 const NO_LISTS_META: PluginTaskListMeta[] = [];
 const NO_LISTS: PluginTaskList[] = [];
+const NO_DATES: PluginDateFilter[] = [];
 const NO_PRIORITIES: PluginPriority[] = [];
 const VIEWS: TodoView[] = ["today", "calendar"];
 
@@ -40,25 +42,34 @@ const VIEWS: TodoView[] = ["today", "calendar"];
 function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[] }) {
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
+  const dateSeparator = locale === "zh-CN" || locale === "ja" ? "、" : ", ";
   const t = useTranslation();
   // The task being worked on, shared with the collapsed island.
   const focus = usePluginFocusOrNone();
-  // The combination this page opens with: the saved default when there is one, the factory view
-  // when not. It is read once — later changes are the user's, never re-applied underneath them.
+  // The combination this page opens with, shared with the collapsed island and edited in
+  // Settings. It seeds the state once; later changes are the user's until the bookmark restores
+  // it again, so a settings edit never moves the page underneath them.
   const controls = usePluginTaskControls(id);
+  const defaultView = usePluginViewDefault(id);
   const knownLists = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox, taskLists ?? NO_LISTS_META), [sessions, t.plugins.inbox, taskLists]);
   // Metadata is authoritative when the plugin publishes it: a list that vanished from it was
   // deleted, so a pick for it must not linger. An older plugin sends none; keep its old behavior.
   const listMetaKnown = Array.isArray(taskLists);
   const canCreateList = configured && supportsListAction(taskListActions, "create");
   const canManageLists = configured && supportsListAction(taskListActions, "rename") && supportsListAction(taskListActions, "delete");
-  const [savedView, setSavedView] = useState<PluginViewDefault | null>(() => readViewDefault(id));
-  const [pickedView, setView] = useState<TodoView>(() => controls.calendar ? savedView?.view ?? "today" : "today");
-  const [pickedDate, setDateFilter] = useState<PluginDateFilter>(() => controls.dateFilter ? savedView?.dateFilter ?? "all" : "all");
-  const [pickedPriorities, setPriorityFilter] = useState<PluginPriority[]>(() => controls.priorityFilter ? savedView?.priorities ?? NO_PRIORITIES : NO_PRIORITIES);
+  function listEntry(list: PluginViewList): PluginTaskList | null {
+    const key = viewListKey(list);
+    if (!key) return null;
+    return knownLists.get(key) ?? { key, id: list.id, name: list.name ?? list.id ?? key, count: 0 };
+  }
+  // Read the default once, at mount: a fresh page opens with the latest stored combination.
+  const [initialView] = useState(() => readViewDefault(id) ?? DEFAULT_PLUGIN_VIEW);
+  const [pickedView, setView] = useState<TodoView>(() => controls.calendar ? initialView.view : "today");
+  const [pickedDates, setDateFilter] = useState<PluginDateFilter[]>(() => controls.dateFilter ? [...initialView.dateFilters] : NO_DATES);
+  const [pickedPriorities, setPriorityFilter] = useState<PluginPriority[]>(() => controls.priorityFilter ? [...initialView.priorities] : NO_PRIORITIES);
   // Keep a picked destination after the last visible task in it is gone.
-  const [pickedLists, setPicked] = useState<PluginTaskList[]>(() => controls.listFilter ? (savedView?.lists ?? [])
-    .map((key) => knownLists.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry)) : NO_LISTS);
+  const [pickedLists, setPicked] = useState<PluginTaskList[]>(() => controls.listFilter
+    ? initialView.lists.map(listEntry).filter((entry): entry is PluginTaskList => entry !== null) : NO_LISTS);
   const [sort, setSort] = useState<PluginSortMode>("due");
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
   const [managing, setManaging] = useState(false);
@@ -75,7 +86,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   useEffect(() => {
     if (!controls.calendar) setView("today");
     if (!controls.listFilter) { setPicked(NO_LISTS); setManaging(false); }
-    if (!controls.dateFilter) setDateFilter("all");
+    if (!controls.dateFilter) setDateFilter(NO_DATES);
     if (!controls.priorityFilter) setPriorityFilter(NO_PRIORITIES);
     if (!controls.sort) setSort("due");
     if (!controls.details) setDetailFor(null);
@@ -92,7 +103,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
 
   const view = controls.calendar ? pickedView : "today";
   const isCalendar = view === "calendar";
-  const dateFilter = controls.dateFilter ? pickedDate : "all";
+  const dateFilters = controls.dateFilter ? pickedDates : NO_DATES;
+  const dateLabel = dateFilters.map((filter) => t.plugins.dateFilters[filter]).join(dateSeparator);
   const priorityFilter = controls.priorityFilter ? pickedPriorities : NO_PRIORITIES;
   const picks = controls.listFilter ? pickedLists : NO_LISTS;
   const selectedKeys = useMemo(() => picks.map((entry) => entry.key), [picks]);
@@ -139,10 +151,10 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   const { query, setQuery, matched, searchOpen, scope, setScope, toggleSearch } = usePluginSearch(id, controls.search, canSearchBodies, rowsKey);
   const { shown, searching, emptyDateFilter } = useMemo(() => isCalendar || !configured
     ? { shown: NO_SESSIONS, searching: false, emptyDateFilter: false }
-    : selectPluginTaskRows(sessions, inList, { date: dateFilter, priorities: priorityFilter }, { query: controls.search ? query : "", matched, scope }, today),
-  [isCalendar, configured, sessions, inList, dateFilter, priorityFilter, controls.search, query, matched, scope, today]);
+    : selectPluginTaskRows(sessions, inList, { dates: dateFilters, priorities: priorityFilter }, { query: controls.search ? query : "", matched, scope }, today),
+  [isCalendar, configured, sessions, inList, dateFilters, priorityFilter, controls.search, query, matched, scope, today]);
   const priorityShown = !isCalendar && controls.priorityFilter && (priorityFilter.length > 0 || sessions.some((session) => pluginPriority(session) !== "none"));
-  const hasDateFilter = !isCalendar && controls.dateFilter && (dateFilter !== "all" || sessions.some((session) => session.due));
+  const hasDateFilter = !isCalendar && controls.dateFilter && (dateFilters.length > 0 || sessions.some((session) => session.due));
   const sortModes = sortModesFor(picks.length === 1 ? 1 : byList.size);
   const activeSort = controls.sort && sortModes.includes(sort) ? sort : "due";
   const showList = scope === "all" && searching || picks.length !== 1 && byList.size > 1;
@@ -165,15 +177,15 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   const showSync = controls.sync && configured;
   const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showSort || done > 0;
   const showFilters = configured && (hasDateFilter || priorityShown || showListFilter);
-  // The bookmark remembers exactly what is on screen: re-setting the same combination would be a
-  // no-op, so it clears instead and the page goes back to the factory view on its next opening.
-  const currentView: PluginViewDefault = {
+  // The bookmark compares the page with the default view set in Settings and restores it; the
+  // page itself never writes the default, so the two cannot drift into different combinations.
+  const currentView: Pick<PluginViewDefault, "view" | "dateFilters" | "lists" | "priorities"> = {
     view,
-    dateFilter,
-    lists: selectedKeys,
+    dateFilters,
+    lists: picks.map((entry) => ({ id: entry.id, name: entry.id ? null : entry.name })),
     priorities: priorityFilter,
   };
-  const isDefault = savedView !== null && sameViewDefault(currentView, savedView);
+  const isDefault = sameViewDefault(currentView, defaultView);
   return (
     <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[pluginLocale]}>
       {(showToolbar || showSearchInput || showFilters) && <div className="plugin-tasks__header">
@@ -185,10 +197,13 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
           available={available}
           bookmark={showBookmark ? {
             saved: isDefault,
-            toggle: () => {
-              const next = isDefault ? null : currentView;
-              writeViewDefault(id, next);
-              setSavedView(next);
+            restore: () => {
+              setView(controls.calendar ? defaultView.view : "today");
+              setDateFilter(controls.dateFilter ? [...defaultView.dateFilters] : NO_DATES);
+              setPriorityFilter(controls.priorityFilter ? [...defaultView.priorities] : NO_PRIORITIES);
+              setPicked(controls.listFilter
+                ? defaultView.lists.map(listEntry).filter((entry): entry is PluginTaskList => entry !== null)
+                : NO_LISTS);
             },
           } : undefined}
           search={showSearch ? { open: searchOpen, toggle: toggleSearch } : undefined}
@@ -237,7 +252,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
         )}
         {showFilters && (
           <div className="plugin-tasks__windows">
-            {hasDateFilter && <PluginDateChips value={dateFilter} onChange={setDateFilter} allButtonRef={allDatesButton} />}
+            {hasDateFilter && <PluginDateChips selected={dateFilters} onChange={setDateFilter} allButtonRef={allDatesButton} />}
             {priorityShown && <PluginPriorityChips selected={priorityFilter} onChange={setPriorityFilter} />}
             {showListFilter && (
               <PluginListFilter
@@ -306,9 +321,9 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
                 </div>
               ) : emptyDateFilter ? (
                 <div className="plugin-tasks__filter-empty">
-                  <p role="status">{t.plugins.noTasksForDate(t.plugins.dateFilters[dateFilter], activeListName)}</p>
+                  <p role="status">{t.plugins.noTasksForDate(dateLabel, activeListName)}</p>
                   <button className="plugin-tasks__clear-date" type="button" onClick={() => {
-                    setDateFilter("all");
+                    setDateFilter(NO_DATES);
                     allDatesButton.current?.focus({ preventScroll: true });
                   }}>
                     {t.plugins.clearDateFilter}

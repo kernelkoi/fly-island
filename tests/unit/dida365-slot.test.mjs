@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dida365OpenCount, dida365SlotListName } from "../../src/features/plugins/dida365SlotCount.ts";
-import { DEFAULT_PLUGIN_ISLAND_SLOT } from "../../src/features/plugins/island-slot/storage.ts";
+import { DEFAULT_PLUGIN_VIEW } from "../../src/features/plugins/pluginViewDefault.ts";
 
 const TODAY = "2026-12-07";
 
@@ -17,7 +17,7 @@ const task = (status, { listId = "p1", cwd = "工作", due = null, priority = 0,
   id: String(Math.random()), title: "t", cwd, listId, status, due, priority, bucket, updatedAt: 0, action: null,
 });
 
-const slot = (change) => ({ ...DEFAULT_PLUGIN_ISLAND_SLOT, ...change });
+const slot = (change) => ({ ...DEFAULT_PLUGIN_VIEW, ...change });
 
 test("the TickTick slot counts the open rows the plugin published", () => {
   assert.equal(dida365OpenCount(snapshot({ rows: [task("running"), task("waiting")] }), TODAY), 2);
@@ -47,6 +47,9 @@ test("chosen lists limit the count to their open rows", () => {
   assert.equal(dida365OpenCount(snapshot({ rows }), TODAY, slot({ lists: [list("p1", "工作"), list("p2", "生活")] })), 3,
     "several lists OR their rows");
   assert.equal(dida365OpenCount(snapshot({ rows }), TODAY, slot({ lists: [list("p4", "空清单")] })), null, "a list with nothing open leaves no slot");
+  const nameless = [task("running", { listId: null, cwd: "工作" }), task("running", { listId: null, cwd: "工作" })];
+  assert.equal(dida365OpenCount(snapshot({ rows: nameless }), TODAY, slot({ lists: [{ id: null, name: "工作" }] })), 2,
+    "a list known only by name matches rows that publish no list id");
 });
 
 test("the date window counts today's tasks only, with overdue as its own window", () => {

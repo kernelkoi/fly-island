@@ -130,10 +130,20 @@ try {
       && chipOf(t.dateFilters.all).getAttribute("aria-pressed") === "false", "选中的标签换成今天");
 
     await pickDate(t.dateFilters.tomorrow);
+    check(titles().join("|") === "今天过点的活|今天要做的活|收件箱的活|学习清单的活|已完成的活|快捷方式",
+      "再加明天：两个日期窗口取并集");
+    check(chipOf(t.dateFilters.today).getAttribute("aria-pressed") === "true"
+      && chipOf(t.dateFilters.tomorrow).getAttribute("aria-pressed") === "true", "两个日期标签同时选中");
+    await pickDate(t.dateFilters.tomorrow);
+    check(titles().join("|") === "今天过点的活|今天要做的活|已完成的活|快捷方式"
+      && chipOf(t.dateFilters.tomorrow).getAttribute("aria-pressed") === "false", "再点一次移除该窗口");
+    await pickDate(t.dateFilters.all);
+    await pickDate(t.dateFilters.tomorrow);
     check(titles().join("|") === "收件箱的活|学习清单的活|快捷方式", "明天：只留明天到期的行");
     await pickDate(t.dateFilters.week);
     check(titles().join("|") === "今天过点的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|第七天的活|已完成的活|快捷方式",
       "未来7天：今天到第 7 天，第 8 天和已逾期的重复任务不进来");
+    await pickDate(t.dateFilters.all);
     await pickDate(t.dateFilters.overdue);
     check(titles().join("|") === "重复的活|逾期的活|今天过点的活|快捷方式", "逾期：插件标为逾期的行，包括过去到期的重复任务和今天过了时刻的定时任务");
     await pickDate(t.dateFilters.all);
@@ -143,8 +153,9 @@ try {
     await pickList("工作");
     await pickDate(t.dateFilters.today);
     check(titles().join("|") === "今天过点的活|今天要做的活|已完成的活|快捷方式", "清单和日期同时生效，两个条件都要满足");
-    // Filters are multi-select now: reset to every list before viewing 生活 alone.
+    // Filters are multi-select now: reset both groups before viewing 生活 alone.
     await pickList(t.allLists);
+    await pickDate(t.dateFilters.all);
     await pickList("生活");
     await pickDate(t.dateFilters.today);
     check(!document.querySelector(".plugin-tasks__row .todo-title")?.textContent?.includes("生活清单的活"),

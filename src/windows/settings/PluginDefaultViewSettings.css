@@ -1,16 +1,16 @@
-.plugin-island-slot-filters {
+.plugin-default-view-filters {
   position: relative;
   gap: var(--space-sm);
   padding-block: var(--space-sm);
 }
 
-.plugin-island-slot-filters__bar {
+.plugin-default-view-filters__bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-sm);
 }
 
-.plugin-island-slot-filters__bar button {
+.plugin-default-view-filters__bar button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -27,39 +27,39 @@
   text-align: start;
 }
 
-.plugin-island-slot-filters__bar button > span,
-.plugin-island-slot-filters__choices .plugin-island-slot-filters__name {
+.plugin-default-view-filters__bar button > span,
+.plugin-default-view-filters__choices .plugin-default-view-filters__name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.plugin-island-slot-filters__bar small {
+.plugin-default-view-filters__bar small {
   color: var(--color-text-subtle);
 }
 
-.plugin-island-slot-filters__bar svg,
-.plugin-island-slot-filters__check {
+.plugin-default-view-filters__bar svg,
+.plugin-default-view-filters__check {
   flex: none;
 }
 
-.plugin-island-slot-filters__bar [aria-expanded="true"] svg {
+.plugin-default-view-filters__bar [aria-expanded="true"] svg {
   rotate: 180deg;
 }
 
-.plugin-island-slot-filters__bar button:disabled {
+.plugin-default-view-filters__bar button:disabled {
   opacity: 0.45;
 }
 
 /* The trigger reads like a settings dropdown: quiet until hovered or open. */
-.plugin-island-slot-filters__bar button:not(:disabled):hover,
-.plugin-island-slot-filters__bar button[aria-expanded="true"] {
+.plugin-default-view-filters__bar button:not(:disabled):hover,
+.plugin-default-view-filters__bar button[aria-expanded="true"] {
   color: var(--color-text);
   background: var(--color-white-a08);
 }
 
 /* Drawn over the rows below, like a settings dropdown and the island's list menu. */
-.plugin-island-slot-filters__choices {
+.plugin-default-view-filters__choices {
   position: absolute;
   top: 100%;
   left: var(--space-2xl);
@@ -79,12 +79,12 @@
 }
 
 /* The last trigger sits at the row's right edge; its menu follows that edge. */
-.plugin-island-slot-filters__choices[data-align="end"] {
+.plugin-default-view-filters__choices[data-align="end"] {
   right: var(--space-2xl);
   left: auto;
 }
 
-.plugin-island-slot-filters__choices label {
+.plugin-default-view-filters__choices label {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -97,17 +97,17 @@
   cursor: pointer;
 }
 
-.plugin-island-slot-filters__choices label:hover,
-.plugin-island-slot-filters__choices label:has(input:checked) {
+.plugin-default-view-filters__choices label:hover,
+.plugin-default-view-filters__choices label:has(input:checked) {
   color: var(--color-text);
 }
 
-.plugin-island-slot-filters__choices label:hover {
+.plugin-default-view-filters__choices label:hover {
   background: var(--color-white-a08);
 }
 
 /* The real checkbox stays for keyboard and screen readers; the mark matches the island menu. */
-.plugin-island-slot-filters__choices input {
+.plugin-default-view-filters__choices input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -116,7 +116,7 @@
   pointer-events: none;
 }
 
-.plugin-island-slot-filters__check {
+.plugin-default-view-filters__check {
   width: 12px;
   height: 12px;
   display: grid;
@@ -124,13 +124,13 @@
   color: var(--color-accent);
 }
 
-.plugin-island-slot-filters__choices input:focus-visible + .plugin-island-slot-filters__check {
+.plugin-default-view-filters__choices input:focus-visible + .plugin-default-view-filters__check {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
   border-radius: var(--corner-xs);
 }
 
-.plugin-island-slot-filters__bar button:focus-visible {
+.plugin-default-view-filters__bar button:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: -2px;
 }
