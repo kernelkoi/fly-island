@@ -587,7 +587,7 @@ taskListActions = ["list.create.", "list.rename.", "list.delete."]
 - 新建成功返回 `{"id","name"}`，前端据此立即选中新清单、下一步快添就落到它；响应没带清单体时，插件用一次 `GET /open/v1/project` 找出新增的 id。改名 / 删除返回 `true`。
 - 成功后插件更新内存清单并立即重发快照。改名同时更新任务行记忆里的清单名；删除同时把该清单的任务行从 `last_open` / `done` / `published` / `detail` / `verify_misses` 中忘掉，并按 `removedTaskIds` 交给支持该能力的宿主，失败清单的旧快照不会把它们补回来。
 - 前端入口：清单筛选菜单底部。新建先点「新建清单」展开输入行，Enter 提交、Esc 取消，失败在菜单里显示一行错误；「管理清单」打开浮层，改名就地编辑，删除先弹确认并注明会连同任务一起删除。收集箱不出现改名 / 删除入口。
-- 空清单进入筛选、岛上图标设置里的清单下拉也读同一份 `taskLists`；筛选菜单在只有一份清单时也因为保留了管理入口而仍然显示。
+- 空清单进入筛选、岛上图标设置里的清单开关也读同一份 `taskLists`；筛选菜单在只有一份清单时也因为保留了管理入口而仍然显示。
 
 ---
 
@@ -745,7 +745,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | 宿主协议测试 | `src-tauri/src/plugin_host/tests.rs` | `taskLists` / `taskListActions` 解析与校验（200 条上限、id / 名称去重、命名空间授权）、`kind` / `due` / `listId` / `priority`（0–5）/ `status: completed` 解析与校验、`actionPrefixes`（必须以 `.` 结尾、最多 8 个）与行级前缀授权、`composer` / `stale` / `failedTaskLists` 字段、结果等待不从开始截止时间截断、重启后保留失败清单的行、重启退避 |
 | 日期选择单测（6 个） | `tests/unit/todo-date-picker.test.mjs` | 周起始与月网格、跨月翻页、键盘移动与最小日期、新建待办与改期对「今天 / 过去」的不同映射、没有最小日期时可退到过去 |
 | 排序单测（7 个） | `tests/unit/plugin-sort.test.mjs`（`pnpm check` 中的 `node --test`） | 到期日顺序（逾期恒置顶、同日按最近改动）、最近改动降序、清单名 + 到期、优先级高→中→低→无且同档按到期、四个档位的映射、`bucket = overdue` 优先且无 `bucket` 时回落日期、`sortModesFor()` 在单清单时去掉「按清单」 |
-| 日期筛选单测（9 个） | `tests/unit/plugin-date-filter.test.mjs`（`pnpm check` 中的 `node --test`） | `shiftDay` 跨月 / 跨年 / DST、全部不过滤无日期与 Agent 行、今天 / 明天、未来7天含今天且第 8 天在外、逾期按 `bucket`、无 `bucket` 时按日期回落、同一天的定时任务同时属于今天与逾期、日期窗口只保留有日期的行 |
+| 日期筛选单测（10 个） | `tests/unit/plugin-date-filter.test.mjs`（`pnpm check` 中的 `node --test`） | `shiftDay` 跨月 / 跨年 / DST、全部不过滤无日期与 Agent 行、今天 / 明天、未来7天含今天且第 8 天在外、逾期按 `bucket`、无 `bucket` 时按日期回落、同一天的定时任务同时属于今天与逾期、日期窗口只保留有日期的行、多个窗口取并集且空选择统计全部 |
 | 日期与清单回归（25 检查 × 中英） | `tests/regression/plugin-dates.tsx` | 日期标签与清单叠加、日期窗口边界、今天过了时刻的定时任务文案、空态与清除入口、空态时的快添目标、待办和日历共用清单、同名清单分开显示和写入 |
 | 插件页回归（289 检查 × 中英） | `tests/regression/plugin-tasks.tsx`（`pnpm test:regression plugin`；详情弹框与搜索检查在 `pluginDetailChecks.ts` / `pluginSearchChecks.ts`，时间与重复编辑器检查在 `pluginEditChecks.ts`，日历改期检查在 `pluginCalendarChecks.ts`） | 分组、清单筛选按钮与多选菜单（未完成计数、保持打开加选、取消一项、全部清单复位、选中单清单后行内不再重复清单名）、勾选（完成移入分组 / 撤销 / 失败保留）、日历（完成行不计数、左方框勾选与撤销、失败提示、行文字是详情入口：弹框、fetch 动作与正文、未完成行改期：日程按钮、走本行命名空间、清除日期、失败行内错误且浮层保持、已完成行没有、打开不触发勾选与详情）、快速添加（位置与目标清单、优先级旗帜按钮与四档菜单（默认「无」、选中档位随动作发 `p:` 段、Escape 收起焦点回旗帜、待办与日历两处、成功后档位复位）)、图例、排序按钮（显示当前规则名）与四种模式、单清单范围不再提供「按清单」、恢复「全部」、日期标签的位置与日历视图隐藏、开始按钮（唯一焦点 / 切换 / 停止 / 不调插件动作 / 不自动计时 / 怀表默认 15 分钟）、改到期日（按钮无障碍名、可选过去日期、写入命名空间动作、清除、失败回退与行内错误、已完成行没有）、详情弹框（行文字可点、fetch 动作、正文与子任务、空态与失败、Escape / 关闭 / 点外部收起）、正文编辑（textarea 上限、整段正文进动作 id、空正文清除、已保存确认、Enter 保存收起 / IME 与 Shift+Enter 不保存、失败草稿保留、已完成行只读）、搜索与作用域（图标按钮展开 / 收起、无障碍名、位置、标题关键词过滤、正文关键词匹配、无匹配提示与清除、恢复全部行、当前筛选 / 全部清单切换、空结果放宽按钮、关闭搜索重置作用域）、时间编辑（默认全天与当前日期、取消全天出时刻输入、未选时刻保存禁用、动作 id 带日期与时刻、失败行内错误、点外部收起）、重复编辑（预设按当前规则预填、星期几多选、锚点默认按到期日、动作 id 带锚点与规则、clear 动作、无规则的行没有清除按钮、失败行内错误）、手动同步（工具栏按钮、aria-label、点击发出 sync 动作、已配置插件块都有按钮）、删除（未完成与已完成行都有垃圾桶按钮、第一次点击只弹确认气泡不发动作、Escape 与取消按钮都取消、确认后才发动作且动作落在该行声明的前缀里、失败行内显示原因、详情框头部同款按钮、删除成功后弹框收起） |
 | 优先级回归（18 检查 × 中英） | `tests/regression/plugin-priority.tsx` | 高 / 中 / 低显示短标记、「无」不画、标记是标题行内的内联小块且有带标题的 `aria-label`、默认顺序不变、切「优先级」后高在前且逾期仍置顶、优先级 chips 任一档可筛（含「无」档）、全取消恢复全部 |
@@ -826,6 +826,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | v2.37 | 2026-12-02 | 落实 R14「不得静默截断」：在滴答清单设置的「刷新间隔」下写明岛上最多显示 200 条任务，按逾期 / 今天 / 未来 / 完成状态排序后取前 200 条，其余不显示。说明随插件 manifest 下发，不改 publish 协议、不新增 i18n 文案。 |
 | v2.39 | 2026-12-07 | 新增 R39 清单管理：快照可带 `taskLists`（含空清单）与 `taskListActions` 三个命名空间，宿主以 `_host-task-lists` 协商并授权；依赖任务行推导清单的旧路径保留，空清单从此在筛选、岛上图标设置与岛图标计数里有名字。清单筛选菜单底部加「新建清单」（两步行）与「管理清单」（浮层，改名行内编辑、删除两步确认并提示会连同任务删除）；新建后立即选中新清单、快添目标随之切换。插件新增 `create_project` / `rename_project` / `delete_project`（`POST /project`、`POST /project/{id}`、`DELETE /project/{id}`，删除 404 / 410 视为成功），改名同步行内清单名，删除同时清掉该清单的全部任务行并带 `removedTaskIds`。插件 `0.2.10` → `0.2.11`；协议与三步端点待真实账号实测。 |
 | v2.38 | 2026-12-07 | 修复已逾期任务被错误显示为「今天」：用真实账号核对 7 个清单后确认，滴答重复任务的 `dueDate` 就是当前未完成的一次，不是单独的展示锚点，过去未勾选即逾期；`repeatFrom` 只决定完成后的下一次如何计算。去掉「重复任务锚点在过去 → 今天」的强制规则，并让定时任务按具体时刻判断（同一天过了点即逾期），全天任务仍按本地日期。前端日期筛选、排序、行详情与日历图例统一以 `bucket` 为准；过去到期的重复任务不再出现在「今天」，改在「逾期」与原到期日。插件 `0.2.9` → `0.2.10`；插件单测 47 → 50；`plugin-dates` 回归 24 → 25 检查。 |
+| v2.40 | 2026-12-07 | 岛上图标统计支持多选：清单、日期窗口和优先级三组都改用开关逐项选择，组内任一命中即可，组间取交集；一组都不选时统计该组全部。偏好格式升级为 `lists: [{ id, name? }]` 与 `dateFilters: string[]`，旧版单个 `listId` / `listName` / `dateFilter` 继续按一项读取；收起岛悬停提示按所选清单顺序合并清单名。新增多选计数、存储兼容和日期并集单测，`plugin-collapsed-slot` 回归补多选与旧偏好检查。插件端零改动。 |
 
 ---
 
@@ -878,7 +879,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | `tests/regression/pluginEditChecks.ts` | 109 | 时间与重复编辑器回归检查（R29 / R30，从 plugin-tasks.tsx 拆出） |
 | `tests/regression/pluginCalendarChecks.ts` | 105 | 日历行内改期回归检查（R36，从 plugin-tasks.tsx 拆出） |
 | `src/features/plugins/PluginDueDateEditor.css` | 32 | 日期按钮（只留图标）与行内动作区、月历的 fixed 定位变量 |
-| `src/features/plugins/pluginDateFilter.ts` | 45 | 日期窗口：`PluginDateFilter`、`shiftDay`、`matchesDateFilter`（逾期优先看 `bucket`，今天按到期日，未来7天含今天） |
+| `src/features/plugins/pluginDateFilter.ts` | 58 | 日期窗口：`PluginDateFilter`、`shiftDay`、`matchesDateFilter`（逾期优先看 `bucket`，今天按到期日，未来7天含今天）与多选版 `matchesDateFilters`（任一窗口命中即可） |
 | `src/features/plugins/PluginDateChips.tsx` | 31 | 添加框上方的一排日期标签（单选、`aria-pressed`、无障碍组名） |
 | `src/features/plugins/pluginFocus.ts` | 133 | 焦点与时长模型：归一化、`pluginTaskKey`、状态判定（active / gone / unknown）、`PluginFocusController` 类型 |
 | `src/features/plugins/usePluginFocus.ts` | 113 | 焦点状态 hook：localStorage 持久化、开始 / 切换 / 停止、倒计时到时、任务消失清理、请求岛收起 |

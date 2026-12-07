@@ -10,8 +10,8 @@ export type SettingsPluginsText = {
   centeredClock: CenteredClockText;
   taskControls: { title: string; hint: string; labels: Record<PluginTaskControl, string> };
   islandSlot: {
-    title: string; show: string; description: string; list: string; allLists: string;
-    date: string; priority: string; priorityHint: string; hint: string;
+    title: string; show: string; description: string; list: string;
+    date: string; priority: string; hint: string;
   };
   empty: string; installed: string; available: string; install: string; update: string;
   uninstall: string; enabled: string; permissions: string; retry: string; save: string;
@@ -56,12 +56,10 @@ export const zhCN: SettingsPluginsText = {
     title: "岛上图标",
     show: "在收起的岛上显示未完成数",
     description: "关闭后收起岛不再显示滴答清单图标；展开岛上的任务页不受影响。",
-    list: "统计哪个清单",
-    allLists: "全部清单",
-    date: "统计哪些日期",
-    priority: "统计哪些优先级",
-    priorityHint: "不打开任何档位时统计全部优先级。",
-    hint: "只统计符合所选清单、日期和优先级的未完成任务。清单来自最近一次同步，还没有任务的清单不会列出。",
+    list: "清单",
+    date: "日期",
+    priority: "优先级",
+    hint: "只统计同时符合清单、日期和优先级的未完成任务：同一组内选中多个时任一命中即可，三组条件需同时满足。清单来自最近一次同步，还没有任务的清单不会列出。",
   },
   openGuideFailed: "没能打开开发规范，请再试一次。",
   empty: "暂无插件", installed: "已安装", available: "可安装", install: "安装", update: "更新",
@@ -144,12 +142,10 @@ export const en: SettingsPluginsText = {
     title: "Island icon",
     show: "Show the open-task count on the collapsed island",
     description: "When off, the collapsed island no longer shows the TickTick icon; the task page inside the island stays as it is.",
-    list: "Count which list",
-    allLists: "All lists",
-    date: "Count which dates",
-    priority: "Count which priorities",
-    priorityHint: "With no level on, counts every priority.",
-    hint: "Counts only open tasks that match the chosen list, date and priorities. Lists come from the latest sync, so lists without tasks are not offered.",
+    list: "Lists",
+    date: "Dates",
+    priority: "Priority",
+    hint: "Counts open tasks that match the chosen lists, dates and priorities. Within a group, any pick counts; across groups, all must match. Lists come from the latest sync, so lists without tasks are not offered.",
   },
   openGuideFailed: "Could not open the guide. Please try again.",
   empty: "No plugins yet", installed: "Installed", available: "Available", install: "Install", update: "Update",

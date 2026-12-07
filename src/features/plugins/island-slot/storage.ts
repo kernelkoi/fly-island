@@ -1,29 +1,30 @@
 import { readJson, removeItem, writeJson } from "../../../lib/storage.ts";
-import { PLUGIN_DATE_FILTERS, type PluginDateFilter } from "../pluginDateFilter.ts";
+import { PLUGIN_DATE_WINDOWS, type PluginDateFilter } from "../pluginDateFilter.ts";
 import { PLUGIN_PRIORITY_FILTERS, type PluginPriority } from "../pluginPriority.ts";
 import { hasPluginIslandSlotPreferences } from "../native/catalog.ts";
 
 export const PLUGIN_ISLAND_SLOT_KEY = "fly-island-plugin-island-slot";
 
+/** A list the slot counts. The name is kept beside the id so a chosen list keeps its label
+ * while a sync has no rows for it. */
+export type PluginIslandList = Readonly<{ id: string; name: string | null }>;
+
 /**
- * A plugin's collapsed-island slot: whether it shows at all, and which list, date window and
- * priorities it counts. The list name is kept beside the id so a chosen list keeps its label
- * while a sync has no rows for it. The date and priority filters stack with the list, matching
- * the task page; an empty priority list counts every level.
+ * A plugin's collapsed-island slot: whether it shows at all, and which lists, date windows and
+ * priorities it counts. Picks inside a group are OR'ed; the groups are AND'ed, matching the task
+ * page's filters. An empty group counts every value, so defaults need no stored entry.
  */
 export type PluginIslandSlot = Readonly<{
   show: boolean;
-  listId: string | null;
-  listName: string | null;
-  dateFilter: PluginDateFilter;
+  lists: readonly PluginIslandList[];
+  dateFilters: readonly PluginDateFilter[];
   priorities: readonly PluginPriority[];
 }>;
 
 export const DEFAULT_PLUGIN_ISLAND_SLOT: PluginIslandSlot = Object.freeze({
   show: true,
-  listId: null,
-  listName: null,
-  dateFilter: "all",
+  lists: Object.freeze([]) as readonly PluginIslandList[],
+  dateFilters: Object.freeze([]) as readonly PluginDateFilter[],
   priorities: Object.freeze([]) as readonly PluginPriority[],
 });
 
@@ -36,25 +37,43 @@ function asText(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-function asDateFilter(value: unknown): PluginDateFilter {
-  return PLUGIN_DATE_FILTERS.includes(value as PluginDateFilter) ? value as PluginDateFilter : "all";
-}
-
 /** Unknown levels are dropped and duplicates collapse, so the stored array always reads the same. */
 function asPriorities(value: unknown): PluginPriority[] {
   if (!Array.isArray(value)) return [];
   return PLUGIN_PRIORITY_FILTERS.filter((level) => value.includes(level));
 }
 
+/** Reads the list picks, falling back to the older single `listId` / `listName` pair. */
+function asLists(input: Record<string, unknown>): PluginIslandList[] {
+  if (Array.isArray(input.lists)) {
+    const seen = new Set<string>();
+    const lists: PluginIslandList[] = [];
+    for (const value of input.lists) {
+      const entry = asRecord(value);
+      const id = asText(entry.id);
+      if (id === null || seen.has(id)) continue;
+      seen.add(id);
+      lists.push({ id, name: asText(entry.name) });
+    }
+    return lists;
+  }
+  const listId = asText(input.listId);
+  return listId === null ? [] : [{ id: listId, name: asText(input.listName) }];
+}
+
+/** Reads the date picks, falling back to the older single `dateFilter`; `all` means no pick. */
+function asDateFilters(input: Record<string, unknown>): PluginDateFilter[] {
+  const value = Array.isArray(input.dateFilters) ? input.dateFilters : [input.dateFilter];
+  return PLUGIN_DATE_WINDOWS.filter((window) => value.includes(window));
+}
+
 export function normalizePluginIslandSlot(value: unknown): PluginIslandSlot {
   const input = asRecord(value);
-  const listId = asText(input.listId);
   return {
     // Only an explicit false switches the slot off; a missing or malformed value keeps it on.
     show: input.show !== false,
-    listId,
-    listName: listId === null ? null : asText(input.listName),
-    dateFilter: asDateFilter(input.dateFilter),
+    lists: asLists(input),
+    dateFilters: asDateFilters(input),
     priorities: asPriorities(input.priorities),
   };
 }
@@ -71,11 +90,8 @@ export function savePluginIslandSlot(pluginId: string, slot: PluginIslandSlot): 
   // Store only what differs from the defaults, so the key disappears with default preferences.
   const stored: Record<string, unknown> = {};
   if (!next.show) stored.show = false;
-  if (next.listId !== null) {
-    stored.listId = next.listId;
-    if (next.listName !== null) stored.listName = next.listName;
-  }
-  if (next.dateFilter !== "all") stored.dateFilter = next.dateFilter;
+  if (next.lists.length > 0) stored.lists = next.lists.map((list) => list.name === null ? { id: list.id } : list);
+  if (next.dateFilters.length > 0) stored.dateFilters = next.dateFilters;
   if (next.priorities.length > 0) stored.priorities = next.priorities;
   if (Object.keys(stored).length > 0) all[pluginId] = stored;
   else delete all[pluginId];

@@ -3,8 +3,11 @@ import type { PluginSession } from "./api";
 /** The date windows above a plugin's task list. `all` turns the window off. */
 export type PluginDateFilter = "all" | "today" | "tomorrow" | "week" | "overdue";
 
+/** The concrete windows; `all` is the absence of a window, not a pick. */
+export const PLUGIN_DATE_WINDOWS: PluginDateFilter[] = ["today", "tomorrow", "week", "overdue"];
+
 /** Chip order: the widest window first, so the row reads as a narrowing filter. */
-export const PLUGIN_DATE_FILTERS: PluginDateFilter[] = ["all", "today", "tomorrow", "week", "overdue"];
+export const PLUGIN_DATE_FILTERS: PluginDateFilter[] = ["all", ...PLUGIN_DATE_WINDOWS];
 
 /**
  * The local day `offset` days after `today` (YYYY-MM-DD). Noon keeps a DST switch at midnight
@@ -42,4 +45,14 @@ export function matchesDateFilter(session: PluginSession, filter: PluginDateFilt
     default:
       return false;
   }
+}
+
+/**
+ * Whether a row falls in any chosen window. No window (or `all`) counts every row, including
+ * undated and agent rows; picks are OR'ed like the priority filter, then AND'ed with the other
+ * filter groups. `week` already covers `today` and `tomorrow`, so overlapping picks stay simple.
+ */
+export function matchesDateFilters(session: PluginSession, filters: readonly PluginDateFilter[], today: string): boolean {
+  if (filters.length === 0 || filters.includes("all")) return true;
+  return filters.some((filter) => matchesDateFilter(session, filter, today));
 }

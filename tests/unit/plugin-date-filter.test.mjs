@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesDateFilter, shiftDay } from "../../src/features/plugins/pluginDateFilter.ts";
+import { matchesDateFilter, matchesDateFilters, shiftDay } from "../../src/features/plugins/pluginDateFilter.ts";
 
 const today = "2026-11-18";
 const task = (id, due, extra = {}) => ({
@@ -82,4 +82,14 @@ test("windows only ever keep rows that have a day", () => {
   for (const filter of ["today", "tomorrow", "week", "overdue"]) {
     assert.equal(passes(agent, filter), false, `${filter} keeps no agent row`);
   }
+});
+
+test("several windows OR their rows, and no window counts every row", () => {
+  const passesAny = (row, filters) => matchesDateFilters(row, filters, today);
+  assert.equal(passesAny(task("today", today), ["today", "tomorrow"]), true);
+  assert.equal(passesAny(task("tomorrow", "2026-11-19"), ["today", "tomorrow"]), true);
+  assert.equal(passesAny(task("past", "2026-11-17"), ["today", "tomorrow"]), false);
+  assert.equal(passesAny(task("today", today), ["overdue"]), false);
+  assert.equal(passesAny(task("undated", null), []), true, "no pick counts every row");
+  assert.equal(passesAny(task("undated", null), ["all"]), true, "all stays the off position");
 });
