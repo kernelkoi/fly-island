@@ -138,6 +138,14 @@ pub(crate) fn detail_is_current(
         || done.iter().any(|entry| entry.key == key)
 }
 
+/// A task list the provider returned, whether or not it has open rows. The page's filter and
+/// manager show these, so a list that is still empty is not invisible.
+#[derive(Clone, Debug)]
+pub(crate) struct ProjectList {
+    pub(crate) id: String,
+    pub(crate) name: String,
+}
+
 /// What the plugin remembers between polls. The list endpoint never returns completed tasks, so
 /// the only way to see one is to notice it vanished and ask the provider about that one id.
 #[derive(Default)]
@@ -158,6 +166,10 @@ pub(crate) struct PluginState {
     /// the reserved settings key on every poll and action; older hosts never send it.
     pub(crate) host_failed_lists: bool,
     pub(crate) host_task_actions_v2: bool,
+    /// The provider's task lists, empty ones included. Sorted by id so a publish is stable.
+    pub(crate) lists: Vec<ProjectList>,
+    /// The connected host accepts `taskLists` and list management actions.
+    pub(crate) host_task_lists: bool,
 }
 
 pub(crate) fn now_millis() -> i64 {

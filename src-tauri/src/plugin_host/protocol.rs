@@ -33,6 +33,23 @@ pub struct Contributions {
     /// Confirmed deletions excluded from failed-list carryover. Wire-only.
     #[serde(default, rename = "removedTaskIds", skip_serializing)]
     pub removed_task_ids: Vec<String>,
+    /// Every task list the plugin knows, including lists with no open rows. The page's list
+    /// filter and manager read these, so an empty list still exists there. Only sent to a host
+    /// that advertised `_host-task-lists`; older hosts reject the field.
+    #[serde(default, rename = "taskLists")]
+    pub task_lists: Vec<TaskList>,
+    /// Action id prefixes for list management (create, rename, delete). A submitted id must
+    /// start with one of these. Publish it together with `taskLists`; wire-only otherwise.
+    #[serde(default, rename = "taskListActions")]
+    pub task_list_actions: Vec<String>,
+}
+
+/// A task list's identity and name, without its rows: the row cap must not hide a list.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct TaskList {
+    pub id: String,
+    pub name: String,
 }
 
 fn is_false(value: &bool) -> bool { !value }
@@ -222,6 +239,15 @@ pub fn parse_publish(line: &str, manifest: &Manifest) -> Result<Option<Contribut
         || c.removed_task_ids.len() > 200
         || c.removed_task_ids.iter().any(|id| !text(id))
         || !unique(c.removed_task_ids.iter().map(String::as_str).collect())
+        // Lists are task-list metadata: they come with the same contribution as their rows, and
+        // a manager needs an id and a name it can show for every one of them.
+        || (!c.task_lists.is_empty() && !manifest.contributes.iter().any(|p| p == "sessions"))
+        || c.task_lists.len() > 200
+        || c.task_lists.iter().any(|list| list.id.is_empty() || list.name.is_empty() || !text(&list.id) || !text(&list.name))
+        || !unique(c.task_lists.iter().map(|list| list.id.as_str()).collect())
+        || c.task_list_actions.len() > 3
+        || c.task_list_actions.iter().any(|value| !prefix(value))
+        || !unique(c.task_list_actions.iter().map(String::as_str).collect())
         || (c.composer_priority && !c.composer) {
         return Err("Invalid contribution fields".into());
     }

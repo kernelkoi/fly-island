@@ -125,6 +125,9 @@ impl Host {
         // will carry their last confirmed rows itself. Not a user setting and never persisted.
         settings["_host-failed-task-lists"] = json!(true);
         settings["_host-task-actions-v2"] = json!(true);
+        // Reserved host capability: the plugin may publish the task lists themselves (including
+        // empty ones) and the action namespaces that create, rename and delete them.
+        settings["_host-task-lists"] = json!(true);
         let hosted_breaks = crate::eye_care::supports_host_windows(&p.manifest);
         if hosted_breaks { settings["_host-eye-care-windows"] = json!(true); }
         let break_language_english = settings["language"] == "en";
@@ -428,10 +431,14 @@ impl Host {
             || s.action_prefixes.iter().any(|prefix| action.starts_with(prefix))));
         // The composer builds its IDs at submit time. The declaring plugin validates the suffix.
         let create = data.is_some_and(|d| d.composer && action.starts_with("create."));
-        let declared = create || row.is_some() || p.manifest.actions.iter().any(|a| a.id == action)
+        // List management uses the namespaces the plugin declared beside its task lists.
+        let list = data.is_some_and(|d| d.task_list_actions.iter().any(|prefix| action.starts_with(prefix)));
+        let declared = create || list || row.is_some() || p.manifest.actions.iter().any(|a| a.id == action)
             || data.is_some_and(|d| d.notifications.iter().any(|n| n.action.as_deref() == Some(action)));
         if !declared { return Err("Unknown plugin action".into()); }
-        let task_write = create || row.is_some_and(|s| s.kind.as_deref() == Some("task"));
+        // A list write reaches the provider like a task write, so it gets the same longer reply
+        // window and the same "unconfirmed" wording when the outcome cannot be known.
+        let task_write = create || list || row.is_some_and(|s| s.kind.as_deref() == Some("task"));
         let reply = self.workers.lock().map_err(|e| e.to_string())?.get(id).ok_or("Plugin is stopped")?.request("action", json!({"id":action}))?;
         // A task write may still be executing after the start window; the host keeps waiting for
         // its outcome. Other actions keep the old 16 s answer.

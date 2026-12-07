@@ -1,6 +1,6 @@
 mod write_consistency;
 
-use crate::actions::{detail_payload, parse_create_action, parse_delete_action, parse_detail_action, parse_due_action, parse_id_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};
+use crate::actions::{detail_payload, parse_create_action, parse_delete_action, parse_detail_action, parse_due_action, parse_id_action, parse_list_create_action, parse_list_delete_action, parse_list_rename_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_local_due_datetime,
@@ -441,6 +441,23 @@ fn reopen_actions_split_into_a_project_and_a_task() {
     assert_eq!(parse_id_action("reopen.p1", "reopen."), None);
     assert_eq!(parse_id_action("reopen..t9", "reopen."), None);
     assert_eq!(parse_id_action("complete.p1.t9", "reopen."), None);
+}
+
+#[test]
+fn list_actions_keep_names_with_dots_and_reject_the_inbox() {
+    assert_eq!(parse_list_create_action("list.create.学习"), Some("学习"));
+    assert_eq!(parse_list_create_action("list.create.学习.英语"), Some("学习.英语"), "the name keeps its dots");
+    assert_eq!(parse_list_create_action("list.create.   "), None);
+    assert_eq!(parse_list_create_action("list.rename.p1.新名字"), None, "each action has its own prefix");
+    assert_eq!(parse_list_rename_action("list.rename.p1.新.名字"), Some(("p1", "新.名字")));
+    assert_eq!(parse_list_rename_action("list.rename.p1."), None);
+    assert_eq!(parse_list_rename_action("list.rename.inbox.学习"), None, "the inbox cannot be renamed");
+    assert_eq!(parse_list_delete_action("list.delete.p1"), Some("p1"));
+    assert_eq!(parse_list_delete_action("list.delete.p1.extra"), None, "ids carry no dots");
+    assert_eq!(parse_list_delete_action("list.delete.inbox"), None, "the inbox cannot be deleted");
+    // The cap counts characters, like every other name the page accepts.
+    assert!(parse_list_create_action(&format!("list.create.{}", "学".repeat(100))).is_some());
+    assert!(parse_list_create_action(&format!("list.create.{}", "学".repeat(101))).is_none());
 }
 
 #[test]

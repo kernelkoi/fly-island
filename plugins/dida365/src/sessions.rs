@@ -148,5 +148,14 @@ pub(crate) fn snapshot_from_memory(state: &PluginState) -> Value {
         lists.sort();
         snapshot["failedTaskLists"] = json!(lists);
     }
+    // Only a host that advertised support accepts these; it draws lists with no rows too and
+    // authorizes the manager's action namespaces.
+    if state.host_task_lists {
+        let lists: Vec<Value> = state.lists.iter()
+            .map(|list| json!({"id": list.id, "name": list.name}))
+            .collect();
+        snapshot["taskLists"] = json!(lists);
+        snapshot["taskListActions"] = json!(["list.create.", "list.rename.", "list.delete."]);
+    }
     snapshot
 }

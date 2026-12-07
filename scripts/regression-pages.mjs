@@ -175,4 +175,5 @@ export const PAGES = [
   "plugin-view.html?lang=en",
   "plugin-tasks.html",
   "plugin-tasks.html?lang=en",
+  "plugin-lists.html",
 ];

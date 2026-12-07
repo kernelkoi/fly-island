@@ -10,6 +10,8 @@ import { PluginTooltips } from "./PluginTooltips";
 import { PluginTasksToolbar } from "./PluginTasksToolbar";
 import { filterPluginTaskLists, selectPluginTaskRows } from "./pluginTaskViewRows";
 import { PluginListFilter } from "./PluginListFilter";
+import { PluginListManager } from "./PluginListManager";
+import { createdList, listCreateAction, supportsListAction } from "./pluginListActions";
 import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
 import { TaskRow } from "./PluginTaskRow";
@@ -23,18 +25,19 @@ import { usePluginSearch } from "./usePluginSearch";
 import { usePluginTaskControls } from "./usePluginTaskControls";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
-import { type PluginQuota, type PluginSession, type Localized } from "./api";
-import { usePlugins } from "./usePlugins";
+import { runPluginAction, type PluginQuota, type PluginSession, type PluginTaskListMeta, type Localized } from "./api";
+import { refreshPlugins, usePlugins } from "./usePlugins";
 import "./PluginTasksPanel.css";
 import "./PluginTasksPanelSearch.css";
 
 const NO_SESSIONS: PluginSession[] = [];
+const NO_LISTS_META: PluginTaskListMeta[] = [];
 const NO_LISTS: PluginTaskList[] = [];
 const NO_PRIORITIES: PluginPriority[] = [];
 const VIEWS: TodoView[] = ["today", "calendar"];
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
-function PluginBlock({ id, name, quota, composer, composerPriority, sessions, stale, configured, available }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean }) {
+function PluginBlock({ id, name, quota, composer, composerPriority, sessions, stale, configured, available, taskLists, taskListActions }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[] }) {
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const t = useTranslation();
@@ -43,7 +46,12 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   // The combination this page opens with: the saved default when there is one, the factory view
   // when not. It is read once — later changes are the user's, never re-applied underneath them.
   const controls = usePluginTaskControls(id);
-  const knownLists = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox), [sessions, t.plugins.inbox]);
+  const knownLists = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox, taskLists ?? NO_LISTS_META), [sessions, t.plugins.inbox, taskLists]);
+  // Metadata is authoritative when the plugin publishes it: a list that vanished from it was
+  // deleted, so a pick for it must not linger. An older plugin sends none; keep its old behavior.
+  const listMetaKnown = Array.isArray(taskLists);
+  const canCreateList = configured && supportsListAction(taskListActions, "create");
+  const canManageLists = configured && supportsListAction(taskListActions, "rename") && supportsListAction(taskListActions, "delete");
   const [savedView, setSavedView] = useState<PluginViewDefault | null>(() => readViewDefault(id));
   const [pickedView, setView] = useState<TodoView>(() => controls.calendar ? savedView?.view ?? "today" : "today");
   const [pickedDate, setDateFilter] = useState<PluginDateFilter>(() => controls.dateFilter ? savedView?.dateFilter ?? "all" : "all");
@@ -53,6 +61,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
     .map((key) => knownLists.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry)) : NO_LISTS);
   const [sort, setSort] = useState<PluginSortMode>("due");
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
+  const [managing, setManaging] = useState(false);
   const detailOpener = useRef<HTMLButtonElement | null>(null);
   const openDetail = useCallback((session: PluginSession, opener: HTMLButtonElement) => {
     detailOpener.current = opener;
@@ -65,12 +74,21 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   }, []);
   useEffect(() => {
     if (!controls.calendar) setView("today");
-    if (!controls.listFilter) setPicked(NO_LISTS);
+    if (!controls.listFilter) { setPicked(NO_LISTS); setManaging(false); }
     if (!controls.dateFilter) setDateFilter("all");
     if (!controls.priorityFilter) setPriorityFilter(NO_PRIORITIES);
     if (!controls.sort) setSort("due");
     if (!controls.details) setDetailFor(null);
   }, [controls]);
+  // The plugin's list set is the truth once it publishes one: a deleted list drops its pick
+  // instead of surviving as a zero-count destination.
+  useEffect(() => {
+    if (!listMetaKnown) return;
+    setPicked((previous) => {
+      const kept = previous.filter((entry) => knownLists.has(entry.key));
+      return kept.length === previous.length ? previous : kept;
+    });
+  }, [knownLists, listMetaKnown]);
 
   const view = controls.calendar ? pickedView : "today";
   const isCalendar = view === "calendar";
@@ -90,6 +108,13 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   const setListKeys = (keys: string[]) => setPicked(
     keys.map((key) => byList.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry)),
   );
+  const createList = useCallback(async (name: string) => {
+    const result = await runPluginAction(id, listCreateAction(name));
+    await refreshPlugins();
+    const created = createdList(result);
+    // Select it at once, so the next quick add lands there; the refresh fills in its count.
+    if (created) setPicked([{ key: `id:${created.id}`, id: created.id, name: created.name, count: 0 }]);
+  }, [id]);
   const listName = (entry: PluginTaskList) => entry.id && lists.some((other) => other.key !== entry.key && other.name === entry.name)
     ? `${entry.name} (${entry.id})`
     : entry.name;
@@ -98,7 +123,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
   const addListId = activeList?.id ?? null;
   const addListName = addListId && activeListName ? activeListName : t.plugins.inbox;
   const addTarget = useMemo(() => ({ id: addListId, name: addListName }), [addListId, addListName]);
-  const showListFilter = configured && controls.listFilter && (lists.length > 1 || picks.length > 0);
+  // The filter's menu also creates and manages lists, so it stays reachable with only one list.
+  const showListFilter = configured && controls.listFilter && (lists.length > 1 || picks.length > 0 || canCreateList || canManageLists);
   const openTotal = useMemo(() => showListFilter ? sessions.reduce((count, row) => count + Number(row.status !== "completed"), 0) : 0, [sessions, showListFilter]);
   const inList = useMemo(() => filterPluginTaskLists(sessions, selectedKeys), [sessions, selectedKeys]);
   const today = getLocalDateString();
@@ -220,6 +246,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
                 total={openTotal}
                 selected={selectedKeys}
                 onChange={setListKeys}
+                createList={canCreateList ? createList : undefined}
+                manage={canManageLists ? () => setManaging(true) : undefined}
               />
             )}
           </div>
@@ -302,6 +330,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
           showing the previous task's body until its fetch answers. */}
       {controls.details && detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor}
         allowEdit={controls.editBody} allowDelete={controls.deleteTask} onClose={closeDetail} />}
+      {managing && <PluginListManager pluginId={id} lists={lists} onClose={() => setManaging(false)} />}
     </section>
   );
 }
@@ -324,9 +353,9 @@ export function PluginTasksPanel(): ReactNode {
       const recovering = live?.status === "restarting" || live?.status === "failed";
       const booting = live?.status === "starting";
       if (!live || (live.status !== "running" && !recovering && !booting)) return [];
-      const hasContent = live.sessions.length > 0 || live.quota.length > 0 || live.composer === true;
+      const hasContent = live.sessions.length > 0 || live.quota.length > 0 || live.composer === true || (live.taskLists?.length ?? 0) > 0;
       if (!hasContent && (!live.stale || booting) && live.settingsConfigured !== false) return [];
-      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running" }];
+      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions }];
     });
   return (
     <PluginTooltips>

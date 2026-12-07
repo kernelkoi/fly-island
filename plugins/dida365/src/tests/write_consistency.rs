@@ -1,5 +1,5 @@
 use super::{done_entry, open_task};
-use crate::{actions, api::Api, model::{now_millis, PluginState}, poll};
+use crate::{actions, api::Api, model::{now_millis, PluginState, ProjectList}, poll};
 use fly_island_plugin_sdk::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -642,4 +642,105 @@ fn a_restarted_plugin_names_unreadable_lists_for_a_host_that_carries_them() {
     }));
     let snapshot = poll::poll_ticktick(&healthy.api(), &mut state.lock().unwrap_or_else(|error| error.into_inner())).unwrap();
     assert!(snapshot.get("failedTaskLists").is_none());
+}
+
+#[test]
+fn creating_a_list_publishes_it_and_returns_the_new_id() {
+    let server = Server::new(|request| Some(if request == "POST /project" {
+        ("200", r#"{"id":"p9","name":"学习","kind":"TASK"}"#)
+    } else {
+        ("404 Not Found", "")
+    }));
+    let state = Mutex::new(PluginState { host_task_lists: true, ..Default::default() });
+    let (result, published) = run_action("list.create.学习", &server, &state);
+    assert_eq!(result, Ok(json!({"id":"p9","name":"学习"})));
+    assert_eq!(server.requests(), ["POST /project"]);
+    assert!(server.bodies()[0].contains(r#""viewMode":"list""#));
+    let published = published.expect("published snapshot");
+    assert_eq!(published["taskLists"], json!([{"id":"p9","name":"学习"}]));
+    assert_eq!(published["taskListActions"], json!(["list.create.","list.rename.","list.delete."]));
+    let state = state.lock().unwrap();
+    assert_eq!(state.lists.len(), 1);
+    assert_eq!(state.lists[0].name, "学习");
+}
+
+#[test]
+fn a_create_answer_without_a_body_finds_the_new_list_once() {
+    let server = Server::new(|request| Some(match request {
+        "POST /project" => ("200", ""),
+        "GET /project" => ("200", r#"[{"id":"p1","name":"计划"},{"id":"p9","name":"学习"}]"#),
+        _ => ("404 Not Found", ""),
+    }));
+    let mut state = PluginState::default();
+    state.host_task_lists = true;
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
+    let state = Mutex::new(state);
+    let (result, _) = run_action("list.create.学习", &server, &state);
+    assert_eq!(result, Ok(json!({"id":"p9","name":"学习"})));
+    assert_eq!(server.requests(), ["POST /project", "GET /project"]);
+}
+
+#[test]
+fn renaming_a_list_updates_its_rows_without_a_poll() {
+    let server = Server::new(|request| Some(if request == "POST /project/p1" {
+        ("204 No Content", "")
+    } else {
+        ("404 Not Found", "")
+    }));
+    let mut state = PluginState::default();
+    state.host_task_lists = true;
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
+    state.published.insert("p1:t1".into());
+    state.last_open.insert("p1:t1".into(), open_task("t1", "活", None, 1));
+    let state = Mutex::new(state);
+    let (result, published) = run_action("list.rename.p1.学习", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    assert_eq!(server.requests(), ["POST /project/p1"]);
+    assert!(server.bodies()[0].contains("学习"));
+    let published = published.expect("published snapshot");
+    assert_eq!(published["taskLists"], json!([{"id":"p1","name":"学习"}]));
+    assert_eq!(published["sessions"][0]["cwd"], "学习");
+    let state = state.lock().unwrap();
+    assert_eq!(state.lists[0].name, "学习");
+    assert_eq!(state.last_open["p1:t1"].project_name, "学习");
+}
+
+#[test]
+fn deleting_a_list_forgets_its_rows_and_names_them_for_the_host() {
+    let server = Server::new(|request| Some(if request == "DELETE /project/p1" {
+        ("204 No Content", "")
+    } else {
+        ("404 Not Found", "")
+    }));
+    let mut state = PluginState::default();
+    state.host_task_lists = true;
+    state.host_task_actions_v2 = true;
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
+    state.lists.push(ProjectList { id: "p2".into(), name: "生活".into() });
+    state.published.insert("p1:t1".into());
+    state.last_open.insert("p1:t1".into(), open_task("t1", "要删的活", None, 1));
+    let mut other = open_task("t2", "留下的活", None, 2);
+    other.project_id = "p2".into();
+    other.project_name = "生活".into();
+    state.published.insert("p2:t2".into());
+    state.last_open.insert("p2:t2".into(), other);
+    state.done.push(done_entry("p1:t3", "做完的活", now_millis()));
+    let state = Mutex::new(state);
+    let (result, published) = run_action("list.delete.p1", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    assert_eq!(server.requests(), ["DELETE /project/p1"]);
+    let published = published.expect("published snapshot");
+    assert_eq!(published["taskLists"], json!([{"id":"p2","name":"生活"}]));
+    let rows = published["sessions"].as_array().unwrap();
+    assert!(rows.iter().all(|row| row["listId"] != "p1"), "the deleted list's rows are gone");
+    assert!(rows.iter().any(|row| row["listId"] == "p2"));
+    let mut removed: Vec<&str> = published["removedTaskIds"].as_array().unwrap().iter()
+        .map(|value| value.as_str().unwrap()).collect();
+    removed.sort();
+    assert_eq!(removed, ["p1:t1", "p1:t3"]);
+    let state = state.lock().unwrap();
+    assert_eq!(state.lists.len(), 1);
+    assert_eq!(state.last_open.keys().map(String::as_str).collect::<Vec<_>>(), ["p2:t2"]);
+    assert!(state.done.is_empty());
+    assert!(state.verify_misses.is_empty());
 }

@@ -139,6 +139,20 @@ export type PluginPageText = {
   confirmDeleteHint: string;
   deleteConfirmAction: string;
   deleteConfirmCancel: string;
+  /** The list filter's footer and the list manager: create, rename and delete task lists. */
+  newList: string;
+  newListPlaceholder: string;
+  createList: string;
+  listNameTooLong: string;
+  manageLists: string;
+  noLists: string;
+  renameList: (name: string) => string;
+  saveListName: string;
+  cancelListEdit: string;
+  closeListManager: string;
+  confirmDeleteList: (name: string, count: number) => string;
+  deleteListHint: string;
+  deleteList: (name: string) => string;
   /** The toolbar's manual refresh: pull the provider's latest right now, and the wording while
    *  that full poll is in flight. */
   syncNow: string;
@@ -254,6 +268,19 @@ export const zhCN: PluginPageText = {
   confirmDeleteHint: "删除后无法撤销",
   deleteConfirmAction: "确认删除",
   deleteConfirmCancel: "取消",
+  newList: "新建清单",
+  newListPlaceholder: "清单名称",
+  createList: "创建清单",
+  listNameTooLong: "清单名称最多 100 个字符",
+  manageLists: "管理清单",
+  noLists: "还没有清单",
+  renameList: (name) => `重命名：${name}`,
+  saveListName: "保存名称",
+  cancelListEdit: "取消",
+  closeListManager: "关闭清单管理",
+  confirmDeleteList: (name, count) => count > 0 ? `删除「${name}」和其中的 ${count} 条任务？` : `删除清单「${name}」？`,
+  deleteListHint: "删除清单会同时删除其中的任务，无法撤销",
+  deleteList: (name) => `删除清单：${name}`,
   syncNow: "立即同步",
   syncingNow: "同步中…",
 };
@@ -363,6 +390,19 @@ export const en: PluginPageText = {
   confirmDeleteHint: "This cannot be undone",
   deleteConfirmAction: "Delete",
   deleteConfirmCancel: "Cancel",
+  newList: "New list",
+  newListPlaceholder: "List name",
+  createList: "Create list",
+  listNameTooLong: "List names are at most 100 characters",
+  manageLists: "Manage lists",
+  noLists: "No lists yet",
+  renameList: (name) => `Rename ${name}`,
+  saveListName: "Save name",
+  cancelListEdit: "Cancel",
+  closeListManager: "Close list manager",
+  confirmDeleteList: (name, count) => count > 0 ? `Delete “${name}” and its ${count} tasks?` : `Delete the list “${name}”?`,
+  deleteListHint: "Deleting a list also deletes its tasks. This cannot be undone",
+  deleteList: (name) => `Delete list ${name}`,
   syncNow: "Sync now",
   syncingNow: "Syncing…",
 };

@@ -1,9 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Plus, Settings2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { holdIslandPicker } from "../../lib/islandPicker";
+import { pluginFailureDetail } from "./errors";
+import { normalizeListName } from "./pluginListActions";
 import type { PluginTaskList } from "./pluginTaskLists";
+import "./PluginListFilter.css";
 
 const GAP = 6;
 const EDGE = 6;
@@ -15,12 +18,16 @@ const EDGE = 6;
  * is drawn into the page for the same reason as the sort picker: the plugin list scrolls and would
  * clip an absolutely placed menu.
  */
-export function PluginListFilter({ lists, listName, total, selected, onChange }: {
+export function PluginListFilter({ lists, listName, total, selected, onChange, createList, manage }: {
   lists: PluginTaskList[];
   listName: (list: PluginTaskList) => string;
   total: number;
   selected: string[];
   onChange: (keys: string[]) => void;
+  /** Creates a list in the plugin and, on success, selects it for quick add. */
+  createList?: (name: string) => Promise<void>;
+  /** Opens the list manager; absent when the plugin cannot rename or delete lists. */
+  manage?: () => void;
 }) {
   const t = useTranslation().plugins;
   const [open, setOpen] = useState(false);
@@ -28,6 +35,10 @@ export function PluginListFilter({ lists, listName, total, selected, onChange }:
   const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const picked = lists.filter((list) => selected.includes(list.key));
   const label = picked.length === 0 ? t.allLists
     : picked.length === 1 ? listName(picked[0])
@@ -79,7 +90,30 @@ export function PluginListFilter({ lists, listName, total, selected, onChange }:
 
   const close = (refocus: boolean) => {
     setOpen(false);
+    setCreating(false);
+    setDraft("");
+    setError(null);
     if (refocus) buttonRef.current?.focus({ preventScroll: true });
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!createList || busy) return;
+    const name = normalizeListName(draft);
+    if (!name) {
+      if (draft.trim()) setError(t.listNameTooLong);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await createList(name);
+      close(false);
+    } catch (failure) {
+      setError(pluginFailureDetail(failure, t) ?? String(failure));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -156,6 +190,40 @@ export function PluginListFilter({ lists, listName, total, selected, onChange }:
               </button>
             );
           })}
+          {(createList || manage) && (
+            <div className="plugin-list-menu__footer">
+              {createList && (creating ? (
+                <form className="plugin-list-menu__create" onSubmit={(event) => void submit(event)}>
+                  <input
+                    autoFocus
+                    value={draft}
+                    placeholder={t.newListPlaceholder}
+                    aria-label={t.newListPlaceholder}
+                    aria-invalid={error ? true : undefined}
+                    spellCheck={false}
+                    disabled={busy}
+                    onChange={(event) => setDraft(event.currentTarget.value)}
+                  />
+                  <button type="submit" aria-label={t.createList} disabled={busy || !draft.trim()}>
+                    <Check size={13} strokeWidth={3} aria-hidden="true" />
+                  </button>
+                </form>
+              ) : (
+                <button className="plugin-list-menu__action" type="button" onClick={() => { setCreating(true); setError(null); }}>
+                  <Plus size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>{t.newList}</span>
+                </button>
+              ))}
+              {error && <p className="plugin-list-menu__error" role="alert">{error}</p>}
+              {manage && (
+                <button className="plugin-list-menu__action" type="button"
+                  onClick={() => { close(false); manage(); }}>
+                  <Settings2 size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>{t.manageLists}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>,
         document.body,
       )}

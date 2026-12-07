@@ -20,16 +20,17 @@ const NO_SESSIONS: PluginSession[] = [];
  * A plugin's card on its own settings page for its collapsed-island slot: show it or not, and
  * which list, date window and priority levels it counts. The three filters stack, matching the
  * task page; an empty priority list means every level. Lists come from the rows the plugin last
- * published, so a list without any task is not offered; a chosen list keeps its label while a
- * sync has no rows for it.
+ * published plus any list metadata it sends, so an empty list is offered too; a chosen list keeps
+ * its label while a sync has no rows for it.
  */
 export function PluginIslandSlotSettings({ pluginId, onPreview }: { pluginId: string; onPreview?: () => void }) {
   const translation = useTranslation();
   const t = translation.settings.plugins.islandSlot;
   const plugins = translation.plugins;
   const slot = usePluginIslandSlot(pluginId);
-  const sessions = usePlugins().live[pluginId]?.sessions ?? NO_SESSIONS;
-  const lists = [...pluginTaskLists(sessions, plugins.inbox).values()];
+  const live = usePlugins().live[pluginId];
+  const sessions = live?.sessions ?? NO_SESSIONS;
+  const lists = [...pluginTaskLists(sessions, plugins.inbox, live?.taskLists ?? []).values()];
   const options = [
     { value: ALL_LISTS, label: t.allLists },
     ...lists.flatMap((list) => list.id === null ? [] : [{ value: list.id, label: list.name }]),

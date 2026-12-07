@@ -1,0 +1,120 @@
+/* The list manager: the detail popup's shell, one row per list. A rename happens in the row;
+   the delete confirmation opens under the row it would remove. */
+
+.plugin-list-manager { max-width: 300px; }
+
+.plugin-list-manager__empty {
+  margin: 4px 0;
+  color: var(--text-2);
+}
+
+.plugin-list-manager__error {
+  margin: 0 0 6px;
+  color: var(--color-error-text);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.plugin-list-manager__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  border-bottom: 1px solid var(--color-white-a08);
+}
+
+.plugin-list-manager__row:last-child { border-bottom: 0; }
+
+.plugin-list-manager__name {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.plugin-list-manager__count {
+  color: var(--text-3);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plugin-list-manager__actions,
+.plugin-list-manager__edit {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.plugin-list-manager__actions button,
+.plugin-list-manager__edit button {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-xs);
+  color: var(--text-3);
+  background: transparent;
+  cursor: pointer;
+}
+
+.plugin-list-manager__actions button:hover:not(:disabled),
+.plugin-list-manager__edit button:hover:not(:disabled) { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-list-manager__actions button:disabled,
+.plugin-list-manager__edit button:disabled { opacity: 0.45; cursor: default; }
+.plugin-list-manager__actions button:focus-visible,
+.plugin-list-manager__edit button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-list-manager__edit { flex: 1; padding-left: 1px; }
+
+.plugin-list-manager__edit input {
+  min-width: 0;
+  flex: 1;
+  padding: 4px 6px;
+  color: var(--text-1);
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font: inherit;
+}
+
+.plugin-list-manager__edit input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -1px; }
+
+.plugin-list-manager__confirm {
+  flex-basis: 100%;
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+}
+
+.plugin-list-manager__confirm p { margin: 0; overflow-wrap: anywhere; }
+.plugin-list-manager__confirm small { color: var(--text-2); }
+
+.plugin-list-manager__confirm-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+.plugin-list-manager__confirm-actions button {
+  padding: 3px 8px;
+  color: var(--text-1);
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.plugin-list-manager__confirm-actions button:hover:not(:disabled) { background: var(--color-white-a10); }
+.plugin-list-manager__confirm-actions button:disabled { opacity: 0.5; cursor: default; }
+.plugin-list-manager__confirm-ok { color: var(--color-danger) !important; }
+.plugin-list-manager__confirm-actions button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }

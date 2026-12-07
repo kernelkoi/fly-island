@@ -1,0 +1,83 @@
+/* The list filter's footer: create a list and open the manager. It stays at the menu's bottom
+   while the list itself scrolls, so both actions are always one click away. */
+
+.plugin-list-menu__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-white-a08);
+  background: var(--color-popover);
+}
+
+.plugin-list-menu__action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--corner-xs);
+  color: var(--text-2);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plugin-list-menu__action:hover { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-list-menu__action:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-list-menu__create {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 1px 1px 8px;
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  background: var(--color-white-a08);
+}
+
+.plugin-list-menu__create:focus-within { border-color: var(--color-focus-ring); }
+
+.plugin-list-menu__create input {
+  min-width: 0;
+  flex: 1;
+  padding: 5px 0;
+  border: 0;
+  color: var(--text-1);
+  background: transparent;
+  font: inherit;
+  outline: none;
+}
+
+.plugin-list-menu__create input::placeholder { color: var(--text-3); }
+
+.plugin-list-menu__create button {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-xs);
+  color: var(--text-2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.plugin-list-menu__create button:hover:not(:disabled) { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-list-menu__create button:disabled { opacity: 0.4; cursor: default; }
+.plugin-list-menu__create button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-list-menu__error {
+  margin: 2px 0;
+  color: var(--color-error-text);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}

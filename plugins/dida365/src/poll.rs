@@ -5,7 +5,7 @@ use fly_island_plugin_sdk::{json, Value};
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 use crate::api::{fetch_project_tasks, fetch_projects, fetch_task, Api};
-use crate::model::{local_date_of, now_millis, parse_epoch_millis, DoneEntry, PluginState};
+use crate::model::{local_date_of, now_millis, parse_epoch_millis, DoneEntry, PluginState, ProjectList};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// How many vanished rows one poll may verify: each check is one request, so a bulk delete of a
@@ -96,6 +96,13 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     if !any_list_succeeded {
         return Err("TickTick task lists unavailable".to_owned());
     }
+    // The provider's project list is complete even when a few task reads failed, so the page can
+    // offer empty lists too. The inbox has no name of its own; the UI labels it.
+    state.lists = lists.iter()
+        .filter(|(_, name)| !name.trim().is_empty())
+        .map(|(id, name)| ProjectList { id: id.clone(), name: name.clone() })
+        .collect();
+    state.lists.sort_by(|left, right| left.id.cmp(&right.id));
 
     let open_keys: HashSet<String> = open.iter().map(|entry| format!("{}:{}", entry.project_id, entry.id)).collect();
     // A failed list gives no evidence that its rows vanished. Keep its published rows and

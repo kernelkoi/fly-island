@@ -27,6 +27,7 @@ fn main() {
         // Reserved host capability; absent on older hosts, which reject the publish field.
         state.host_failed_lists = settings["_host-failed-task-lists"] == true;
         state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
+        state.host_task_lists = settings["_host-task-lists"] == true;
         poll::poll_ticktick(&api::Api::new(token), &mut state)
     }, move |action_id, settings| {
         let Some(token) = settings["token"].as_str().map(str::trim).filter(|value| !value.is_empty()) else {
@@ -36,6 +37,7 @@ fn main() {
             let mut state = action_state.lock().unwrap_or_else(|error| error.into_inner());
             state.host_failed_lists = settings["_host-failed-task-lists"] == true;
             state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
+            state.host_task_lists = settings["_host-task-lists"] == true;
         }
         actions::handle(action_id, &api::Api::new(token), &action_state, |snapshot| {
             let _ = publish(snapshot);
@@ -49,6 +51,7 @@ fn main() {
                 let mut state = state.lock().unwrap_or_else(|error| error.into_inner());
                 state.host_failed_lists = settings["_host-failed-task-lists"] == true;
                 state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
+                state.host_task_lists = settings["_host-task-lists"] == true;
                 poll::poll_ticktick(&api::Api::new(token), &mut state)
             }) as Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>)
         } else {

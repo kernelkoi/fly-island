@@ -130,6 +130,41 @@ pub(crate) fn delete_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Res
     }
 }
 
+/// Create a task list. A successful status confirms the write even when the optional project
+/// body cannot be read; the caller then finds the new id from the provider's project list.
+pub(crate) fn create_project(api: &Api<'_>, name: &str) -> Result<Option<Value>, String> {
+    let body = json!({"name": name, "viewMode": "list"});
+    let response = post_write(api, "/project", &body, "list create")?;
+    Ok(read_response(response, TASK_RESPONSE_MAX).ok())
+}
+
+/// Rename a task list. The update endpoint patches only the fields it is given, so the provider's
+/// colour, view mode and ordering stay as they are.
+pub(crate) fn rename_project(api: &Api<'_>, project_id: &str, name: &str) -> Result<(), String> {
+    post_write(api, &format!("/project/{project_id}"), &json!({"name": name}), "list rename")?;
+    Ok(())
+}
+
+/// Remove a task list. A 404/410 settles as success, like task deletion: the list is already
+/// gone, so a retry after a lost reply lands quietly instead of erroring over a done deed.
+pub(crate) fn delete_project(api: &Api<'_>, project_id: &str) -> Result<(), String> {
+    let result = ureq::AgentBuilder::new().redirects(0).build()
+        .delete(&format!("{}/project/{project_id}", api.base))
+        .set("Authorization", &api.token_header())
+        .set("Accept", "application/json")
+        .timeout(Duration::from_secs(10))
+        .call();
+    match result {
+        Ok(response) if (200..300).contains(&response.status()) => Ok(()),
+        Err(ureq::Error::Status(404 | 410, _)) => Ok(()),
+        Err(ureq::Error::Status(status @ 400..=499, _)) if status != 408 => {
+            Err(format!("TickTick list deletion failed with status {status}"))
+        }
+        // A timeout, lost response or upstream failure can follow a committed delete.
+        _ => Err("plugin_action_unconfirmed".to_owned()),
+    }
+}
+
 /// Undo a completion. The update endpoint needs the task's own id in the body as well as the
 /// project, otherwise it answers 404 and nothing changes.
 pub(crate) fn reopen_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Result<(), String> {

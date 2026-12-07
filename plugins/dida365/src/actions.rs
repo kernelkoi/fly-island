@@ -3,8 +3,8 @@
 use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::sync::Mutex;
-use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
-use crate::model::{detail_due_time, detail_is_current, entry_from_task, local_due_millis, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
+use crate::api::{complete_task, create_project, create_task, delete_project, delete_task, fetch_projects, fetch_task, rename_project, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
+use crate::model::{detail_due_time, detail_is_current, entry_from_task, local_due_millis, now_millis, pretty_task_title, DoneEntry, PluginState, ProjectList, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// `create.<YYYY-MM-DD>.<title>`: the title may contain dots, so split only after the date.
@@ -49,6 +49,38 @@ pub(crate) fn parse_create_action(action_id: &str) -> Option<(NaiveDate, Option<
         return None;
     }
     Some((date, project_id, priority, title))
+}
+
+/// The list-name cap, counting characters like the page's input; the provider starts rejecting
+/// longer names well before this, but the id must never carry an unbounded string.
+pub(crate) const LIST_NAME_MAX_CHARS: usize = 100;
+
+fn valid_project_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 4096 && !id.contains('\0') && !id.contains('.') && id != "inbox"
+}
+
+fn valid_list_name(payload: &str) -> Option<&str> {
+    let name = payload.trim();
+    (!name.is_empty() && name.chars().count() <= LIST_NAME_MAX_CHARS && !name.contains('\0')).then_some(name)
+}
+
+/// `list.create.<name>`: everything after the prefix is the new list's name; dots are kept.
+pub(crate) fn parse_list_create_action(action_id: &str) -> Option<&str> {
+    valid_list_name(action_id.strip_prefix("list.create.")?)
+}
+
+/// `list.rename.<projectId>.<name>`: the id carries no dots, so the first dot separates it from
+/// a name that may contain them.
+pub(crate) fn parse_list_rename_action(action_id: &str) -> Option<(&str, &str)> {
+    let (project_id, name) = action_id.strip_prefix("list.rename.")?.split_once('.')?;
+    let name = valid_list_name(name)?;
+    valid_project_id(project_id).then_some((project_id, name))
+}
+
+/// `list.delete.<projectId>`: the prefix ends at a dot, so the id needs no verb of its own.
+pub(crate) fn parse_list_delete_action(action_id: &str) -> Option<&str> {
+    let project_id = action_id.strip_prefix("list.delete.")?;
+    valid_project_id(project_id).then_some(project_id)
 }
 
 /// `reopen.<projectId>.<taskId>`: ids carry no dots, so the first dot separates them.
@@ -441,6 +473,89 @@ pub(crate) fn handle(
     // false: the frontend only keeps the user's text when the action rejects.
     if action_id.starts_with("create.") {
         return Err("Invalid TickTick quick add action".to_owned());
+    }
+    if let Some(name) = parse_list_create_action(action_id) {
+        let created = create_project(api, name)?;
+        let payload = created.as_ref().map(|value| value.get("data").unwrap_or(value));
+        let mut found = payload.and_then(|project| {
+            let id = project["id"].as_str()?.trim();
+            (!id.is_empty()).then(|| (id.to_owned(), project["name"].as_str().unwrap_or(name).to_owned()))
+        });
+        if found.is_none() {
+            // The reply carried no project body; ask the provider's list once for the new id.
+            let known: Vec<&str> = state.lists.iter().map(|list| list.id.as_str()).collect();
+            found = fetch_projects(api)?.iter().find_map(|project| {
+                let id = project["id"].as_str()?.trim();
+                let project_name = project["name"].as_str()?;
+                (!id.is_empty() && !known.contains(&id) && project_name.trim() == name)
+                    .then(|| (id.to_owned(), project_name.to_owned()))
+            });
+        }
+        let Some((id, provider_name)) = found else {
+            // Created, but neither reply nor project list names it yet: the next poll will.
+            return Ok(json!(true));
+        };
+        state.lists.retain(|list| list.id != id);
+        state.lists.push(ProjectList { id: id.clone(), name: provider_name.clone() });
+        state.lists.sort_by(|left, right| left.id.cmp(&right.id));
+        publish(snapshot_from_memory(&state));
+        // The page selects the new list right away, before the refresh lands.
+        return Ok(json!({"id": id, "name": provider_name}));
+    }
+    if action_id.starts_with("list.create.") {
+        return Err("Invalid TickTick list name".to_owned());
+    }
+    if let Some((project_id, name)) = parse_list_rename_action(action_id) {
+        rename_project(api, project_id, name)?;
+        if let Some(list) = state.lists.iter_mut().find(|list| list.id == project_id) {
+            list.name = name.to_owned();
+        }
+        // Rows carry the list name they were fetched with; the filter and the rows must agree
+        // before the next poll replaces them.
+        for entry in state.last_open.values_mut().filter(|entry| entry.project_id == project_id) {
+            entry.project_name = name.to_owned();
+        }
+        for entry in state.done.iter_mut().filter(|entry| entry.project_id == project_id) {
+            entry.project_name = name.to_owned();
+        }
+        publish(snapshot_from_memory(&state));
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("list.rename.") {
+        return Err("Invalid TickTick list rename action".to_owned());
+    }
+    if let Some(project_id) = parse_list_delete_action(action_id) {
+        delete_project(api, project_id)?;
+        state.lists.retain(|list| list.id != project_id);
+        state.failed_lists.remove(project_id);
+        // Deleting a list deletes its tasks with it, so their rows leave every place memory
+        // keeps them instead of waiting for a poll to notice each one.
+        let mut removed: Vec<String> = Vec::new();
+        state.last_open.retain(|key, entry| {
+            let gone = entry.project_id == project_id;
+            if gone { removed.push(key.clone()); }
+            !gone
+        });
+        let done_gone: Vec<String> = state.done.iter()
+            .filter(|entry| entry.project_id == project_id)
+            .map(|entry| entry.key.clone())
+            .collect();
+        state.done.retain(|entry| entry.project_id != project_id);
+        for key in removed.iter().chain(done_gone.iter()) {
+            state.published.remove(key);
+            state.detail.remove(key);
+            state.verify_misses.remove(key);
+        }
+        removed.extend(done_gone);
+        let mut snapshot = snapshot_from_memory(&state);
+        if state.host_task_actions_v2 && !removed.is_empty() {
+            snapshot["removedTaskIds"] = json!(removed);
+        }
+        publish(snapshot);
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("list.delete.") {
+        return Err("Invalid TickTick list delete action".to_owned());
     }
     if let Some((project_id, task_id)) = parse_id_action(action_id, "reopen.") {
         reopen_task(api, project_id, task_id)?;

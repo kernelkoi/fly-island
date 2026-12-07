@@ -748,6 +748,56 @@ fn composer_actions_are_allowed_but_undeclared_ones_are_not() {
 }
 
 #[test]
+fn task_lists_publish_their_own_management_namespaces() {
+    let publish = |params| json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string();
+    let m = manifest();
+    let good = json!({"taskLists":[{"id":"p1","name":"工作"}],"taskListActions":["list.create.","list.rename.","list.delete."]});
+    let parsed = protocol::parse_publish(&publish(good), &m).unwrap().unwrap();
+    assert_eq!(parsed.task_lists.len(), 1);
+    assert_eq!(parsed.task_list_actions.len(), 3);
+    // Lists may be published without management actions, but not with malformed ones.
+    assert!(protocol::parse_publish(&publish(json!({"taskLists":[{"id":"p1","name":"工作"}]})), &m).unwrap().is_some());
+    for bad in [
+        json!({"taskLists":[{"id":"","name":"x"}],"taskListActions":[]}),
+        json!({"taskLists":[{"id":"p1","name":""}],"taskListActions":[]}),
+        json!({"taskLists":[{"id":"p1","name":"a"},{"id":"p1","name":"b"}],"taskListActions":[]}),
+        json!({"taskLists":[{"id":"p1","name":"x"}],"taskListActions":["list.create"]}),
+        json!({"taskLists":[],"taskListActions":["a.","b.","c.","d."]}),
+    ] {
+        assert!(protocol::parse_publish(&publish(bad), &m).is_err());
+    }
+    // Lists are task-list metadata: a manifest without the sessions contribution cannot publish them.
+    let mut restricted = m;
+    restricted.contributes.clear();
+    assert!(protocol::parse_publish(&publish(json!({"taskLists":[{"id":"p1","name":"x"}]})), &restricted).is_err());
+}
+
+#[test]
+fn list_management_actions_follow_the_published_namespaces() {
+    let root = temporary("list-actions");
+    let host = Host::new(root.join("data"), None, true).unwrap();
+    let plugin = super::storage::Installed {
+        manifest: manifest(), enabled: true, directory: root.join("plugins/example-hello"),
+        development: false, settings: Default::default(),
+    };
+    host.persist(super::storage::Registry { installed: [(plugin.manifest.id.clone(), plugin)].into(), ..Default::default() }).unwrap();
+    host.live.lock().unwrap().insert("example-hello".into(), super::service::Live {
+        status: "running".into(), settings_configured: true,
+        data: protocol::Contributions {
+            task_lists: vec![protocol::TaskList { id: "p1".into(), name: "工作".into() }],
+            task_list_actions: vec!["list.create.".into(), "list.rename.".into(), "list.delete.".into()],
+            ..Default::default()
+        },
+    });
+    for action in ["list.create.新清单", "list.rename.p1.改名", "list.delete.p1"] {
+        assert_eq!(host.action("example-hello", action).unwrap_err(), "Plugin is stopped");
+    }
+    assert_eq!(host.action("example-hello", "list.sort.p1").unwrap_err(), "Unknown plugin action");
+    drop(host);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn disabled_host_does_not_start_fetch_or_change_saved_plugins() {
     let root = temporary("disabled-host");
     let plugin = super::storage::Installed {
