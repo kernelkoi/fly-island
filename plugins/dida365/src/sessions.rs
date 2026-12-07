@@ -3,7 +3,7 @@
 use chrono::{Local, NaiveDate};
 use fly_island_plugin_sdk::{json, task as task_row, Value};
 use std::collections::HashSet;
-use crate::model::{list_name, task_bucket_for_due, DoneEntry, PluginState, TaskEntry};
+use crate::model::{list_name, now_millis, task_bucket_at, DoneEntry, PluginState, TaskEntry};
 
 /// The host rejects a publish above 200 rows; the done group only uses what the open rows leave.
 pub(crate) const ROW_CAP: usize = 200;
@@ -12,9 +12,14 @@ pub(crate) const DONE_CAP: usize = 50;
 
 pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
     let mut ordered = tasks.to_vec();
+    // One reading of the clock for the whole snapshot: rows and their order cannot disagree
+    // because a minute ticked between two comparisons.
+    let today = Local::now().date_naive();
+    let now = now_millis();
+    let bucket_of = |task: &TaskEntry| task_bucket_at(task.due_date, task.due_at, now, today);
     ordered.sort_by(|left, right| {
-        let left_bucket = task_bucket_for_due(left.due_date, left.repeat_flag);
-        let right_bucket = task_bucket_for_due(right.due_date, right.repeat_flag);
+        let left_bucket = bucket_of(left);
+        let right_bucket = bucket_of(right);
         let rank = |bucket: &str| match bucket {
             "overdue" => 0,
             "today" => 1,
@@ -31,15 +36,14 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
     });
 
     let mut sessions = Vec::new();
-    let today = Local::now().date_naive();
     for task in ordered.into_iter().take(cap) {
         let action_id = format!("complete.{}.{}", task.project_id, task.id);
         // The calendar group is its own field; `status` stays the open/completed lifecycle word
         // instead of borrowing the agent's "waiting" to mean overdue.
-        let bucket = task_bucket_for_due(task.due_date, task.repeat_flag);
-        // A repeated task's past anchor means it belongs on today, not on its anchor day.
-        // The due wording is the UI's job (in the user's language), so no detail line here.
-        let calendar_due = task.due_date.map(|due| if task.repeat_flag && due < today { today } else { due });
+        let bucket = bucket_of(&task);
+        // An overdue task keeps its own day in the calendar, repeating or not: the day shows how
+        // late the uncompleted occurrence is, while the bucket alone decides the list group.
+        let calendar_due = task.due_date;
         // The row's editor appends a day (or `clear`) to this prefix; declaring the namespace
         // instead of every day keeps the snapshot small and stable between polls.
         let due_prefix = format!("due.{}.{}.", task.project_id, task.id);

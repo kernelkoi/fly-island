@@ -18,9 +18,14 @@ export type PluginPageText = {
   addToList: (list: string) => string;
   /** The provider's default inbox list: rows from it carry no name, the UI names it. */
   inbox: string;
-  /** The detail line under a task title, composed from the day and repeat flag the plugin sends. */
+  /** The detail line under a task title, composed from the day, repeat flag and bucket the
+   *  plugin sends. A timed task can be overdue on its own day once its clock has passed. */
   repeatsToday: string;
   repeatsSince: (date: string) => string;
+  /** A repeating task whose occurrence has passed without being completed; `days` is positive. */
+  repeatsOverdue: (days: number) => string;
+  /** A timed task whose clock passed today: `overdueDays` needs at least one whole day. */
+  overdueToday: string;
   overdueDays: (days: number) => string;
   dueToday: string;
   dueOn: (date: string) => string;
@@ -163,6 +168,8 @@ export const zhCN: PluginPageText = {
   inbox: "收集箱",
   repeatsToday: "重复任务 · 今天",
   repeatsSince: (date) => `重复任务 · ${monthDayZh(date)}起`,
+  repeatsOverdue: (days) => days > 0 ? `重复任务 · 逾期 ${days} 天` : "重复任务 · 今天已逾期",
+  overdueToday: "今天已逾期",
   overdueDays: (days) => `逾期 ${days} 天`,
   dueToday: "今天到期",
   dueOn: (date) => `${monthDayZh(date)}到期`,
@@ -268,6 +275,10 @@ export const en: PluginPageText = {
   inbox: "Inbox",
   repeatsToday: "Repeats today",
   repeatsSince: (date) => `Repeats · since ${monthDayEn(date)}`,
+  repeatsOverdue: (days) => days > 0
+    ? `Repeats · ${days === 1 ? "overdue 1 day" : `overdue ${days} days`}`
+    : "Repeats · overdue today",
+  overdueToday: "Overdue today",
   overdueDays: (days) => (days === 1 ? "Overdue 1 day" : `Overdue ${days} days`),
   dueToday: "Today",
   dueOn: monthDayEn,

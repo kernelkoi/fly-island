@@ -28,6 +28,7 @@ const manifest = (id: string, name: string) => ({
 });
 const row = (id: string, title: string, due: string | null, cwd: string | null, extra = {}) =>
   ({ id, title, detail: null, kind: "task", cwd, listId: id.split(":")[0], due, repeat: false,
+    bucket: !due ? "future" : due < dayFromNow(0) ? "overdue" : due === dayFromNow(0) ? "today" : "future",
     status: "running", updatedAt: 10, action: `complete.${id}`, ...extra });
 const snapshot = {
   registry: { developerMode: true, indexUrl: "", installed: {
@@ -39,6 +40,8 @@ const snapshot = {
       // The window boundaries sit on today +6 (inside) and today +7 (outside).
       row("p1:done", "已完成的活", dayFromNow(0), "工作", { status: "completed", updatedAt: 30, action: "reopen.p1.done" }),
       row("p1:late", "逾期的活", dayFromNow(-1), "工作", { status: "waiting", updatedAt: 10 }),
+      // A timed task due earlier today: still due today by date, but overdue by its clock.
+      row("p1:timed", "今天过点的活", dayFromNow(0), "工作", { bucket: "overdue", updatedAt: 11 }),
       row("p1:today", "今天要做的活", dayFromNow(0), "工作", { updatedAt: 20 }),
       row("p2:study", "学习清单的活", dayFromNow(1), "学习", { updatedAt: 40 }),
       row("p3:life", "生活清单的活", dayFromNow(3), "生活", { updatedAt: 5 }),
@@ -117,25 +120,29 @@ try {
       "搜索收起时，日期标签在视图按钮下方、添加框上方");
 
     await pickDate(t.dateFilters.today);
-    check(titles().join("|") === "重复的活|今天要做的活|已完成的活|快捷方式",
-      "今天：留下今天到期的行、重复任务和已完成的行；无日期的块不受影响");
+    check(titles().join("|") === "今天过点的活|今天要做的活|已完成的活|快捷方式",
+      "今天：留下今天到期的行和已完成的行；过去到期的重复任务不算今天；无日期的块不受影响");
+    const timedRow = [...document.querySelectorAll(".plugin-tasks__row")]
+      .find((row) => row.querySelector(".todo-title")?.textContent === "今天过点的活")!;
+    check(timedRow.querySelector(".plugin-tasks__detail")?.textContent?.endsWith(t.overdueToday),
+      "今天的定时任务过了时刻显示已逾期，不写逾期 0 天");
     check(chipOf(t.dateFilters.today).getAttribute("aria-pressed") === "true"
       && chipOf(t.dateFilters.all).getAttribute("aria-pressed") === "false", "选中的标签换成今天");
 
     await pickDate(t.dateFilters.tomorrow);
     check(titles().join("|") === "收件箱的活|学习清单的活|快捷方式", "明天：只留明天到期的行");
     await pickDate(t.dateFilters.week);
-    check(titles().join("|") === "重复的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|第七天的活|已完成的活|快捷方式",
-      "未来7天：今天到第 7 天，第 8 天不进来");
+    check(titles().join("|") === "今天过点的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|第七天的活|已完成的活|快捷方式",
+      "未来7天：今天到第 7 天，第 8 天和已逾期的重复任务不进来");
     await pickDate(t.dateFilters.overdue);
-    check(titles().join("|") === "逾期的活|快捷方式", "逾期：只留日期已过的行，重复任务不算逾期");
+    check(titles().join("|") === "重复的活|逾期的活|今天过点的活|快捷方式", "逾期：插件标为逾期的行，包括过去到期的重复任务和今天过了时刻的定时任务");
     await pickDate(t.dateFilters.all);
-    check(titles().length === 12, "不限日期时两边插件的行都在");
+    check(titles().length === 13, "不限日期时两边插件的行都在");
 
     // The two filters are "and", and an empty window must not redirect quick add.
     await pickList("工作");
     await pickDate(t.dateFilters.today);
-    check(titles().join("|") === "今天要做的活|已完成的活|快捷方式", "清单和日期同时生效，两个条件都要满足");
+    check(titles().join("|") === "今天过点的活|今天要做的活|已完成的活|快捷方式", "清单和日期同时生效，两个条件都要满足");
     // Filters are multi-select now: reset to every list before viewing 生活 alone.
     await pickList(t.allLists);
     await pickList("生活");

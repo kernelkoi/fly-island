@@ -124,8 +124,8 @@ pub struct Session {
     /// list instead of the provider's default inbox.
     #[serde(default)]
     pub list_id: Option<String>,
-    /// A repeating task: its `due` is the anchor day, and the wording (today vs. a date)
-    /// is the UI's to say, in the user's language.
+    /// A repeating task. Its `due` is the current occurrence, not a display anchor: a past one is
+    /// overdue like any other task, and the rule only decides what the next occurrence would be.
     #[serde(default)]
     pub repeat: bool,
     /// The provider's own recurrence rule ("RRULE:…"/"ERULE:…") of a repeating task row, for an

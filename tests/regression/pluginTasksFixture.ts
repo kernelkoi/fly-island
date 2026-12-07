@@ -34,7 +34,7 @@ const session = (id: string, title: string, detail: string | null, status: strin
       : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`, `schedule.${ids}.`]
         .filter((prefix) => !(id === "p2:study" && prefix.startsWith("schedule."))
           && !(id === "inbox:quick" && /^(time|schedule)\./.test(prefix))),
-    bucket: !due ? "future" : due < dayFromNow(0) ? (repeat ? "today" : "overdue") : due === dayFromNow(0) ? "today" : "future" });
+    bucket: !due ? "future" : due < dayFromNow(0) ? "overdue" : due === dayFromNow(0) ? "today" : "future" });
 };
 // What the mock plugin answers for a row's `detail.fetch`. A CHECKLIST task describes itself in
 // `desc` and lists its steps; the inbox row has no body at all.

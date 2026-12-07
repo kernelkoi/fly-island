@@ -3,13 +3,13 @@ mod write_consistency;
 use crate::actions::{detail_payload, parse_create_action, parse_delete_action, parse_detail_action, parse_due_action, parse_id_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};
 use crate::api::all_day_due;
 use crate::model::{
-    entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_priority,
-    task_bucket_for_due, DoneEntry, PluginState, TaskEntry,
+    entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_local_due_datetime,
+    parse_priority, task_bucket_at, DoneEntry, PluginState, TaskEntry,
 };
 use crate::poll::{verified_task, Verified};
 use crate::sessions::{append_done, build_sessions, done_row, snapshot_from_memory, ROW_CAP};
 use crate::tests::write_consistency::{run_action, Server};
-use chrono::{Duration, Local, NaiveDate};
+use chrono::{Duration, Local, NaiveDate, TimeZone};
 use fly_island_plugin_sdk::json;
 use std::sync::Mutex;
 
@@ -20,6 +20,7 @@ fn open_task(id: &str, title: &str, due: Option<NaiveDate>, modified_at: i64) ->
         project_name: "计划".into(),
         title: title.into(),
         due_date: due,
+        due_at: None,
         modified_at,
         repeat_flag: false,
         repeat_rule: None,
@@ -37,6 +38,7 @@ fn done_entry(key: &str, title: &str, completed_at: i64) -> DoneEntry {
         project_name: "计划".into(),
         title: title.into(),
         due_date: None,
+        due_at: None,
         repeat_flag: false,
         repeat_rule: None,
         repeat_from: None,
@@ -59,32 +61,81 @@ fn parse_due_date_maps_same_instant_to_same_local_day() {
 }
 
 #[test]
-fn repeated_past_due_task_is_treated_as_today() {
+fn repeated_past_due_task_is_overdue_not_today() {
+    // 滴答的真实数据里 dueDate 就是当前这一次到期（不是历史锚点）：没完成的过去实例就是逾期，
+    // 重复规则只决定完成后下一次落在哪天。真实账号核对：过去的重复任务都是未完成的实例。
     let today = Local::now().date_naive();
-    let yday = (today - Duration::days(2)).to_string();
-    let due = parse_local_due_date(&format!("{yday}T00:00:00+0000")).unwrap();
-    assert_eq!(task_bucket_for_due(Some(due), true), "today");
+    let two_days_ago = today - Duration::days(2);
+    let mut repeated = open_task("t1", "重复任务", Some(two_days_ago), 1);
+    repeated.repeat_flag = true;
+    let session = &build_sessions(&[repeated], ROW_CAP)[0];
+    assert_eq!(session["bucket"], json!("overdue"));
+    assert_eq!(session["due"], two_days_ago.to_string());
+    assert_eq!(session["repeat"], json!(true));
 }
 
 #[test]
-fn task_rows_carry_the_calendar_day_and_repeat_anchors_move_to_today() {
+fn all_day_tasks_are_due_for_the_whole_day() {
+    let today = NaiveDate::from_ymd_opt(2026, 12, 7).unwrap();
+    let noon = Local.from_local_datetime(&today.and_hms_opt(12, 0, 0).unwrap()).unwrap().timestamp_millis();
+    assert_eq!(task_bucket_at(Some(today), None, noon, today), "today");
+    assert_eq!(task_bucket_at(Some(today - Duration::days(1)), None, noon, today), "overdue");
+    assert_eq!(task_bucket_at(Some(today + Duration::days(1)), None, noon, today), "future");
+    assert_eq!(task_bucket_at(None, None, noon, today), "future");
+}
+
+#[test]
+fn a_timed_task_turns_overdue_once_its_clock_passes() {
+    // 同一天的定时任务过了具体时刻就是逾期；全天任务则占满一整天。
+    let today = NaiveDate::from_ymd_opt(2026, 12, 7).unwrap();
+    let noon = Local.from_local_datetime(&today.and_hms_opt(12, 0, 0).unwrap()).unwrap().timestamp_millis();
+    assert_eq!(task_bucket_at(Some(today), Some(noon - 1), noon, today), "overdue");
+    assert_eq!(task_bucket_at(Some(today), Some(noon), noon, today), "today");
+    assert_eq!(task_bucket_at(Some(today), Some(noon + 1), noon, today), "today");
+    let yesterday = today - Duration::days(1);
+    assert_eq!(task_bucket_at(Some(yesterday), Some(noon - Duration::days(1).num_milliseconds()), noon, today), "overdue");
+    let tomorrow = today + Duration::days(1);
+    assert_eq!(task_bucket_at(Some(tomorrow), Some(noon + Duration::days(1).num_milliseconds()), noon, today), "future");
+}
+
+#[test]
+fn a_due_field_keeps_the_local_day_and_the_timed_instant() {
+    // 时间点按带时区解析成本机日期；定时任务留下时刻，全天任务没有时刻。
+    let timed = json!({"id": "t1", "title": "定时任务", "dueDate": "2026-12-06T23:30:00.000-0800", "isAllDay": false});
+    let entry = entry_from_task(&timed, "p1", "计划").unwrap();
+    let expected = parse_local_due_datetime("2026-12-06T23:30:00.000-0800").unwrap();
+    assert_eq!(entry.due_date, Some(expected.date_naive()));
+    assert_eq!(entry.due_at, Some(expected.timestamp_millis()));
+
+    let all_day = json!({"id": "t2", "title": "全天任务", "dueDate": "2026-12-06T16:00:00.000+0000", "isAllDay": true});
+    let entry = entry_from_task(&all_day, "p1", "计划").unwrap();
+    assert_eq!(entry.due_date, parse_local_due_date("2026-12-06T16:00:00.000+0000"));
+    assert_eq!(entry.due_at, None);
+
+    // 没有 isAllDay 时，带时刻的写法按定时任务处理，纯日期没有时刻。
+    let no_flag = json!({"id": "t3", "title": "没标志", "dueDate": "2026-12-07T12:00:00.000+0800"});
+    assert!(entry_from_task(&no_flag, "p1", "计划").unwrap().due_at.is_some());
+}
+
+#[test]
+fn task_rows_carry_the_calendar_day_and_repeat_metadata() {
     let today = Local::now().date_naive();
     let yesterday = today - Duration::days(1);
     let mut repeated = open_task("t1", "重复任务", Some(yesterday), 1);
     repeated.repeat_flag = true;
     let tasks = vec![repeated, open_task("t2", "逾期任务", Some(yesterday), 2)];
     let sessions = build_sessions(&tasks, ROW_CAP);
-    // 重复任务的旧锚点属于今天；普通逾期任务仍留在原日期，供日历显示逾期。
+    // 重复任务的过去到期日就是逾期实例，留在原日期，供日历显示拖欠了几天。
     let repeated = sessions.iter().find(|session| session["title"] == "重复任务").unwrap();
     let overdue = sessions.iter().find(|session| session["title"] == "逾期任务").unwrap();
-    assert_eq!(repeated["due"], today.to_string());
+    assert_eq!(repeated["due"], yesterday.to_string());
     assert_eq!(overdue["due"], yesterday.to_string());
     // 到期措辞归前端所有：插件只发 repeat 标志与原始规则，不发 detail 文案。
     assert_eq!(repeated["repeat"], json!(true));
     assert_eq!(overdue["repeat"], json!(false));
     assert_eq!(repeated["detail"], json!(null));
     // The calendar group is explicit; an open row never borrows the agent's status words.
-    assert_eq!(repeated["bucket"], json!("today"));
+    assert_eq!(repeated["bucket"], json!("overdue"));
     assert_eq!(overdue["bucket"], json!("overdue"));
     assert_eq!(repeated["status"], json!("running"));
     assert_eq!(overdue["status"], json!("running"));

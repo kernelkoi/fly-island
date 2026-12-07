@@ -52,7 +52,7 @@ try {
     check(dateChip(t.dateFilters.today).getAttribute("aria-pressed") === "false", "日期窗口默认不限");
     // Set the combination to remember: today, the 工作 list only.
     await act(async () => dateChip(t.dateFilters.today).click()); await wait();
-    check(titles().join("|") === "重复的活|今天要做的活|刚完成的活|已完成的活", "日期窗口「今天」先正常生效（重复和已完成的今天行都在）");
+    check(titles().join("|") === "今天要做的活|刚完成的活|已完成的活", "日期窗口「今天」先正常生效（今天到期的行都在，逾期的重复任务不在）");
     await act(async () => block().querySelector<HTMLButtonElement>(".plugin-tasks__list")!.click()); await wait();
     await act(async () => listItem("工作").click()); await wait();
     // A list pick keeps the menu open; Escape closes it without touching the picks.

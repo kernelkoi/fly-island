@@ -68,14 +68,15 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
   const selectedMark = marksEnabled ? calendarMarkOn(selected, t.notebook.calendarMarks) : null;
   const openSelected = selectedItems.filter((item) => !item.completed).length;
   // Today's finished rows show up struck through, but the numbers stay about work left: how many
-  // are late, due today, and hidden from the calendar because they have no date at all.
+  // are late, due today, and hidden from the calendar because they have no date at all. The
+  // plugin's bucket knows a timed task's clock; the day is the fallback for an old snapshot.
   const counts = useMemo(() => {
     const counts = { overdue: 0, today: 0, undated: 0 };
     for (const session of sessions) {
       if (session.status === "completed") continue;
       const due = session.due?.slice(0, 10);
       if (!due) counts.undated += 1;
-      else if (due < today) counts.overdue += 1;
+      else if (session.bucket === "overdue" || (session.bucket == null && due < today)) counts.overdue += 1;
       else if (due === today) counts.today += 1;
     }
     return counts;

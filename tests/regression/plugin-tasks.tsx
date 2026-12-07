@@ -33,9 +33,11 @@ try {
     const rows = [...document.querySelectorAll(".plugin-tasks__row")];
     const titles = () => [...document.querySelectorAll(".plugin-tasks__row .todo-title")].map((title) => title.textContent);
     check(rows.length === 9, "只有启用的、发布会话的插件出任务行（空会话且无状态的插件整块不显示）");
-    check(titles().join("|") === "逾期的活|重复的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|刚完成的活|已完成的活|上次拉到的活",
+    check(titles().join("|") === "重复的活|逾期的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|刚完成的活|已完成的活|上次拉到的活",
       "未完成任务在上，已完成分组在列表底部，组内最近完成的在上");
-    check(rows[0].querySelector(".plugin-tasks__detail")?.textContent === `工作 · ${t.overdueDays(1)}`, "详情行显示清单和到期信息");
+    check(rows[0].querySelector(".plugin-tasks__detail")?.textContent === `重复 · ${t.repeatsOverdue(1)}`,
+      "过去到期的重复任务显示逾期，而不是今天");
+    check(rows[1].querySelector(".plugin-tasks__detail")?.textContent === `工作 · ${t.overdueDays(1)}`, "详情行显示清单和到期信息");
     check(!rows.some((row) => row.querySelector(".plugin-tasks__detail")?.textContent?.includes("进行中")), "任务行不显示 Agent 的状态词");
     check(rows[0].classList.contains("todo-item"), "任务行使用待办页的行样式");
     check(!document.querySelector(".plugin-tasks .plugin-icon"), "插件页不再显示插件标志");
@@ -214,8 +216,8 @@ try {
       "收集箱行用前端文案命名清单和到期");
     const loopRow = [...document.querySelectorAll(".plugin-tasks__row")]
       .find((row) => row.querySelector(".todo-title")?.textContent === "重复的活")!;
-    check(loopRow.querySelector(".plugin-tasks__detail")?.textContent === `重复 · ${t.repeatsToday}`,
-      "重复任务行不显示逾期而是今天的重复文案");
+    check(loopRow.querySelector(".plugin-tasks__detail")?.textContent === `重复 · ${t.repeatsOverdue(1)}`,
+      "重复任务的过去到期日显示逾期，而不是今天的重复文案");
     // A rejected quick add keeps the text and shows the host's error as-is.
     const failAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
     await act(async () => {
@@ -358,24 +360,25 @@ try {
       await act(async () => option.click()); await wait();
     };
     await pickSort(t.sortModes.updated.label);
-    check(titles().slice(0, 6).join("|") === "逾期的活|重复的活|收件箱的活|学习清单的活|今天要做的活|生活清单的活",
+    check(titles().slice(0, 6).join("|") === "重复的活|逾期的活|收件箱的活|学习清单的活|今天要做的活|生活清单的活",
       "最近改动把刚改的放前面，逾期仍在最前");
     await pickSort(t.sortModes.list.label);
     // List names collate differently per language, so assert the order is sorted rather than a fixed string.
     const listNameOf: Record<string, string> = { "今天要做的活": "工作", "学习清单的活": "学习",
       "生活清单的活": "生活", "重复的活": "重复", "收件箱的活": t.inbox };
-    const shownLists = titles().slice(1, 6)
+    const overdueRows = titles().slice(0, 2);
+    const shownLists = titles().slice(2, 6)
       .map((title) => (title ? listNameOf[title] : undefined))
       .filter((name): name is string => Boolean(name));
-    check(titles()[0] === "逾期的活" && shownLists.length === 5
+    check(overdueRows.includes("逾期的活") && overdueRows.includes("重复的活") && shownLists.length === 4
       && shownLists.every((name, index) => index === 0 || shownLists[index - 1].localeCompare(name, locale) <= 0),
-      "按清单排序先按清单名再按到期");
+      "按清单排序先按清单名再按到期，逾期组恒置顶");
     // These rows carry no priority, so the priority mode falls back to the due order.
     await pickSort(t.sortModes.priority.label);
-    check(titles().slice(0, 6).join("|") === "逾期的活|重复的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活", "没有优先级时按优先级排序仍按到期日");
+    check(titles().slice(0, 6).join("|") === "重复的活|逾期的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活", "没有优先级时按优先级排序仍按到期日");
     await pickSort(t.sortModes.due.label);
     // 已完成的活 was deleted from the popup during the detail checks, so it no longer lines up here.
-    check(titles().join("|") === "逾期的活|重复的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|刚完成的活|上次拉到的活",
+    check(titles().join("|") === "重复的活|逾期的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|刚完成的活|上次拉到的活",
       "切回按到期日恢复默认顺序（不含已删除的行）");
     // One list in view means grouping by list would reorder nothing, so the option is not offered.
     await pickList("工作");

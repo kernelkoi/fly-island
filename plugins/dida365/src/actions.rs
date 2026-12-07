@@ -4,7 +4,7 @@ use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::sync::Mutex;
 use crate::api::{complete_task, create_task, delete_task, fetch_projects, fetch_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
-use crate::model::{detail_due_time, detail_is_current, entry_from_task, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
+use crate::model::{detail_due_time, detail_is_current, entry_from_task, local_due_millis, now_millis, pretty_task_title, DoneEntry, PluginState, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// `create.<YYYY-MM-DD>.<title>`: the title may contain dots, so split only after the date.
@@ -343,11 +343,14 @@ pub(crate) fn handle(
         state.detail.remove(&key);
         if let Some(entry) = state.last_open.get_mut(&key) {
             entry.due_date = date;
+            // The due-day editor always writes an all-day task, so no clock decides its group.
+            entry.due_at = None;
             entry.modified_at = now_millis();
             state.verify_misses.remove(&key);
             publish(snapshot_from_memory(&state));
         } else if let Some(entry) = state.done.iter_mut().find(|entry| entry.key == key) {
             entry.due_date = date;
+            entry.due_at = None;
             publish(snapshot_from_memory(&state));
         }
         return Ok(json!(true));
@@ -361,6 +364,7 @@ pub(crate) fn handle(
         state.detail.remove(&key);
         if let Some(entry) = state.last_open.get_mut(&key) {
             entry.due_date = Some(date);
+            entry.due_at = time.and_then(|time| local_due_millis(date, time));
             entry.modified_at = now_millis();
             state.verify_misses.remove(&key);
             publish(snapshot_from_memory(&state));
@@ -377,6 +381,7 @@ pub(crate) fn handle(
         if let Some(entry) = state.last_open.get_mut(&key) {
             let (from, rule) = edit.repeat;
             entry.due_date = Some(edit.date);
+            entry.due_at = edit.time.and_then(|time| local_due_millis(edit.date, time));
             entry.repeat_flag = true;
             entry.repeat_rule = Some(rule.to_owned());
             entry.repeat_from = Some(from.to_owned());
@@ -450,6 +455,7 @@ pub(crate) fn handle(
                 project_name: entry.project_name,
                 title: entry.title,
                 due_date: entry.due_date,
+                due_at: entry.due_at,
                 modified_at,
                 repeat_flag: entry.repeat_flag,
                 repeat_rule: entry.repeat_rule,

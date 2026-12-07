@@ -1,6 +1,6 @@
 // Task rows as the plugin remembers them, and the provider fields they come from.
 
-use chrono::{DateTime, Local, NaiveDate, TimeZone};
+use chrono::{DateTime, Local, NaiveDate, NaiveTime, TimeZone};
 use fly_island_plugin_sdk::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -12,6 +12,9 @@ pub(crate) struct TaskEntry {
     pub(crate) project_name: String,
     pub(crate) title: String,
     pub(crate) due_date: Option<NaiveDate>,
+    /// The instant a timed task comes due; `None` for an all-day task or no due date at all.
+    /// The day alone cannot tell a 09:00 task from a 23:00 one, so the list groups by this.
+    pub(crate) due_at: Option<i64>,
     pub(crate) modified_at: i64,
     pub(crate) repeat_flag: bool,
     /// The provider's own recurrence rule string ("RRULE:…"/"ERULE:…"); `None` when the task
@@ -38,6 +41,7 @@ pub(crate) struct DoneEntry {
     pub(crate) project_name: String,
     pub(crate) title: String,
     pub(crate) due_date: Option<NaiveDate>,
+    pub(crate) due_at: Option<i64>,
     pub(crate) repeat_flag: bool,
     /// Kept so undoing the completion restores a row the repeat editor already understands.
     pub(crate) repeat_rule: Option<String>,
@@ -55,6 +59,7 @@ impl DoneEntry {
             project_name: task.project_name.clone(),
             title: task.title.clone(),
             due_date: task.due_date,
+            due_at: task.due_at,
             repeat_flag: task.repeat_flag,
             repeat_rule: task.repeat_rule.clone(),
             repeat_from: task.repeat_from.clone(),
@@ -185,7 +190,7 @@ pub(crate) fn parse_epoch_millis(value: &Value) -> Option<i64> {
     None
 }
 
-fn parse_local_due_datetime(raw: &str) -> Option<DateTime<Local>> {
+pub(crate) fn parse_local_due_datetime(raw: &str) -> Option<DateTime<Local>> {
     DateTime::parse_from_rfc3339(raw)
         .or_else(|_| DateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S%.f%z"))
         .or_else(|_| DateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S%z"))
@@ -200,6 +205,24 @@ pub(crate) fn parse_local_due_date(raw: &str) -> Option<NaiveDate> {
         .or_else(|| parse_local_due_datetime(raw).map(|dt| dt.date_naive()))
 }
 
+/// A due field as the two readings the list needs: the local calendar day, and the instant a timed
+/// task comes due. An all-day task owns its whole day, so it has no clock to compare; without the
+/// provider's `isAllDay` flag a timestamp is timed.
+fn parse_due_field(raw: &str, all_day: Option<bool>) -> Option<(NaiveDate, Option<i64>)> {
+    let raw = raw.trim();
+    if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+        return Some((date, None));
+    }
+    let at = parse_local_due_datetime(raw)?;
+    let timed = !all_day.unwrap_or(false);
+    Some((at.date_naive(), timed.then(|| at.timestamp_millis())))
+}
+
+/// The instant of a local wall-clock day and time, for rows updated in memory after a write.
+pub(crate) fn local_due_millis(date: NaiveDate, time: NaiveTime) -> Option<i64> {
+    Local.from_local_datetime(&date.and_time(time)).single().map(|dt| dt.timestamp_millis())
+}
+
 pub(crate) fn detail_due_time(task: &Value) -> Option<String> {
     let due = task["dueDate"].as_str()?.trim();
     match task["isAllDay"].as_bool() {
@@ -210,17 +233,17 @@ pub(crate) fn detail_due_time(task: &Value) -> Option<String> {
     }
 }
 
-pub(crate) fn task_bucket_for_due(due_date: Option<NaiveDate>, repeat_flag: bool) -> &'static str {
+/// The row's calendar group. A timed task turns overdue the moment its clock passes, even on the
+/// same day; an all-day task is due for its whole day. Recurrence does not change the group: an
+/// uncompleted occurrence in the past is overdue, and the rule only describes the next one. (The
+/// provider has no separate "anchor" field — `dueDate` is the occurrence itself, verified against
+/// the real account: every past-due repeating task had simply not been completed.)
+pub(crate) fn task_bucket_at(due_date: Option<NaiveDate>, due_at: Option<i64>, now_millis: i64, today: NaiveDate) -> &'static str {
     let Some(due) = due_date else {
         return "future";
     };
-    let today = Local::now().date_naive();
-    if due < today {
-        if repeat_flag {
-            "today"
-        } else {
-            "overdue"
-        }
+    if due_at.is_some_and(|at| at < now_millis) || due < today {
+        "overdue"
     } else if due == today {
         "today"
     } else {
@@ -281,9 +304,11 @@ pub(crate) fn entry_from_task(task: &Value, project_id: &str, project_name: &str
     if title.trim().is_empty() {
         return None;
     }
-    let due_date = task["dueDate"].as_str().and_then(parse_local_due_date).or_else(|| {
-        task["startDate"].as_str().and_then(parse_local_due_date)
+    let all_day = task["isAllDay"].as_bool();
+    let due = task["dueDate"].as_str().and_then(|raw| parse_due_field(raw, all_day)).or_else(|| {
+        task["startDate"].as_str().and_then(|raw| parse_due_field(raw, all_day))
     });
+    let (due_date, due_at) = due.map_or((None, None), |(date, at)| (Some(date), at));
     let modified_at = parse_epoch_millis(&task["modifiedTime"])
         .or_else(|| parse_epoch_millis(&task["createdTime"]))
         .unwrap_or_else(now_millis);
@@ -299,6 +324,7 @@ pub(crate) fn entry_from_task(task: &Value, project_id: &str, project_name: &str
         project_name: project_name.to_owned(),
         title,
         due_date,
+        due_at,
         modified_at,
         repeat_flag: parse_repeat_flag(task),
         repeat_rule: parse_repeat_rule(task),

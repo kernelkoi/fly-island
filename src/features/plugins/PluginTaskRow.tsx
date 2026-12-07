@@ -14,14 +14,20 @@ import { pluginFailureDetail } from "./errors";
 import type { PluginFocusController } from "./pluginFocus";
 import "../todos/TodoListItem.css";
 
-/** The due wording of a task row. The plugin sends only the day and a repeat flag; saying them in
- *  the user's language is this side's job, so a plugin never ships localized detail text. */
+/** The due wording of a task row. The plugin sends only the day, repeat flag and bucket; saying
+ *  them in the user's language is this side's job, so a plugin never ships localized detail text. */
 function dueDetail(session: PluginSession, t: PluginPageText, todayMillis: number) {
-  const { due, repeat } = session;
+  const { due } = session;
   if (!due) return null;
   const days = Math.round((Date.parse(due) - todayMillis) / 86_400_000);
-  // A repeat task's due date is only the anchor: a past one means it is due today, not overdue.
-  if (repeat) return days <= 0 ? t.repeatsToday : t.repeatsSince(due);
+  // The plugin's bucket is the authority on overdue: it also knows a timed task's clock, which
+  // the row's day cannot carry. Older snapshots without a bucket fall back to the day alone.
+  const overdue = session.bucket === "overdue" || (session.bucket == null && days < 0);
+  if (overdue) {
+    if (session.repeat === true) return t.repeatsOverdue(-days);
+    return days < 0 ? t.overdueDays(-days) : t.overdueToday;
+  }
+  if (session.repeat === true) return days <= 0 ? t.repeatsToday : t.repeatsSince(due);
   if (days < 0) return t.overdueDays(-days);
   if (days === 0) return t.dueToday;
   return t.dueOn(due);

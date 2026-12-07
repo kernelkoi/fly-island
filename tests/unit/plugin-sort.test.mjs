@@ -23,7 +23,8 @@ test("due keeps overdue on top, then due day, then undated, then agent rows", ()
     task("repeat", "Repeat", "2026-11-17", 9, { repeat: true }),
     task("late", "Late", "2026-11-17", 1),
   ];
-  assert.equal(ids(sort(rows, "due")), "late,repeat,today,same-new,same-old,nodue,agent");
+  // A repeating row's past occurrence is overdue too; same day, the newer edit reads first.
+  assert.equal(ids(sort(rows, "due")), "repeat,late,today,same-new,same-old,nodue,agent");
 });
 
 test("the plugin's bucket ranks overdue, and a row without one falls back to its day", () => {

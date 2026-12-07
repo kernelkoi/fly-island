@@ -21,7 +21,7 @@ export function sortModesFor(listCount: number) {
  *  tasks — the same frame in every mode, so switching the mode never hides overdue work. The
  *  plugin says a row is overdue with `bucket`, and the day is the fallback for an old row. */
 const overdue = (session: PluginSession, today: string) =>
-  session.bucket === "overdue" || (session.bucket == null && session.due != null && session.due < today && !session.repeat);
+  session.bucket === "overdue" || (session.bucket == null && session.due != null && session.due < today);
 const rankOf = (session: PluginSession, today: string) => {
   if (overdue(session, today)) return 0;
   if (session.kind !== "task") return 3;

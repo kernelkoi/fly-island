@@ -19,33 +19,26 @@ export function shiftDay(today: string, offset: number) {
 }
 
 /**
- * The day a row is worked on. A repeating task's due date is only its anchor: an anchor in the
- * past is worked today, the same rule the row's wording and the sort order already follow.
- */
-function workDay(due: string, repeat: boolean, today: string) {
-  return repeat && due < today ? today : due;
-}
-
-/**
  * Whether a row falls in the chosen window. `week` is the coming seven days, today included, so
  * it covers `today` and `tomorrow`. Undated rows and agent sessions have no day to place them,
- * so they only pass `all` (the same way they stay out of the calendar). Overdue is judged by the
- * date and excludes repeating rows, whose past anchor is today.
+ * so they only pass `all` (the same way they stay out of the calendar). Overdue is the plugin's
+ * own group: a repeating task's past due day is an uncompleted occurrence like any other, so it
+ * is overdue too; a timed task already past its clock is overdue on the same day and still
+ * matches `today` by its date. Old snapshots without a bucket fall back to the day.
  */
 export function matchesDateFilter(session: PluginSession, filter: PluginDateFilter, today: string): boolean {
   if (filter === "all") return true;
   const { due } = session;
   if (!due) return false;
   if (filter === "overdue") return session.bucket === "overdue"
-    || (session.bucket == null && due < today && !session.repeat);
-  const day = workDay(due, session.repeat === true, today);
+    || (session.bucket == null && due < today);
   switch (filter) {
     case "today":
-      return day === today;
+      return due === today;
     case "tomorrow":
-      return day === shiftDay(today, 1);
+      return due === shiftDay(today, 1);
     case "week":
-      return day >= today && day <= shiftDay(today, 6);
+      return due >= today && due <= shiftDay(today, 6);
     default:
       return false;
   }
