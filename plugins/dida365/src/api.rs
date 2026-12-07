@@ -175,14 +175,17 @@ pub(crate) fn reopen_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Res
 
 /// Quick add goes to the inbox unless a list id is supplied. `priority` is the provider's own
 /// scale (0 none, 1 low, 3 medium, 5 high); 0 is sent as-is rather than omitted, so the field's
-/// meaning stays one number.
-pub(crate) fn create_task(api: &Api<'_>, date: NaiveDate, title: &str, project_id: Option<&str>, priority: i64) -> Result<Option<Value>, String> {
+/// meaning stays one number. A `None` date creates the task without a due date: both date fields
+/// are omitted, since an all-day task cannot exist without a day.
+pub(crate) fn create_task(api: &Api<'_>, date: Option<NaiveDate>, title: &str, project_id: Option<&str>, priority: i64) -> Result<Option<Value>, String> {
     let mut body = json!({
         "title": title,
-        "dueDate": all_day_due(date),
-        "isAllDay": true,
         "priority": priority,
     });
+    if let Some(date) = date {
+        body["dueDate"] = json!(all_day_due(date));
+        body["isAllDay"] = json!(true);
+    }
     if let Some(project_id) = project_id {
         body["projectId"] = json!(project_id);
     }

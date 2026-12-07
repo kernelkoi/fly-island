@@ -141,6 +141,11 @@ pub(crate) fn snapshot_from_memory(state: &PluginState) -> Value {
     if state.host_task_actions_v2 {
         snapshot["composerPriority"] = json!(true);
     }
+    // Only a host that advertised the v3 handshake accepts this: its composer may then submit
+    // `create.none.` for a task the user left undated.
+    if state.host_task_actions_v3 {
+        snapshot["composerUndated"] = json!(true);
+    }
     // Only a host that advertised support accepts this field; it keeps those lists' last shown
     // rows when this process has none (after a restart). Sorted, so the payload is stable.
     if state.host_failed_lists && !state.failed_lists.is_empty() {

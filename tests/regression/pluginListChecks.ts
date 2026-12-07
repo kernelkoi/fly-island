@@ -1,7 +1,7 @@
 // The list filter's button and multi-select menu checks (R28), split out of plugin-tasks.tsx to
 // keep that page under the 400-line cap. The mock answers live in pluginTasksFixture.ts.
 import type { PluginPageText } from "../../src/i18n/sections/plugins";
-import { setComposerPriority } from "./pluginTasksFixture.ts";
+import { setComposerPriority, setComposerUndated } from "./pluginTasksFixture.ts";
 
 type Check = (condition: unknown, label: string) => void;
 
@@ -87,7 +87,7 @@ export async function verifyListMenu(
   };
   const filterAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
   await typeAndEnter(filterAdd, "整理周报");
-  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.p:0.list:p2.整理周报`), "筛选清单后添加目标跟随该清单");
+  check(ran.includes("dida365/create.none.p:0.list:p2.整理周报"), "筛选清单后添加目标跟随该清单，默认无日期");
   // The calendar's quick add follows the same list filter as the rows.
   await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="calendar"]')!.click()); await wait();
   const calendarAdd = document.querySelector<HTMLInputElement>(".plugin-quick-add--calendar input");
@@ -96,17 +96,20 @@ export async function verifyListMenu(
   await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="today"]')!.click()); await wait();
   await pickList(t.allLists);
   check(ctx.titles().length === 9, "回到全部后恢复所有行");
-  // A legacy composer without `composerPriority` still gets the R35 flag menu and the old
-  // format: the plugin that predates the v2 handshake reads `p:` and `list:` in that order.
+  // A legacy composer that predates both handshakes still gets the R35 flag menu and the old
+  // format: it reads `p:` and `list:` in that order and cannot take an undated day, so the box
+  // sends today again.
   await setComposerPriority(false);
+  await setComposerUndated(false);
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-tasks__add .plugin-quick-add__priority-button")!.click());
   await wait();
   await act(async () => [...document.querySelectorAll<HTMLElement>(".plugin-quick-add__priority-menu .plugin-sort-menu__item")]
     .find((button) => button.querySelector(".plugin-sort-menu__label")?.textContent === t.priorities.low)!.click());
   await wait();
   await typeAndEnter(document.querySelector<HTMLInputElement>(".plugin-tasks__add input"), "旧版插件的活");
-  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.p:1.旧版插件的活`), "旧插件仍收到带档位的原格式快添动作");
+  check(ran.includes(`dida365/create.${ctx.dayFromNow(0)}.p:1.旧版插件的活`), "旧插件仍收到带档位的原格式快添动作，并回落到今天");
   await setComposerPriority(true);
+  await setComposerUndated(true);
   await act(async () => document.querySelector<HTMLInputElement>(".plugin-tasks__add input")!.dispatchEvent(new Event("input", { bubbles: true })));
   await wait();
   return pickList;

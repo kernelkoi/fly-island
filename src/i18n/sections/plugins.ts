@@ -49,6 +49,10 @@ export type PluginPageText = {
   legendUndated: (total: number) => string;
   /** The quick-add input's placeholder and accessible name, e.g. "Add task · Today". */
   addTaskFor: (day: string) => string;
+  /** The quick-add input's placeholder when the new task has no day: "Add task". */
+  addTask: string;
+  /** The quick-add's date button before a day is picked: the task is saved without a due date. */
+  noDate: string;
   /** The quick-add rejection when the title is over the shared 200-character cap. */
   titleTooLong: string;
   /** The quick-add's priority picker: the flag button's name, naming the level in force. */
@@ -200,6 +204,8 @@ export const zhCN: PluginPageText = {
   legendToday: "今天",
   legendUndated: (total) => `无日期 ${total} 不显示`,
   addTaskFor: (day) => `添加待办 · ${day}`,
+  addTask: "添加待办",
+  noDate: "无日期",
   titleTooLong: "标题最多 200 字",
   pickPriority: (level) => `新任务优先级：${level}`,
   markComplete: (title) => `完成：${title}`,
@@ -322,6 +328,8 @@ export const en: PluginPageText = {
   legendToday: "Today",
   legendUndated: (total) => `No date ${total} hidden`,
   addTaskFor: (day) => `Add task · ${day}`,
+  addTask: "Add task",
+  noDate: "No date",
   titleTooLong: "Title can be at most 200 characters",
   pickPriority: (level) => `New task priority: ${level}`,
   markComplete: (title) => `Complete: ${title}`,

@@ -111,6 +111,10 @@ When initialization settings include `_host-task-lists: true`, a plugin may publ
 
 If initialization settings include `_host-task-actions-v2: true`, a plugin may publish `composerPriority: true` alongside `composer: true`, and `removedTaskIds` with up to 200 unique, nonempty task row IDs. A composer with priority receives `create.<date>.p:<0|1|3|5>.list:<list ID|inbox>.<title>`. The rest of the action is the literal title. Removed IDs are consumed when merging the snapshot and excluded from failed-list carryover. Older peers retain the original format.
 
+若宿主在初始化设置中提供 `_host-task-actions-v3: true`，支持无到期日的插件可以在 `publish` 顶层发布 `composerUndated: true`（同时保留 `composer: true`）。发布后，待办视图的快速添加默认不带日期，用户点日期选到某一天才发送日期；用户没有选日期时，动作的日期段是 `none`，例如 `create.none.p:<0|1|3|5>.list:<清单 ID|inbox>.<标题>`。插件收到 `none` 时创建没有到期日的任务，请求里省略 `dueDate` 与 `isAllDay`，其余字段照旧。旧宿主没有该保留键，会因未知字段拒绝整次 publish，所以插件只在看到键时发布 `composerUndated`；没有该声明的快添仍按上面 v2 的格式发送具体日期。
+
+If initialization settings include `_host-task-actions-v3: true`, a plugin that can create a task without a due date may publish top-level `composerUndated: true` alongside `composer: true`. Its quick add then starts undated: a date is sent only after the user picks one, and an untouched box sends `none` in the day segment, for example `create.none.p:<0|1|3|5>.list:<list ID|inbox>.<title>`. On `none` the plugin creates the task without a due date, omitting `dueDate` and `isAllDay` from the request. Older hosts lack the reserved key and reject the whole publish on unknown fields, so publish `composerUndated` only when the key is present; a composer without it keeps sending a concrete date in the v2 format.
+
 ### Quota：最多 32 条 / Up to 32 entries
 
 | 字段 / Field | 类型 / Type | 语义 / Meaning |

@@ -12,11 +12,15 @@ use crate::sessions::{snapshot_from_memory, DONE_CAP};
 /// names a list from the published session's `listId`; an optional `p:<1|3|5>` segment between
 /// them carries the priority. The priority segment is optional and validated strictly: a `0`
 /// is the "none" the form sends by default, anything beyond 1/3/5 rejects the action like any
-/// other malformed create.
-pub(crate) fn parse_create_action(action_id: &str) -> Option<(NaiveDate, Option<&str>, i64, &str)> {
+/// other malformed create. The date segment may instead be `none`, which creates the task with
+/// no due date; that form is only published after the host advertised the v3 handshake.
+pub(crate) fn parse_create_action(action_id: &str) -> Option<(Option<NaiveDate>, Option<&str>, i64, &str)> {
     let payload = action_id.strip_prefix("create.")?;
     let (date, rest) = payload.split_once('.')?;
-    let date = NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    let date = match date {
+        "none" => None,
+        _ => Some(NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?),
+    };
     let (priority, rest) = match rest.strip_prefix("p:") {
         Some(level) => {
             let (level, rest) = level.split_once('.')?;

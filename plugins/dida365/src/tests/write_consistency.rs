@@ -336,6 +336,24 @@ fn quick_add_sends_the_priority_and_shows_it_even_when_the_reply_omits_it() {
 }
 
 #[test]
+fn quick_add_without_a_date_sends_no_due_fields() {
+    let server = Server::new(|request| Some(match request {
+        "POST /task" => ("201 Created", r#"{"id":"undated","projectId":"inbox","title":"没日期的活","status":0,"priority":0}"#),
+        _ => ("503 Unavailable", ""),
+    }));
+    let state = Mutex::new(PluginState::default());
+    let (result, published) = run_action("create.none.p:0.list:inbox.没日期的活", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    // No `dueDate` and no `isAllDay`: an undated task has neither, and the provider must not
+    // fill in a default day of its own.
+    let body = &server.bodies()[0];
+    assert!(!body.contains("dueDate") && !body.contains("isAllDay"), "{body}");
+    let published = published.expect("published snapshot");
+    assert_eq!(published["sessions"][0]["title"], "没日期的活");
+    assert_eq!(published["sessions"][0]["due"], json!(null));
+}
+
+#[test]
 fn quick_add_confirms_even_with_no_usable_post_body() {
     for (status, body) in [
         ("204 No Content", ""),

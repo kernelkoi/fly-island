@@ -18,6 +18,8 @@ export function TodoDatePicker({
   ariaLabel,
   allowPast = false,
   popoverPlacement = "absolute",
+  nullLabel,
+  exactDate = false,
 }: {
   /** Chosen day (YYYY-MM-DD), or null for the list's own day. */
   value: string | null;
@@ -29,6 +31,10 @@ export function TodoDatePicker({
   /** Overrides the accessible name; the default is the pick-date wording plus the visible label. */
   ariaLabel?: string;
   allowPast?: boolean;
+  /** Replaces the default "Today" when no day is chosen, for a form where null means undated. */
+  nullLabel?: string;
+  /** Hands every pick back unchanged, so "clear" is the only way to reach null (an undated form). */
+  exactDate?: boolean;
   /** "fixed" anchors the month to the island shape, for a row inside a scrolling list. */
   popoverPlacement?: "absolute" | "fixed";
 }) {
@@ -40,7 +46,7 @@ export function TodoDatePicker({
   const id = useId();
   const showing = open && !disabled;
   const isLater = value !== null && value > today;
-  const displayLabel = label ? label(value) : !isLater
+  const displayLabel = label ? label(value) : value === null && nullLabel ? nullLabel : !isLater
     ? t.notebook.dateToday
     : value === addDays(today, 1)
       ? t.notebook.dateTomorrow
@@ -82,7 +88,7 @@ export function TodoDatePicker({
       onSelect={onChange}
       onClose={close}
       allowPast={allowPast}
-      chooseDate={allowPast ? taskDueDateChoice : undefined}
+      chooseDate={allowPast || exactDate ? taskDueDateChoice : undefined}
       fixed={popoverPlacement === "fixed"}
       anchorRef={wrapperRef}
       popoverRef={popoverRef}

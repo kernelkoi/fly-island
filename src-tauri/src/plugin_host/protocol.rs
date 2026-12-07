@@ -21,6 +21,10 @@ pub struct Contributions {
     pub composer: bool,
     #[serde(default, rename = "composerPriority", skip_serializing_if = "is_false")]
     pub composer_priority: bool,
+    /// The plugin accepts `create.none.<title>`: a new task with no due date. Only sent to a
+    /// host that advertised `_host-task-actions-v3`; older hosts reject the field.
+    #[serde(default, rename = "composerUndated", skip_serializing_if = "is_false")]
+    pub composer_undated: bool,
     /// The rows are the last successful snapshot: the refresh that produced them failed, so
     /// the UI shows them with a failure note instead of mistaking them for fresh.
     #[serde(default)]
@@ -248,7 +252,8 @@ pub fn parse_publish(line: &str, manifest: &Manifest) -> Result<Option<Contribut
         || c.task_list_actions.len() > 3
         || c.task_list_actions.iter().any(|value| !prefix(value))
         || !unique(c.task_list_actions.iter().map(String::as_str).collect())
-        || (c.composer_priority && !c.composer) {
+        || (c.composer_priority && !c.composer)
+        || (c.composer_undated && !c.composer) {
         return Err("Invalid contribution fields".into());
     }
     if let Some(panel) = &c.panel {

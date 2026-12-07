@@ -13,6 +13,9 @@ import "./PluginQuickAdd.css";
 /** Title cap in characters; the plugin enforces the same count, so reject before sending. */
 const TITLE_LIMIT = 200;
 
+/** The day segment of a create action for a task the user left undated. */
+const UNDATED = "none";
+
 /** The provider's number for each level, as the `p:` segment of a create action. */
 const PRIORITY_NUMBERS: Record<PluginPriority, 0 | 1 | 3 | 5> = {
   none: 0,
@@ -26,11 +29,11 @@ export type PluginQuickAddTarget = { id: string | null; name: string };
 /**
  * One-line quick add for a plugin that published `composer: true`, in the todo page's own form
  * shape. The action carries the chosen day, priority and title; the plugin creates the row and
- * republishes. A fixed day (the calendar's selected date) wins over the picker, and without
- * either the day is resolved at submit, so a window left open overnight does not add to the
- * previous day.
+ * republishes. A fixed day (the calendar's selected date) wins over the picker. A list view starts
+ * undated when the plugin accepts the `none` day; an older plugin cannot, so its box still sends
+ * today, resolved at submit so a window left open overnight does not add to the previous day.
  */
-export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false, explicitMetadata = false, allowDate, allowPriority }: {
+export function PluginQuickAdd({ pluginId, date, target, placeholder, className = "", disabled = false, explicitMetadata = false, undated = false, allowDate, allowPriority }: {
   pluginId: string;
   date?: string;
   target: PluginQuickAddTarget;
@@ -40,6 +43,8 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
   disabled?: boolean;
   /** The peer supports the v2 handshake and needs both metadata segments explicit. */
   explicitMetadata?: boolean;
+  /** The peer announced the undated form: a list view starts with no due date. */
+  undated?: boolean;
   allowDate: boolean;
   allowPriority: boolean;
 }) {
@@ -63,14 +68,16 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
       setError(t.titleTooLong);
       return;
     }
-    const day = date ?? (picksDate ? chosenDate : null) ?? getLocalDateString();
+    const picked = date ?? (picksDate ? chosenDate : null);
+    // An undated pick only means "no due date" to a peer that said so; an older one still gets today.
+    const day = picked ?? (undated ? UNDATED : getLocalDateString());
     const selectedPriority = allowPriority ? priority : "none";
     const listPrefix = target.id && target.id !== "inbox" ? `list:${target.id}.` : "";
     // An explicit `p:` and `list:` pair keeps a title starting with either prefix unambiguous.
     // Legacy peers still receive the R35 form with the optional `p:` segment.
     const number = PRIORITY_NUMBERS[selectedPriority];
     const legacyPriority = number === 0 ? "" : `p:${number}.`;
-    const metadata = explicitMetadata
+    const metadata = explicitMetadata || undated
       ? `p:${number}.list:${target.id ?? "inbox"}.`
       : `${legacyPriority}${listPrefix}`;
     setAdding(true);
@@ -79,6 +86,8 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
       await runPluginAction(pluginId, `create.${day}.${metadata}${title}`);
       setDraft("");
       setPriority("none");
+      // Every new task starts undated again; an old pick would silently schedule the next one.
+      if (undated) setChosenDate(null);
     } catch (actionError) {
       // Keep the draft; an unconfirmed submission needs checking before it is retried.
       setError(pluginFailureDetail(actionError, t) ?? String(actionError));
@@ -116,7 +125,8 @@ export function PluginQuickAdd({ pluginId, date, target, placeholder, className 
         {picksDate && (
           // Fixed like the rows' editors: the plugin page scrolls, and its own overflow would clip
           // the month opened from the calendar's bottom row.
-          <TodoDatePicker value={chosenDate} today={today} disabled={busy} onChange={setChosenDate} popoverPlacement="fixed" />
+          <TodoDatePicker value={chosenDate} today={today} disabled={busy} onChange={setChosenDate}
+            popoverPlacement="fixed" nullLabel={undated ? t.noDate : undefined} exactDate={undated} />
         )}
         {allowPriority && <PluginQuickAddPriority value={priority} disabled={busy} onChange={setPriority} />}
       </form>

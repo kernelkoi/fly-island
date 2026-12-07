@@ -166,6 +166,8 @@ pub(crate) struct PluginState {
     /// the reserved settings key on every poll and action; older hosts never send it.
     pub(crate) host_failed_lists: bool,
     pub(crate) host_task_actions_v2: bool,
+    /// The connected host accepts `create.none.<title>`: a new task with no due date.
+    pub(crate) host_task_actions_v3: bool,
     /// The provider's task lists, empty ones included. Sorted by id so a publish is stable.
     pub(crate) lists: Vec<ProjectList>,
     /// The connected host accepts `taskLists` and list management actions.

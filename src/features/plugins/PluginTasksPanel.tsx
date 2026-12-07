@@ -37,7 +37,7 @@ const NO_PRIORITIES: PluginPriority[] = [];
 const VIEWS: TodoView[] = ["today", "calendar"];
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
-function PluginBlock({ id, name, quota, composer, composerPriority, sessions, stale, configured, available, taskLists, taskListActions }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[] }) {
+function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[] }) {
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const t = useTranslation();
@@ -266,7 +266,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
             // The calendar follows the list filter so quick add lands in it too; the date chips
             // belong to the list — the month grid is already a view of every day.
             <PluginCalendar pluginId={id} sessions={inList} composer={composer && controls.quickAdd} composerPriority={composerPriority}
-              addTarget={addTarget} available={available} allowQuickAddPriority={controls.quickAddPriority}
+              composerUndated={composerUndated} addTarget={addTarget} available={available} allowQuickAddPriority={controls.quickAddPriority}
               allowSchedule={controls.schedule} onOpenDetail={controls.details ? openDetail : undefined} />
           ) : (
             <>
@@ -278,9 +278,10 @@ function PluginBlock({ id, name, quota, composer, composerPriority, sessions, st
                     pluginId={id}
                     target={addTarget}
                     explicitMetadata={composerPriority}
+                    undated={composerUndated}
                     allowDate={controls.quickAddDate}
                     allowPriority={controls.quickAddPriority}
-                    placeholder={t.plugins.addTaskFor(t.notebook.dayToday)}
+                    placeholder={composerUndated ? t.plugins.addTask : t.plugins.addTaskFor(t.notebook.dayToday)}
                     disabled={!available}
                   />
                 </div>
@@ -355,7 +356,7 @@ export function PluginTasksPanel(): ReactNode {
       if (!live || (live.status !== "running" && !recovering && !booting)) return [];
       const hasContent = live.sessions.length > 0 || live.quota.length > 0 || live.composer === true || (live.taskLists?.length ?? 0) > 0;
       if (!hasContent && (!live.stale || booting) && live.settingsConfigured !== false) return [];
-      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions }];
+      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, composerUndated: live.composerUndated === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions }];
     });
   return (
     <PluginTooltips>

@@ -48,12 +48,25 @@ export async function verifyTaskControls(check: (condition: unknown, label: stri
       "关闭专注和日程会结束计时，卸载任务行的编辑控件");
     check(query(".todo-check"), "完成勾选仍保留");
 
+    // A peer that announced the undated form gets `none` until the user picks a day; picking
+    // today from the month's footer is the only way back to a dated create.
+    const datePicker = query<HTMLButtonElement>(".plugin-quick-add__form .todo-date-picker__button");
+    check(datePicker.textContent === t.noDate, "无日期插件的新建按钮默认显示「无日期」");
+    await click(".plugin-quick-add__form .todo-date-picker__button");
+    await act(async () => document.querySelector<HTMLButtonElement>(".todo-date-popover__footer button")!.click());
+    check(query(".plugin-quick-add__form .todo-date-picker__button").textContent !== t.noDate, "从月份页脚选今天后按钮显示日期");
+    const datedForm = query<HTMLFormElement>(".plugin-quick-add__form");
+    await changeInput(datedForm.querySelector("input")!, "选了今天");
+    await act(async () => datedForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:0.list:inbox.选了今天`), "选过今天后按选中日期提交");
+    check(query(".plugin-quick-add__form .todo-date-picker__button").textContent === t.noDate, "提交成功后日期复位为无日期");
+
     await switchControls(false, "quickAddDate", "quickAddPriority");
     const form = query<HTMLFormElement>(".plugin-quick-add__form");
     check(!form.matches(".todo-form--dated, .plugin-quick-add__form--priority") && !form.querySelector("button"), "快添可以只保留输入框");
     await changeInput(form.querySelector("input")!, "极简快添");
     await act(async () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:0.list:inbox.极简快添`), "极简快添按今天、无优先级、收集箱提交");
+    check(ran.includes("dida365/create.none.p:0.list:inbox.极简快添"), "极简快添默认无日期、无优先级、收集箱提交");
 
     await click('[data-view="calendar"]');
     check(query(".plugin-calendar") && !query(".todo-day-row__title--button, .plugin-schedule-edit, .plugin-quick-add__priority-button"),

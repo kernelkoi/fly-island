@@ -168,10 +168,15 @@ fn sessions_stop_at_the_hosts_two_hundred_row_cap() {
 #[test]
 fn create_action_keeps_dots_in_the_title_and_rejects_bad_dates() {
     let (date, project_id, priority, title) = parse_create_action("create.2026-11-17.买牛奶.两瓶").unwrap();
-    assert_eq!(date, NaiveDate::from_ymd_opt(2026, 11, 17).unwrap());
+    assert_eq!(date, Some(NaiveDate::from_ymd_opt(2026, 11, 17).unwrap()));
     assert_eq!(project_id, None);
     assert_eq!(priority, 0);
     assert_eq!(title, "买牛奶.两瓶");
+    // `none` is the undated form the v3 composer sends: the task keeps no due date at all.
+    assert_eq!(parse_create_action("create.none.p:0.list:inbox.没日期的活"),
+        Some((None, None, 0, "没日期的活")));
+    assert_eq!(parse_create_action("create.none.p:3.list:p2.没日期.带点"),
+        Some((None, Some("p2"), 3, "没日期.带点")));
     let (_, project_id, priority, title) = parse_create_action("create.2026-11-17.list:p1.写周报.下午").unwrap();
     assert_eq!(project_id, Some("p1"));
     assert_eq!(priority, 0);
@@ -187,8 +192,7 @@ fn create_action_keeps_dots_in_the_title_and_rejects_bad_dates() {
     assert_eq!(parse_create_action("create.2026-11-17.p:0.list:inbox.p:5.周报"),
         Some((date, None, 0, "p:5.周报")));
     assert_eq!(parse_create_action("create.2026-11-17.p:0.list:inbox.list:p2.周报"),
-        Some((date, None, 0, "list:p2.周报")));
-    // The form's "none" is an explicit zero; only 1/3/5 (and 0) are the provider's levels.
+        Some((date, None, 0, "list:p2.周报")));    // The form's "none" is an explicit zero; only 1/3/5 (and 0) are the provider's levels.
     assert_eq!(parse_create_action("create.2026-11-17.p:0.无档位的活").map(|(_, _, priority, _)| priority), Some(0));
     for bad in [
         "create.2026-11-17.p:2.非法档位",
@@ -198,6 +202,9 @@ fn create_action_keeps_dots_in_the_title_and_rejects_bad_dates() {
         "create.2026-11-17.list:.bad",
         "create.2026-13-17.bad",
         "create.2026-11-17.",
+        "create.none",
+        "create.none.",
+        "create.None.大小写不对",
     ] {
         assert_eq!(parse_create_action(bad), None, "{bad}");
     }

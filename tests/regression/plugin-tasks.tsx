@@ -166,7 +166,7 @@ try {
       "没有任务但声明 composer 的插件也显示添加框");
     check(!document.querySelector('[aria-label="emptyTodo"] .plugin-quick-add__priority-button'),
       "旧 composer 插件没有优先级控件");
-    check(listAdd?.placeholder === t.addTaskFor(dayToday), "待办视图也有快速添加输入框");
+    check(listAdd?.placeholder === t.addTask, "待办视图也有快速添加输入框");
     check(getComputedStyle(document.querySelector(".plugin-tasks__add")!).position !== "sticky",
       "快速添加不再固定在页面底部，不遮挡任务行");
     await act(async () => {
@@ -178,7 +178,7 @@ try {
       listAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:0.list:inbox.写周报`), "待办页回车把标题和今天交给插件");
+    check(ran.includes("dida365/create.none.p:0.list:inbox.写周报"), "待办页回车把标题交给插件，默认不带日期");
     check(listAdd?.value === "", "待办页添加成功后清空输入框");
     // The list view's box has the same picker; a picked level rides the action there too.
     const listPriorityButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__add .plugin-quick-add__priority-button")!;
@@ -196,7 +196,7 @@ try {
       listAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:1.list:inbox.低优先级快添`), "待办页快添动作带选中的低优先级段");
+    check(ran.includes("dida365/create.none.p:1.list:inbox.低优先级快添"), "待办页快添动作带选中的低优先级段");
     check(listPriorityButton.getAttribute("aria-label") === t.pickPriority(t.priorities.none)
       && !listPriorityButton.classList.contains("plugin-quick-add__priority-button--set"), "待办页添加成功后档位复位");
     // The list filter's button and multi-select menu: the checks (and the pickList helper the
@@ -229,7 +229,7 @@ try {
       failAdd!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     await wait();
-    check(ran.includes(`dida365/create.${dayFromNow(0)}.p:0.list:inbox.失败添加`), "失败的动作也送到了插件");
+    check(ran.includes("dida365/create.none.p:0.list:inbox.失败添加"), "失败的动作也送到了插件");
     check(failAdd?.value === "失败添加", "添加失败后输入保留");
     check(document.querySelector(".plugin-tasks__add .plugin-quick-add__error")?.textContent === "TickTick create failed with status 500",
       "添加失败在输入框下显示行内错误");

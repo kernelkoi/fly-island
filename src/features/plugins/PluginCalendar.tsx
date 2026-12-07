@@ -18,12 +18,13 @@ import "../todos/calendar-marks/calendar-marks.css";
 type CalendarItem = CalendarTodo & { session: PluginSession };
 
 /** The month beside the chosen day's tasks, using the todo page's own calendar parts. */
-export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions, composer, composerPriority, addTarget, available, allowQuickAddPriority, allowSchedule, onOpenDetail }: {
+export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions, composer, composerPriority, composerUndated, addTarget, available, allowQuickAddPriority, allowSchedule, onOpenDetail }: {
   pluginId: string;
   sessions: PluginSession[];
   /** Whether the plugin accepts `create.<day>.<title>` actions for new tasks. */
   composer: boolean;
   composerPriority: boolean;
+  composerUndated: boolean;
   addTarget: PluginQuickAddTarget;
   /** False while the worker is restarting: the box stays, but sends nothing until it is back. */
   available: boolean;
@@ -198,7 +199,9 @@ export const PluginCalendar = memo(function PluginCalendar({ pluginId, sessions,
               pluginId={pluginId}
               date={selected}
               target={addTarget}
+              // The day is always fixed here, so the undated handshake only affects the metadata form.
               explicitMetadata={composerPriority}
+              undated={composerUndated}
               allowDate={false}
               allowPriority={allowQuickAddPriority}
               placeholder={t.plugins.addTaskFor(dayHeading(selected, today, t.notebook))}

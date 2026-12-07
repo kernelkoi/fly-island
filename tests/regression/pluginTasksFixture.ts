@@ -65,6 +65,7 @@ const live = {
     notifications: [],
     composer: true,
     composerPriority: true,
+    composerUndated: true,
   },
   silent: { status: "running", quota: [], sessions: [], notifications: [] },
   emptyTodo: { status: "running", quota: [], sessions: [], notifications: [], composer: true },
@@ -94,6 +95,13 @@ export const setComposerPriority = async (supported: boolean) => {
   const liveData = live.dida365 as { composerPriority?: boolean };
   if (supported) liveData.composerPriority = true;
   else delete liveData.composerPriority;
+  await refreshPlugins();
+};
+/** The v3 handshake: only a peer that asked for it may be sent `create.none.`. */
+export const setComposerUndated = async (supported: boolean) => {
+  const liveData = live.dida365 as { composerUndated?: boolean };
+  if (supported) liveData.composerUndated = true;
+  else delete liveData.composerUndated;
   await refreshPlugins();
 };
 /** Move the plugin through a supervisor restart, as the host would publish it. */

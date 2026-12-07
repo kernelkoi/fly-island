@@ -125,6 +125,8 @@ impl Host {
         // will carry their last confirmed rows itself. Not a user setting and never persisted.
         settings["_host-failed-task-lists"] = json!(true);
         settings["_host-task-actions-v2"] = json!(true);
+        // Reserved host capability: a new task may be created without a due date (`create.none.`).
+        settings["_host-task-actions-v3"] = json!(true);
         // Reserved host capability: the plugin may publish the task lists themselves (including
         // empty ones) and the action namespaces that create, rename and delete them.
         settings["_host-task-lists"] = json!(true);
