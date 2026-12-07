@@ -1,23 +1,30 @@
 import type { PluginsSnapshot } from "./api.ts";
 import { DEFAULT_PLUGIN_ISLAND_SLOT, type PluginIslandSlot } from "./island-slot/storage.ts";
+import { matchesDateFilter } from "./pluginDateFilter.ts";
+import { matchesPriorityFilter } from "./pluginPriority.ts";
 
 const DIDA365 = "dida365";
 
 /**
  * The dida365 (TickTick) collapsed-island slot's count: the open task rows the plugin published,
- * limited to the chosen list when the slot has one. Null while the plugin is switched off, the
- * slot is hidden in settings, or nothing is open — the slot then takes no room, like the mail
- * badge without a preview. The snapshot holds at most 200 rows, so the count is what the island's
- * plugin page shows, not the provider's total.
+ * narrowed by the slot's list, date window and priority levels the same way the task page filters
+ * its rows. "Today" counts tasks due today only; an overdue task is its own window, as on the task
+ * page. Null while the plugin is switched off, the slot is hidden in settings, or nothing is open
+ * — the slot then takes no room, like the mail badge without a preview. The snapshot holds at most
+ * 200 rows, so the count is what the island's plugin page shows, not the provider's total.
  */
 export function dida365OpenCount(
   snapshot: PluginsSnapshot,
+  today: string,
   slot: PluginIslandSlot = DEFAULT_PLUGIN_ISLAND_SLOT,
 ): number | null {
   if (!snapshot.registry.installed[DIDA365]?.enabled) return null;
   if (!slot.show) return null;
   const open = (snapshot.live[DIDA365]?.sessions ?? []).filter((row) =>
-    row.status !== "completed" && (slot.listId === null || row.listId === slot.listId)).length;
+    row.status !== "completed"
+    && (slot.listId === null || row.listId === slot.listId)
+    && matchesDateFilter(row, slot.dateFilter, today)
+    && matchesPriorityFilter(row, slot.priorities)).length;
   return open > 0 ? open : null;
 }
 

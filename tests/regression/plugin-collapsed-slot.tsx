@@ -37,8 +37,9 @@ const manifest = {
     permissions: ["network", "quota", "sessions"], contributes: ["sessions"], settings: [], actions: [] },
   enabled: true, directory: "plugins/dida365", development: true, settings: {},
 };
-const task = (id: string, title: string, status: "running" | "completed", listId = "p1", cwd = "工作") => ({
-  id, title, detail: null, kind: "task", due: dayFromNow(0), listId,
+const task = (id: string, title: string, status: "running" | "completed", listId = "p1", cwd = "工作",
+  due = dayFromNow(0), priority = 0) => ({
+  id, title, detail: null, kind: "task", due, listId, priority,
   repeat: false, cwd, status, updatedAt: 20, action: `complete.${id}`,
 });
 // The mock's published rows; the checks change them between the rounds.
@@ -135,6 +136,23 @@ try {
   await settle();
   check(slotText() === "1", `只统计所选清单的未完成数（${slotText()}）`);
   check(slot()?.getAttribute("title") === "生活", `悬停提示所选清单名（${slot()?.getAttribute("title")}）`);
+  // The date and priority filters stack with the list; "today" keeps only today's tasks.
+  rows = [
+    task("p1:a", "今天的高优先", "running", "p1", "工作", dayFromNow(0), 5),
+    task("p1:b", "明天的高优先", "running", "p1", "工作", dayFromNow(1), 5),
+    task("p1:c", "明天的低优先", "running", "p1", "工作", dayFromNow(1), 1),
+    task("p2:a", "今天的高优先", "running", "p2", "生活", dayFromNow(0), 5),
+  ];
+  localStorage.setItem(slotKey, JSON.stringify({ dida365: { listId: "p1", listName: "工作", dateFilter: "today", priorities: ["high"] } }));
+  window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
+  await act(async () => { await refreshPlugins(); });
+  await settle();
+  check(slotText() === "1", `日期和优先级与清单叠加（${slotText()}）`);
+  localStorage.setItem(slotKey, JSON.stringify({ dida365: { listId: "p1", listName: "工作", dateFilter: "tomorrow", priorities: [] } }));
+  window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
+  await act(async () => { await refreshPlugins(); });
+  await settle();
+  check(slotText() === "2", `明天的窗口只算明天的任务（${slotText()}）`);
   // The slot's own switch hides it without switching the plugin off.
   localStorage.setItem(slotKey, JSON.stringify({ dida365: { show: false, listId: "p2", listName: "生活" } }));
   window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));

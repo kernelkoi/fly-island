@@ -7,8 +7,12 @@ import {
 
 export type { PluginIslandSlot } from "./island-slot/storage.ts";
 
+const samePriorities = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length && left.every((level, index) => level === right[index]);
+
 const same = (left: PluginIslandSlot, right: PluginIslandSlot) =>
-  left.show === right.show && left.listId === right.listId && left.listName === right.listName;
+  left.show === right.show && left.listId === right.listId && left.listName === right.listName
+  && left.dateFilter === right.dateFilter && samePriorities(left.priorities, right.priorities);
 
 function createStore(pluginId: string) {
   let current = loadPluginIslandSlot(pluginId);

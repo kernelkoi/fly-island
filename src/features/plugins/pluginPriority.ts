@@ -32,6 +32,6 @@ export const PLUGIN_PRIORITIES: Exclude<PluginPriority, "none">[] = ["high", "me
 export const PLUGIN_PRIORITY_FILTERS: PluginPriority[] = ["high", "medium", "low", "none"];
 
 /** A session passes an empty filter unfiltered; otherwise its level must be one of the picked. */
-export function matchesPriorityFilter(session: PluginSession, levels: PluginPriority[]): boolean {
+export function matchesPriorityFilter(session: PluginSession, levels: readonly PluginPriority[]): boolean {
   return levels.length === 0 || levels.includes(pluginPriority(session));
 }
