@@ -26,8 +26,8 @@ export type IslandText = {
   collapsedLyricsLabel: string;
   calendar: string;
   shelfCount: (count: number) => string;
-  /** The TickTick (dida365) slot: its open-task count, and what clicking it opens. */
-  dida365Slot: (count: number) => string;
+  /** The TickTick (dida365) slot: its open-task count (of the chosen list, when there is one), and what clicking it opens. */
+  dida365Slot: (count: number, list?: string | null) => string;
   layoutEditor: string;
 };
 
@@ -56,7 +56,9 @@ export const zhCN: IslandText = {
   collapsedLyricsLabel: "歌词",
   calendar: "日历",
   shelfCount: (count) => `文件中转里有 ${count} 个文件`,
-  dida365Slot: (count) => `滴答清单还有 ${count} 个未完成，点击打开插件页`,
+  dida365Slot: (count, list) => list
+    ? `滴答清单「${list}」还有 ${count} 个未完成，点击打开插件页`
+    : `滴答清单还有 ${count} 个未完成，点击打开插件页`,
   layoutEditor: "布局编辑",
 };
 
@@ -85,6 +87,8 @@ export const en: IslandText = {
   collapsedLyricsLabel: "Lyrics",
   calendar: "Calendar",
   shelfCount: (count) => (count === 1 ? "1 file on the shelf" : `${count} files on the shelf`),
-  dida365Slot: (count) => (count === 1 ? "1 TickTick task left, open the plugin page" : `${count} TickTick tasks left, open the plugin page`),
+  dida365Slot: (count, list) => list
+    ? (count === 1 ? `1 TickTick task left in ${list}, open the plugin page` : `${count} TickTick tasks left in ${list}, open the plugin page`)
+    : (count === 1 ? "1 TickTick task left, open the plugin page" : `${count} TickTick tasks left, open the plugin page`),
   layoutEditor: "Layout editor",
 };

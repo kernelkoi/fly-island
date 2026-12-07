@@ -153,7 +153,7 @@ export function IslandCollapsedBar({
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
   const offWork = useWorkCountdownSettings();
-  const dida365Count = useDida365Slot();
+  const dida365 = useDida365Slot();
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
   const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock")
@@ -233,7 +233,7 @@ export function IslandCollapsedBar({
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
     // The plugin's own open-task count; null while nothing is open, so the slot takes no room.
-    dida365: dida365Count !== null && !preview && !quotaAlert && !batteryAlert && <Dida365CollapsedSlot count={dida365Count} onOpen={() => onOpenPage("plugins")} />,
+    dida365: dida365 !== null && !preview && !quotaAlert && !batteryAlert && <Dida365CollapsedSlot count={dida365.count} listName={dida365.listName} onOpen={() => onOpenPage("plugins")} />,
     todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
       <button type="button" className="island__todo-icon"
         aria-label={todoBadge.count === 0 ? t.island.allTodosDone : t.island.pendingTodos(todoBadge.count)} onClick={() => onOpenPage("todo")}>

@@ -296,7 +296,9 @@ const es: Translations = {
     collapsedLyricsLabel: "Letras",
     calendar: "Calendario",
     shelfCount: (count) => (count === 1 ? "1 archivo en el estante" : `Archivos ${count} en el estante`),
-    dida365Slot: (count) => (count === 1 ? "Queda 1 tarea de TickTick, abre la página del complemento" : `Quedan ${count} tareas de TickTick, abre la página del complemento`),
+    dida365Slot: (count, list) => list
+      ? (count === 1 ? `Queda 1 tarea de TickTick en ${list}, abre la página del complemento` : `Quedan ${count} tareas de TickTick en ${list}, abre la página del complemento`)
+      : (count === 1 ? "Queda 1 tarea de TickTick, abre la página del complemento" : `Quedan ${count} tareas de TickTick, abre la página del complemento`),
     layoutEditor: "editor de diseño",
   },
   battery: {
@@ -1336,6 +1338,14 @@ const es: Translations = {
           quickAdd: "Añadir tareas rápidamente", quickAddDate: "Elegir fecha", quickAddPriority: "Elegir prioridad",
           details: "Detalles de la tarea", editBody: "Editar descripción", schedule: "Editar programación", focus: "Concentración", deleteTask: "Eliminar tarea",
         },
+      },
+      islandSlot: {
+        title: "Icono en la isla",
+        show: "Mostrar las tareas pendientes en la isla recogida",
+        description: "Al desactivarlo, la isla recogida deja de mostrar el icono de TickTick; la página de tareas dentro de la isla no cambia.",
+        list: "Qué lista contar",
+        allLists: "Todas las listas",
+        hint: "Cuenta solo las tareas pendientes de la lista elegida. Las listas vienen de la última sincronización, así que las que no tienen tareas no aparecen.",
       },
       openGuideFailed: "No se pudo abrir la guía. Por favor inténtalo de nuevo.",
       empty: "Aún no hay complementos",

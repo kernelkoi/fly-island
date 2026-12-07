@@ -88,14 +88,19 @@ export type MarketPluginId = NativePluginId | PackagedMarketId;
  * an entry here a plugin the catalog does not know follows the manifest's contributes.
  */
 export const EXTERNAL_PLUGIN_PLACEMENTS: readonly {
-  id: string; settings: PluginSettingsPlacement; taskControls?: boolean;
+  id: string; settings: PluginSettingsPlacement; taskControls?: boolean; islandSlot?: boolean;
 }[] = [
   // TickTick is a task list beside the island's own todos, not an AI Agent feature.
-  { id: "dida365", settings: { placement: "standalone" }, taskControls: true },
+  { id: "dida365", settings: { placement: "standalone" }, taskControls: true, islandSlot: true },
 ];
 
 export function hasPluginTaskControlPreferences(pluginId: string): boolean {
   return EXTERNAL_PLUGIN_PLACEMENTS.some((plugin) => plugin.id === pluginId && plugin.taskControls === true);
+}
+
+/** The plugin's collapsed-island slot has its own switch and list scope on its settings page. */
+export function hasPluginIslandSlotPreferences(pluginId: string): boolean {
+  return EXTERNAL_PLUGIN_PLACEMENTS.some((plugin) => plugin.id === pluginId && plugin.islandSlot === true);
 }
 
 const approvedPackages = new Set(marketPackageIds);

@@ -138,7 +138,7 @@ export function SettingsPanel({
         {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} onOpenConnect={() => setCategory("agentConnect")} />}
         {entry === "agentConnect" && <AgentConnectSettingsPage />}
         {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} />}
-        {pluginPage && <PluginPageGroups page={pluginPage.category} />}
+        {pluginPage && <PluginPageGroups page={pluginPage.category} onPreview={() => onPreview("collapsed")} />}
         {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings} />}
         {entry === "about" && <AboutSettingsPage />}
       </>

@@ -296,7 +296,9 @@ const ja: Translations = {
     collapsedLyricsLabel: "歌詞",
     calendar: "カレンダー",
     shelfCount: (count) => (count === 1 ? "棚にファイルが 1 つあります" : `シェルフ上の ${count} ファイル`),
-    dida365Slot: (count) => `TickTick のタスクがあと ${count} 件、プラグインページを開く`,
+    dida365Slot: (count, list) => list
+      ? `TickTick の「${list}」に未完了タスクがあと ${count} 件、プラグインページを開く`
+      : `TickTick のタスクがあと ${count} 件、プラグインページを開く`,
     layoutEditor: "レイアウトエディター",
   },
   battery: {
@@ -1336,6 +1338,14 @@ const ja: Translations = {
           quickAdd: "タスクをすばやく追加", quickAddDate: "日付を選択", quickAddPriority: "優先度を選択",
           details: "タスクの詳細", editBody: "本文を編集", schedule: "スケジュールを編集", focus: "集中", deleteTask: "タスクを削除",
         },
+      },
+      islandSlot: {
+        title: "アイランドのアイコン",
+        show: "折りたたんだアイランドに未完了数を表示",
+        description: "オフにすると、折りたたんだアイランドに TickTick のアイコンが表示されなくなります。アイランドを開いたときのタスクページは変わりません。",
+        list: "集計するリスト",
+        allLists: "すべてのリスト",
+        hint: "選んだリストの未完了タスクだけを数えます。リストは最新の同期に基づくため、タスクがないリストは表示されません。",
       },
       openGuideFailed: "ガイドを開けませんでした。もう一度試してください。",
       empty: "まだプラグインがありません",

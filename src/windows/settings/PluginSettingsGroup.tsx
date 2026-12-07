@@ -8,11 +8,12 @@ import { PluginSettingRow } from "../../features/plugins/PluginSettingRow";
 import { runPluginAction, setPluginSetting, type InstalledPlugin, type PluginManifest } from "../../features/plugins/api";
 import { pluginFailureCode, pluginFailureDetail } from "../../features/plugins/errors";
 import { visiblePluginSettings } from "../../features/plugins/pluginSettings";
-import { hasPluginTaskControlPreferences, type NativePluginId } from "../../features/plugins/native/catalog";
+import { hasPluginIslandSlotPreferences, hasPluginTaskControlPreferences, type NativePluginId } from "../../features/plugins/native/catalog";
 import { pluginsOnPage, type PlacedPlugin, type PluginPageCategory } from "../../features/plugins/placement.ts";
 import { refreshPlugins, usePlugins } from "../../features/plugins/usePlugins";
 import { usePlacedPlugins, usePluginName } from "../../features/plugins/usePlacedPlugins";
 import { useLocale, useTranslation } from "../../i18n";
+import { PluginIslandSlotSettings } from "./PluginIslandSlotSettings";
 import { PluginTaskControlsSettings } from "./PluginTaskControlsSettings";
 import "./PluginSettingsGroup.css";
 
@@ -54,7 +55,7 @@ function PluginPermissions({ permissions }: { permissions: string[] }) {
  * action buttons that belong on this page, then its version, state and permissions. A standalone
  * page leads with the plugin's identity and keeps its actions apart from its settings.
  */
-export function ExternalPluginGroup({ plugin, external, page }: { plugin: PlacedPlugin; external: InstalledPlugin; page: PluginPageCategory }) {
+export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plugin: PlacedPlugin; external: InstalledPlugin; page: PluginPageCategory; onPreview?: () => void }) {
   const t = useTranslation().settings.plugins;
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
@@ -92,6 +93,7 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
     <SettingsLinkButton disabled={busy} ariaLabel={action.label[pluginLocale]}
       onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true, "actions", t.actionDone); }}>{t.runAction}</SettingsLinkButton>} />);
   const taskControls = home && hasPluginTaskControlPreferences(plugin.id) && <PluginTaskControlsSettings pluginId={plugin.id} />;
+  const islandSlot = home && hasPluginIslandSlotPreferences(plugin.id) && <PluginIslandSlotSettings pluginId={plugin.id} onPreview={onPreview} />;
   // The page title already names a standalone plugin, so it opens with the plugin's identity
   // instead of repeating the name, and its actions sit in a card of their own.
   if (plugin.standalone) return <>
@@ -99,6 +101,7 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
     {settingsRows.length > 0 && <SettingsGroup footer={feedbackNode("settings")}>{settingsRows}</SettingsGroup>}
     {actionRows.length > 0 && <SettingsGroup title={t.actions} footer={feedbackNode("actions")}>{actionRows}</SettingsGroup>}
     {taskControls}
+    {islandSlot}
     {manifest.permissions.length > 0 && <PluginPermissions permissions={manifest.permissions} />}
   </>;
   return <>
@@ -113,6 +116,7 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
       </SettingsRow>}
     </SettingsGroup>
     {taskControls}
+    {islandSlot}
   </>;
 }
 
@@ -120,12 +124,13 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
  * The groups of the plugins that declared this page, in catalog order and after the page's own
  * groups. Built-in plugins have no manifest, so the page that hosts them draws their group.
  */
-export function PluginPageGroups({ page, renderNative }: {
+export function PluginPageGroups({ page, renderNative, onPreview }: {
   page: PluginPageCategory;
   renderNative?: (id: NativePluginId) => ReactNode;
+  onPreview?: () => void;
 }) {
   const placed = usePlacedPlugins();
   return <>{pluginsOnPage(placed, page).map((plugin) => plugin.external
-    ? <ExternalPluginGroup key={plugin.id} plugin={plugin} external={plugin.external} page={page} />
+    ? <ExternalPluginGroup key={plugin.id} plugin={plugin} external={plugin.external} page={page} onPreview={onPreview} />
     : <Fragment key={plugin.id}>{renderNative?.(plugin.native)}</Fragment>)}</>;
 }

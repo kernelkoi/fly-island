@@ -296,7 +296,9 @@ const ko: Translations = {
     collapsedLyricsLabel: "가사",
     calendar: "달력",
     shelfCount: (count) => (count === 1 ? "선반에 파일 1개" : `선반에 있는 ${count} 파일`),
-    dida365Slot: (count) => `TickTick 작업 ${count}개 남음, 플러그인 페이지 열기`,
+    dida365Slot: (count, list) => list
+      ? `TickTick「${list}」작업 ${count}개 남음, 플러그인 페이지 열기`
+      : `TickTick 작업 ${count}개 남음, 플러그인 페이지 열기`,
     layoutEditor: "레이아웃 편집기",
   },
   battery: {
@@ -1336,6 +1338,14 @@ const ko: Translations = {
           quickAdd: "작업 빠르게 추가", quickAddDate: "날짜 선택", quickAddPriority: "우선순위 선택",
           details: "작업 세부 정보", editBody: "본문 편집", schedule: "일정 편집", focus: "집중", deleteTask: "작업 삭제",
         },
+      },
+      islandSlot: {
+        title: "섬 아이콘",
+        show: "접힌 섬에 미완료 작업 수 표시",
+        description: "끄면 접힌 섬에 TickTick 아이콘이 더 이상 표시되지 않습니다. 섬 안의 작업 페이지는 그대로입니다.",
+        list: "집계할 목록",
+        allLists: "모든 목록",
+        hint: "선택한 목록의 미완료 작업만 집계합니다. 목록은 최근 동기화 기준이라 작업이 없는 목록은 표시되지 않습니다.",
       },
       openGuideFailed: "가이드를 열 수 없습니다. 다시 시도해 주세요.",
       empty: "아직 플러그인이 없습니다",

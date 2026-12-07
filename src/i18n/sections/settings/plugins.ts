@@ -9,6 +9,7 @@ export type SettingsPluginsText = {
   clockWeather: ClockWeatherText;
   centeredClock: CenteredClockText;
   taskControls: { title: string; hint: string; labels: Record<PluginTaskControl, string> };
+  islandSlot: { title: string; show: string; description: string; list: string; allLists: string; hint: string };
   empty: string; installed: string; available: string; install: string; update: string;
   uninstall: string; enabled: string; permissions: string; retry: string; save: string;
   developer: string; developerMode: string; develop: string; unavailable: string; index: string; directory: string; load: string; secret: string;
@@ -47,6 +48,14 @@ export const zhCN: SettingsPluginsText = {
       quickAdd: "快速添加任务", quickAddDate: "选择日期", quickAddPriority: "选择优先级",
       details: "任务详情", editBody: "编辑正文", schedule: "编辑日程", focus: "专注", deleteTask: "删除任务",
     },
+  },
+  islandSlot: {
+    title: "岛上图标",
+    show: "在收起的岛上显示未完成数",
+    description: "关闭后收起岛不再显示滴答清单图标；展开岛上的任务页不受影响。",
+    list: "统计哪个清单",
+    allLists: "全部清单",
+    hint: "只统计所选清单的未完成任务。清单来自最近一次同步，还没有任务的清单不会列出。",
   },
   openGuideFailed: "没能打开开发规范，请再试一次。",
   empty: "暂无插件", installed: "已安装", available: "可安装", install: "安装", update: "更新",
@@ -124,6 +133,14 @@ export const en: SettingsPluginsText = {
       quickAdd: "Quick add", quickAddDate: "Choose a date", quickAddPriority: "Choose a priority",
       details: "Task details", editBody: "Edit task description", schedule: "Edit schedule", focus: "Focus", deleteTask: "Delete tasks",
     },
+  },
+  islandSlot: {
+    title: "Island icon",
+    show: "Show the open-task count on the collapsed island",
+    description: "When off, the collapsed island no longer shows the TickTick icon; the task page inside the island stays as it is.",
+    list: "Count which list",
+    allLists: "All lists",
+    hint: "Counts only the chosen list’s open tasks. Lists come from the latest sync, so lists without tasks are not offered.",
   },
   openGuideFailed: "Could not open the guide. Please try again.",
   empty: "No plugins yet", installed: "Installed", available: "Available", install: "Install", update: "Update",

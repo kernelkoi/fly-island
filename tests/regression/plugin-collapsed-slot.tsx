@@ -37,9 +37,9 @@ const manifest = {
     permissions: ["network", "quota", "sessions"], contributes: ["sessions"], settings: [], actions: [] },
   enabled: true, directory: "plugins/dida365", development: true, settings: {},
 };
-const task = (id: string, title: string, status: "running" | "completed") => ({
-  id, title, detail: null, kind: "task", due: dayFromNow(0), listId: "p1",
-  repeat: false, cwd: "工作", status, updatedAt: 20, action: `complete.${id}`,
+const task = (id: string, title: string, status: "running" | "completed", listId = "p1", cwd = "工作") => ({
+  id, title, detail: null, kind: "task", due: dayFromNow(0), listId,
+  repeat: false, cwd, status, updatedAt: 20, action: `complete.${id}`,
 });
 // The mock's published rows; the checks change them between the rounds.
 let rows = [task("p1:a", "今天要做的活", "running"), task("p1:b", "另一条活", "running"), task("p1:c", "做完的活", "completed")];
@@ -126,6 +126,21 @@ try {
   await act(async () => { await refreshPlugins(); });
   await settle();
   check(slot() === null, "没有未完成任务时不占位");
+  // A chosen list counts only that list's open rows, and the slot names it.
+  const slotKey = "fly-island-plugin-island-slot";
+  rows = [task("p1:a", "工作一", "running"), task("p2:a", "生活一", "running", "p2", "生活"), task("p2:b", "生活二", "completed", "p2", "生活")];
+  localStorage.setItem(slotKey, JSON.stringify({ dida365: { listId: "p2", listName: "生活" } }));
+  window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
+  await act(async () => { await refreshPlugins(); });
+  await settle();
+  check(slotText() === "1", `只统计所选清单的未完成数（${slotText()}）`);
+  check(slot()?.getAttribute("title") === "生活", `悬停提示所选清单名（${slot()?.getAttribute("title")}）`);
+  // The slot's own switch hides it without switching the plugin off.
+  localStorage.setItem(slotKey, JSON.stringify({ dida365: { show: false, listId: "p2", listName: "生活" } }));
+  window.dispatchEvent(new StorageEvent("storage", { key: slotKey }));
+  await act(async () => { await refreshPlugins(); });
+  await settle();
+  check(slot() === null, "关闭开关后岛上不再显示图标");
   results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`;
   results.dataset.result = "passed";
 } catch (error) {
