@@ -40,6 +40,7 @@ export type MessagesText = {
   expand: (label: string) => string;
   openPreview: (text: string, source: string) => string;
   noticeOpen: (source: string) => string;
+  noticeDismiss: (source: string) => string;
   noticeReader: (sender: string) => string;
   /** `office`: the name of an office client (DingTalk…) with a new reminder, if any. */
   badge: (count: number, wechat: boolean, office?: string | null) => string;
@@ -89,6 +90,7 @@ export const zhCN: MessagesText = {
   expand: (label) => `${label}，点击展开`,
   openPreview: (text, source) => `${text}，点击打开${source}`,
   noticeOpen: (source) => `打开${source}`,
+  noticeDismiss: (source) => `关闭${source}消息预览`,
   noticeReader: (sender) => `${sender} 的消息全文`,
   badge: (count, wechat, office) => `QQ ${count} 条通知${wechat ? "，微信有新提醒" : ""}${office ? `，${office}有新提醒` : ""}`,
   label: (text) => `消息：${text}`,
@@ -137,6 +139,7 @@ export const en: MessagesText = {
   expand: (label) => `${label}, click to expand`,
   openPreview: (text, source) => `${text}, click to open ${source}`,
   noticeOpen: (source) => `Open ${source}`,
+  noticeDismiss: (source) => `Close ${source} message preview`,
   noticeReader: (sender) => `Full message from ${sender}`,
   badge: (count, wechat, office) => `${count} QQ notification${count === 1 ? "" : "s"}${wechat ? ", new WeChat reminder" : ""}${office ? `, new ${office} reminder` : ""}`,
   label: (text) => `Messages: ${text}`,

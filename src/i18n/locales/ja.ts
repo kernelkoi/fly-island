@@ -62,6 +62,7 @@ const ja: Translations = {
     expand: (label) => `${label}、クリックして拡大します`,
     openPreview: (text, source) => `${text}、クリックして${source}を開きます`,
     noticeOpen: (source) => `${source}を開く`,
+    noticeDismiss: (source) => `${source}のメッセージプレビューを閉じる`,
     noticeReader: (sender) => `${sender} からのメッセージ全文`,
     badge: (count, wechat, office) => [`QQ 通知 ${count} 件`, wechat && "WeChat の新着通知", office && `${office} の新着通知`].filter(Boolean).join("、"),
     label: (text) => `メッセージ: ${text}`,

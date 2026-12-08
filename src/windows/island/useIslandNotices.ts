@@ -25,19 +25,34 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
   const wechatReminders = useWeChatReminders(canPreviewMessages, { previewSeconds });
   const qqMail = useMail(canPreviewMessages, { previewSeconds, autoCopyOtp: settings.autoCopyOtp, previewBody: settings.messageAutoExpand });
   // Plugin previews keep their own 8 s unless an adaptive or game-mode duration applies.
-  const pluginPreview = usePluginPreview(canPreviewMessages, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
+  const plugin = usePluginPreview(canPreviewMessages, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
+  const pluginPreview = plugin.preview;
   const office = useOfficeIm(canPreviewMessages, previewSeconds);
   const telegram = useTelegramNotifications(canPreviewMessages, previewSeconds, true);
   // Kept while the cursor is on it, and counted as showing, so the island neither opens under the
   // cursor nor slides back mid-read; not in game mode, where clicks pass through it.
   useNotificationCapture();
+  // A closed preview stays closed (even under the resting cursor) until a newer message arrives.
+  const [dismissedAt, setDismissedAt] = useState(0);
   const latest = useLatestPreview(qqNotifications, wechatReminders, pluginPreview, qqMail, office.preview, telegram.preview);
   const preview = useHeldPreview(latest, !quiet, (held) =>
-    held.source !== "telegram" || telegram.snapshot.items.some(({ id }) => id === held.telegramId));
+    held.source !== "telegram" || telegram.snapshot.items.some(({ id }) => id === held.telegramId),
+    (held) => held.receivedAt <= dismissedAt);
   const hasMessagePreview = Boolean(
     qqNotifications.preview || wechatReminders.preview || qqMail.preview || pluginPreview || office.preview || telegram.preview || preview,
   );
-  return { qqNotifications, wechatReminders, qqMail, telegram, preview, hasMessagePreview };
+  /** Hides the floating preview; the source keeps its unread notification and can still be opened. */
+  const dismissPreview = () => {
+    if (!preview) return;
+    setDismissedAt((current) => Math.max(current, preview.receivedAt));
+    qqNotifications.dismissPreview();
+    wechatReminders.dismissPreview();
+    qqMail.dismissPreview();
+    plugin.dismiss();
+    office.dismissPreview();
+    telegram.dismissPreview();
+  };
+  return { qqNotifications, wechatReminders, qqMail, telegram, preview, hasMessagePreview, dismissPreview };
 }
 
 /**

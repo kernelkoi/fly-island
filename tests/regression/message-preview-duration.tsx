@@ -99,6 +99,13 @@ try {
   await act(async () => { await emit("island-hover-changed", true); });
   await advance(1); await notify(); await advance(12_000);
   check(!notice.qqNotifications.preview && notice.preview !== null && notice.hasMessagePreview, "hovered preview stays past its seconds");
+  const unreadWeChat = notice.wechatReminders.snapshot.pending;
+  await act(async () => { notice.dismissPreview(); });
+  check(notice.preview === null && !notice.hasMessagePreview, "closing hides the hover-held preview at once");
+  check(unreadWeChat && notice.wechatReminders.snapshot.pending, "closing keeps the reminder pending");
+  // The cursor is still on the island: the dismissed preview must not come back.
+  await render();
+  check(notice.preview === null, "the resting cursor does not bring a closed preview back");
   await act(async () => { await emit("island-hover-changed", false); });
   check(notice.preview === null && !notice.hasMessagePreview, "the kept preview goes once the cursor leaves");
   quiet = true; tucked = true;

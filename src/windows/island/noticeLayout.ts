@@ -15,10 +15,11 @@ const SIDE_PADDING = 18;
 const VERTICAL_PADDING = 10;
 const HEADER_HEIGHT = 24;
 const HEADER_GAP = 4;
-// Icon, gaps and the 24px open button beside the sender.
-const HEADER_CHROME = 16 + 7 + 8 + 24;
-// The one-line preview's chrome: the agent light, the source icon and gaps (CollapsedMessageContent).
-const ONE_LINE_CHROME = 70;
+// Icon, gaps and the 24px open and close buttons beside the sender.
+const HEADER_CHROME = 16 + 7 + 8 + 24 + 7 + 24;
+// The one-line preview's chrome: the agent light, the source icon, gaps (CollapsedMessageContent)
+// and the close button beside it (IslandCollapsedBar).
+const ONE_LINE_CHROME = 70 + 30;
 // A 13px glyph: a wide one is about 13px; text units count narrow ones as 0.55 of that.
 const UNIT_WIDTH = 13;
 const LINE_HEIGHT = 13 * 1.5;

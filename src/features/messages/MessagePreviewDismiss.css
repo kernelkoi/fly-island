@@ -1,0 +1,24 @@
+/* Closes the one-line preview on the collapsed island; it sits beside the open button, never in it. */
+.island-message-dismiss {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--text-2);
+  background: var(--color-white-a10);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.island-message-dismiss:hover {
+  color: var(--color-fg-strong);
+  background: var(--color-white-a18);
+}
+
+.island-message-dismiss:focus-visible {
+  outline: 2px solid var(--color-focus-ring-soft);
+  outline-offset: 1px;
+}

@@ -1,5 +1,5 @@
 import type { PointerEventHandler } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { MessageSourceIcon } from "./MessageSourceIcon";
 import { noticeText, type MessagePreview } from "./messagePreview";
@@ -18,11 +18,13 @@ type DragHandlers = {
  * the sender and the text are for reading, selecting and Ctrl+C (#83), so pressing in them neither
  * drags nor opens. `scrolls` adds the fade that says there is more below.
  */
-export function MessageNoticeReader({ preview, scrolls, drag, onOpen, onRetry }: {
+export function MessageNoticeReader({ preview, scrolls, drag, onOpen, onDismiss, onRetry }: {
   preview: MessagePreview;
   scrolls: boolean;
   drag: DragHandlers;
   onOpen: () => void;
+  /** Closes this preview without reading it; the message stays unread. */
+  onDismiss?: () => void;
   onRetry?: () => void;
 }) {
   const t = useTranslation();
@@ -37,6 +39,10 @@ export function MessageNoticeReader({ preview, scrolls, drag, onOpen, onRetry }:
           onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onOpen(); }}>
           <ArrowUpRight size={14} strokeWidth={1.8} aria-hidden="true" />
         </button>
+        {onDismiss && <button className="message-notice__dismiss" type="button" aria-label={t.messages.noticeDismiss(source)} title={t.messages.noticeDismiss(source)}
+          onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDismiss(); }}>
+          <X size={14} strokeWidth={1.8} aria-hidden="true" />
+        </button>}
       </div>
       <div className={`message-notice__body${scrolls ? " message-notice__body--scrolls" : ""}`} data-window-drag="false" tabIndex={0}>
         {body}

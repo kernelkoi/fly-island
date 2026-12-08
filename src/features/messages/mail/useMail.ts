@@ -119,6 +119,8 @@ export function useMail(canPreview: boolean, { previewSeconds = 5, autoCopyOtp =
     wantsTallPanel: Boolean(reader.selectedMail),
     preview, previewAccount, previewContent: previewContent.text, previewContentError: previewContent.error,
     previewContentLoading: previewContent.loading, retryPreviewContent: previewContent.retry,
+    /** Hides the preview only; the mail stays unread. */
+    dismissPreview: clearPreview,
     previewReceivedAt: preview ? previewWindow?.receivedAt ?? null : null,
   };
 }

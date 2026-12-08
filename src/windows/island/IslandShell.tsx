@@ -47,6 +47,8 @@ type IslandShellProps = {
   onOpenMessages: (source: MessageSource) => void;
   /** The newest message preview to show on the collapsed island (useIslandNotices), or null. */
   preview: MessagePreview | null;
+  /** Hides the preview without opening it or marking it read; absent for the settings preview. */
+  onDismissPreview?: () => void;
   /** The size the adaptive preview grew the island to (useMessageNotice), or null. */
   notice: NoticeSize | null;
   mode: IslandMode;
@@ -148,6 +150,7 @@ export function IslandShell({
   telegram,
   onOpenMessages,
   preview,
+  onDismissPreview,
   notice,
   mode,
   page,
@@ -314,6 +317,7 @@ export function IslandShell({
             wechatReminders={wechatReminders}
             telegram={telegram}
             preview={preview}
+            onDismissPreview={onDismissPreview}
             noticeReader={notice?.reader ? { scrolls: notice.scrolls } : null}
             animateWidth={widthMoving}
             page={page}

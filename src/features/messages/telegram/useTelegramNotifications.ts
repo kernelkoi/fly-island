@@ -98,8 +98,11 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
     source: "telegram", telegramId: item.id, title: item.title, body: item.body, receivedAt: shown.receivedAt,
   } : null;
 
+  /** Hides the preview only; the message stays unread. */
+  const dismissPreview = useCallback(() => setShown(null), []);
+
   return {
-    snapshot, active, actionError, busy, preview,
+    snapshot, active, actionError, busy, preview, dismissPreview,
     setEnabled: (enabled: boolean) => run(async () => {
       // Saved first, so the island that follows the switch never sets it back.
       if (!saveEnabled(enabled)) throw new Error("storage unavailable");

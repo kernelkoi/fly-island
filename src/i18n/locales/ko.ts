@@ -62,6 +62,7 @@ const ko: Translations = {
     expand: (label) => `${label}, 펼치려면 클릭하세요.`,
     openPreview: (text, source) => `${text}, ${source}를 열려면 클릭하세요.`,
     noticeOpen: (source) => `${source} 열기`,
+    noticeDismiss: (source) => `${source} 메시지 미리보기 닫기`,
     noticeReader: (sender) => `${sender}의 전체 메시지`,
     badge: (count, wechat, office) => `${count} QQ 알림${count === 1 ? "" : "s"}${wechat ? ", 새로운 WeChat 알림" : ""}${office ? `, 새로운 ${office} 알림` : ""}`,
     label: (text) => `메시지: ${text}`,

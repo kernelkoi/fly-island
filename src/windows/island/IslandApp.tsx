@@ -81,7 +81,7 @@ export function IslandApp() {
   const game = useGameMode(settings, { mode, isTucked, tuckSource: navigation.tuckSource, collapseIsland, tuckForGame: navigation.tuckForGame, revealIsland });
   const notices = useIslandNotices(settings, { mode, isTucked, quiet: game.quiet });
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
-  const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview } = notices;
+  const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview, dismissPreview } = notices;
   // The output level shows only on the visible collapsed island (its waveform).
   const media = useMediaState(
     settings.musicEnabled,
@@ -159,8 +159,9 @@ export function IslandApp() {
         coverWanted: Boolean(cover), timer: settings.todoEnabled ? timer : null,
         activeIds: settings.todoEnabled ? activeTodoIds : [], timers: settings.todoEnabled ? timers : [],
         pluginFocus,
-        // The extra is the source icon and the spacing round the sender's dot, or the code's button.
-        notice: collapsed && preview ? { text: collapsedMessageText(preview, t.messages), extraWidth: preview.otpCode ? 140 : 30 } : null,
+        // The extra is the source icon and the spacing round the sender's dot, the code's button
+        // and, for a real preview, the close button beside it.
+        notice: collapsed && preview ? { text: collapsedMessageText(preview, t.messages), extraWidth: (preview.otpCode ? 140 : 30) + (realPreview ? 30 : 0) } : null,
         alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : null },
     );
   const collapsedCover = collapsedItem === "lyrics" ? cover : null;
@@ -294,6 +295,7 @@ export function IslandApp() {
         telegram={telegram}
         onOpenMessages={openMessages}
         preview={preview}
+        onDismissPreview={realPreview ? dismissPreview : undefined}
         notice={notice.size}
         mode={mode}
         page={page}

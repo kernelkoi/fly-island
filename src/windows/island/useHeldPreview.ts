@@ -9,11 +9,17 @@ import { hasIslandSelection } from "./useHoverFocus";
  * then opening under the cursor as hover-expand came back (v3.2.6 user report). Released once the
  * cursor leaves; `enabled` false (game mode, which passes clicks through) never keeps one.
  */
-export function useHeldPreview(preview: MessagePreview | null, enabled: boolean, isCurrent?: (preview: MessagePreview) => boolean) {
+export function useHeldPreview(
+  preview: MessagePreview | null,
+  enabled: boolean,
+  isCurrent?: (preview: MessagePreview) => boolean,
+  isDismissed?: (preview: MessagePreview) => boolean,
+) {
   const [hovering, setHovering] = useState(false);
   const [kept, setKept] = useState<MessagePreview | null>(null);
   const hoveringRef = useRef(false);
-  const watching = enabled && (preview !== null || kept !== null);
+  const live = preview && !isDismissed?.(preview) ? preview : null;
+  const watching = enabled && (live !== null || kept !== null);
   const watchingRef = useRef(watching);
   useLayoutEffect(() => {
     watchingRef.current = watching;
@@ -31,10 +37,11 @@ export function useHeldPreview(preview: MessagePreview | null, enabled: boolean,
     return () => { cancelled = true; unlisten?.(); };
   }, []);
   // Preview objects are rebuilt every render; one message is one receivedAt.
-  if (preview && kept?.receivedAt !== preview.receivedAt) setKept(preview);
+  if (live && kept?.receivedAt !== live.receivedAt) setKept(live);
   // A selection made in the reader keeps it too, even after the cursor slips off while dragging.
   const holding = enabled && (hovering || hasIslandSelection());
-  const canKeep = holding && kept !== null && (isCurrent?.(kept) ?? true);
-  if (!preview && kept && !canKeep) setKept(null);
-  return preview ?? (canKeep ? kept : null);
+  // Closing a preview must stay closed even while the cursor still rests on the island.
+  const canKeep = holding && kept !== null && (isCurrent?.(kept) ?? true) && !(isDismissed?.(kept) ?? false);
+  if (!live && kept && !canKeep) setKept(null);
+  return live ?? (canKeep ? kept : null);
 }

@@ -151,6 +151,31 @@ try {
   await configure({ gameShowNotices: false });
   check(!document.querySelector(".message-notice") && native().noticeWidth === null, "关闭游戏通知立即撤去预览并恢复尺寸");
   await act(async () => emit("foreground-fullscreen-changed", { active: false, onIslandMonitor: false }));
+  // Closing a preview hides it at once without reading the message; hovering must not revive it.
+  await qq(fullText);
+  await settle();
+  const dismissReader = document.querySelector<HTMLElement>(".message-notice__dismiss");
+  check(Boolean(dismissReader && dismissReader.getAttribute("aria-label") && dismissReader.title), "阅读器提供清晰可访问的关闭按钮");
+  const ackCommands = ["clear_qq_notifications", "dismiss_qq_contact", "clear_wechat_reminders", "dismiss_wechat_conversation", "mark_qq_mail_read"];
+  const acknowledged = () => calls.filter((call) => ackCommands.includes(call.command)).length;
+  const ackBefore = acknowledged();
+  await click(".message-notice__dismiss");
+  await settle();
+  check(!document.querySelector(".message-notice") && native().noticeWidth === null && native().mode === "collapsed",
+    "关闭后立即隐藏当前预览并恢复岛屿");
+  check(acknowledged() === ackBefore, "关闭预览保留未读消息");
+  await act(async () => { await emit("island-hover-changed", true); });
+  check(!document.querySelector(".message-notice"), "悬停不会让已关闭的预览重新出现");
+  await act(async () => { await emit("island-hover-changed", false); });
+  // The one-line preview carries the same way out.
+  await configure({ messageAutoExpand: false });
+  await act(async () => { await new Promise<void>((resolve) => setTimeout(() => resolve(), 5)); });
+  await qq("短的关闭测试消息");
+  await settle();
+  const dismissOneLine = document.querySelector<HTMLElement>(".island-message-dismiss");
+  check(Boolean(dismissOneLine && dismissOneLine.getAttribute("aria-label") && !document.querySelector(".message-notice")), "一行预览也提供关闭入口");
+  await click(".island-message-dismiss");
+  check(!document.querySelector(".island-message-dismiss") && native().noticeWidth === null, "关闭一行预览后恢复普通内容");
   if (params.has("view")) { await configure({ gameShowNotices: false }); await arrive("preview"); await settle(); }
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {

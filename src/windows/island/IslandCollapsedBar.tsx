@@ -19,6 +19,7 @@ import type { LyricLine } from "../../features/media/lyrics/lrc";
 import { CollapsedMessageContent } from "../../features/messages/CollapsedMessageContent";
 import { MessageSourceIcon } from "../../features/messages/MessageSourceIcon";
 import { MessageNoticeReader } from "../../features/messages/MessageNoticeReader";
+import { MessagePreviewDismiss } from "../../features/messages/MessagePreviewDismiss";
 // After CollapsedMessageContent, matching the original stylesheet order.
 import { MusicWaveButton } from "../../features/media/MusicWaveButton";
 import { isOfficeSource, messagePreviewText, type MessagePreview, type MessageSource } from "../../features/messages/messagePreview";
@@ -52,6 +53,7 @@ type IslandCollapsedBarProps = {
   wechatReminders: WeChatRemindersController;
   telegram?: TelegramNotificationsController;
   preview: MessagePreview | null;
+  onDismissPreview?: () => void;
   /** The adaptive preview's reader (sender, then the whole text) in place of the bar, or null. */
   noticeReader?: { scrolls: boolean } | null;
   animateWidth: boolean;
@@ -111,6 +113,7 @@ export function IslandCollapsedBar({
   wechatReminders,
   telegram,
   preview,
+  onDismissPreview,
   noticeReader = null,
   animateWidth,
   page,
@@ -156,13 +159,10 @@ export function IslandCollapsedBar({
   const dida365 = useDida365Slot();
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
-  const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock")
-    && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
+  const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock") && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
   const centerClock = isCenteredClockPosition(collapsedOrder);
-  const clock = centeredClockVisible && <CollapsedCenteredClock className={centerClock ? "island__centered-clock" : ""}
-    settings={centeredClock.settings} active={!isExpanded && !isTucked} />;
-  const clockWeatherVisible = clockWeather.installed && clockWeather.settings.showClock
-    && !(centeredClock.installed && collapsedLayout.includes("centeredClock") && (centeredClock.settings.showTime || centeredClock.settings.showDate));
+  const clock = centeredClockVisible && <CollapsedCenteredClock className={centerClock ? "island__centered-clock" : ""} settings={centeredClock.settings} active={!isExpanded && !isTucked} />;
+  const clockWeatherVisible = clockWeather.installed && clockWeather.settings.showClock && !(centeredClock.installed && collapsedLayout.includes("centeredClock") && (centeredClock.settings.showTime || centeredClock.settings.showDate));
   const weatherOn = clockWeather.installed && clockWeather.settings.showWeather && collapsedLayout.includes("weather");
   const weather = useCurrentWeather(weatherOn, clockWeather.settings.location);
   // A pending update shows a red dot even collapsed, so it is not missed.
@@ -321,8 +321,8 @@ export function IslandCollapsedBar({
             </>}
           </CollapsedMessageContent>
         </button>
-        {!isExpanded && !isTucked && preview?.source === "qqMail" && preview.otpCode && <MailOtpCode
-          key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={qqMail.copyOtp} />}
+        {!isExpanded && !isTucked && preview?.source === "qqMail" && preview.otpCode && <MailOtpCode key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={qqMail.copyOtp} />}
+        {!reader && !isExpanded && !isTucked && preview && onDismissPreview && <MessagePreviewDismiss source={preview.source} onDismiss={onDismissPreview} />}
       </div>
     ),
     mail: qqMail.preview !== null && (
@@ -392,6 +392,7 @@ export function IslandCollapsedBar({
     </div>
     <CollapsedPresence className="island__collapsed island__collapsed--notice" animate={animateWidth}>
       {reader && preview && noticeReader && <MessageNoticeReader preview={preview} scrolls={noticeReader.scrolls} onOpen={() => openPreview(preview)}
+        onDismiss={onDismissPreview}
         onRetry={qqMail.retryPreviewContent}
         drag={{ onPointerDown: prepareWindowDrag, onPointerMove: handleWindowDragMove, onPointerUp: cancelWindowDrag, onPointerCancel: cancelWindowDrag }} />}
     </CollapsedPresence>

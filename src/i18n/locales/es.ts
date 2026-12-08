@@ -62,6 +62,7 @@ const es: Translations = {
     expand: (label) => `${label}, haga clic para expandir`,
     openPreview: (text, source) => `${text}, haga clic para abrir ${source}`,
     noticeOpen: (source) => `Abrir ${source}`,
+    noticeDismiss: (source) => `Cerrar la vista previa de ${source}`,
     noticeReader: (sender) => `Mensaje completo de ${sender}`,
     badge: (count, wechat, office) => `${count} Notificación QQ${count === 1 ? "" : "s"}${wechat ? ", nuevo recordatorio de WeChat" : ""}${office ? `, nuevo recordatorio ${office}` : ""}`,
     label: (text) => `Mensajes: ${text}`,

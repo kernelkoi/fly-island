@@ -154,13 +154,16 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
     return opened;
   }), [acceptSnapshot, run, t.wechat.jumpUnavailable]);
 
+  /** Hides the preview only; the reminder stays pending and unread. */
+  const dismissPreview = useCallback(() => setPreviewWindow(null), []);
+
   const latest = snapshot.messages[0];
   const message = latest?.receivedAt === snapshot.lastAttentionAt ? latest : undefined;
   const preview: MessagePreview | null = canPreview && snapshot.pending && previewWindow !== null ? {
     source: "wechat", title: message?.contact ?? "", body: message?.body ?? "", receivedAt: previewWindow.receivedAt,
     wechatMessageId: message?.id,
   } : null;
-  return { snapshot, busy, actionError, clear, setEnabled, setPreviewEnabled, setHideMinimizedTaskbar, openWeChat, preview };
+  return { snapshot, busy, actionError, clear, setEnabled, setPreviewEnabled, setHideMinimizedTaskbar, openWeChat, dismissPreview, preview };
 }
 
 export type WeChatRemindersController = ReturnType<typeof useWeChatReminders>;

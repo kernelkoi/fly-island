@@ -161,8 +161,11 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
     if (contact !== undefined) await dismissQQContact(contact).then(acceptSnapshot).catch(() => undefined);
   }), [acceptSnapshot, run]);
 
+  /** Hides the preview only; the notification list stays unread. */
+  const dismissPreview = useCallback(() => setPreviewWindow(null), []);
+
   return {
-    snapshot, busy, actionError, setEnabled, requestAccess, openSettings, refresh, clear, openQQ,
+    snapshot, busy, actionError, setEnabled, requestAccess, openSettings, refresh, clear, openQQ, dismissPreview,
     previewReceivedAt: canPreview ? previewWindow?.receivedAt ?? null : null,
     preview: canPreview && previewWindow
       ? snapshot.items.find((item) => item.id === previewWindow.id) ?? null
