@@ -2,11 +2,12 @@ import type { ScreenRect } from "./api";
 
 export type ScreenshotViewport = { width: number; height: number; dpr: number };
 
-/** Native DPI and WebView layout may arrive on different turns when switching monitors. */
+/** WebView DPR includes page zoom, which can differ from the native monitor scale. */
 export function viewportMatchesDisplay(region: ScreenRect, dpi: number, viewport: ScreenshotViewport): boolean {
-  return viewport.width > 0 && viewport.height > 0 && Math.abs(viewport.dpr - dpi) < 0.001
-    && Math.abs(viewport.width * dpi - region.width) <= 2
-    && Math.abs(viewport.height * dpi - region.height) <= 2;
+  return Number.isFinite(dpi) && dpi > 0 && Number.isFinite(viewport.dpr) && viewport.dpr > 0
+    && viewport.width > 0 && viewport.height > 0
+    && Math.abs(viewport.width * viewport.dpr - region.width) <= 2
+    && Math.abs(viewport.height * viewport.dpr - region.height) <= 2;
 }
 
 /**
