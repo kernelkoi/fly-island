@@ -302,12 +302,12 @@
 /* A task row borrows the todo page's item grid; its text column holds title and detail. */
 .plugin-tasks__row { border-bottom-color: var(--color-white-a08); }
 
-/* A row that can be started needs a third column for the Start button; the text keeps the rest. */
-.plugin-tasks__row--focusable {
+/* A row with any trailing control needs a third column; the text keeps the rest. */
+.plugin-tasks__row--actions {
   grid-template-columns: 22px minmax(0, 1fr) auto;
 }
 
-/* The row's trailing controls: the schedule editor, the focus group and the delete button. */
+/* The row's trailing controls: the focus group and the ⋯ menu. */
 .plugin-tasks__actions {
   display: inline-flex;
   align-items: center;

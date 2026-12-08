@@ -18,52 +18,59 @@ export async function verifyTaskDetail(
   const openOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__open")!;
   check(document.querySelectorAll(".plugin-tasks__open").length === 9, "每行的文字都是详情入口");
   check(openOf("逾期的活").getAttribute("aria-label") === t.taskDetail("逾期的活"), "详情入口有无障碍名称");
-  // Deleting (R37): every row declares the delete namespace, open and done alike.
-  const deleteOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__delete")!;
-  check(document.querySelectorAll(".plugin-tasks__delete").length === 9, "未完成和已完成的行都有删除按钮");
-  check(deleteOf("逾期的活").getAttribute("aria-label") === t.deleteTask("逾期的活"), "删除按钮有无障碍名称");
-  // The first click only asks; the delete action waits for the confirmation's second click.
-  const confirm = () => document.querySelector<HTMLDivElement>(".plugin-delete-confirm")!;
-  await act(async () => deleteOf("今天要做的活").click());
-  await wait();
-  check(confirm()?.getAttribute("aria-label") === t.confirmDeleteTask("今天要做的活")
-    && confirm().querySelector(".plugin-delete-confirm__hint")?.textContent === t.confirmDeleteHint
-    && !ran.includes("dida365/delete.p1.today.remove"), "第一次点只出现确认气泡，不发删除动作");
-  // Escape cancels without deleting; so does the bubble's Cancel button.
+  // Deleting (R37): every row declares the delete namespace, open and done alike; the door sits
+  // in the row's ⋯ menu (R41) instead of a trash button on every row.
+  const moreOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__more")!;
+  const menu = () => document.querySelector<HTMLElement>(".plugin-task-menu")!;
+  const openDelete = async (title: string) => {
+    await act(async () => moreOf(title).click());
+    await wait();
+    await act(async () => menu().querySelector<HTMLButtonElement>('[data-menu-item="delete"]')!.click());
+    await wait();
+  };
+  check(document.querySelectorAll(".plugin-tasks__more").length === 9, "未完成和已完成的行都有 ⋯ 更多菜单");
+  check(moreOf("逾期的活").getAttribute("aria-label") === t.moreActions("逾期的活"), "更多按钮有无障碍名称");
+  // The delete item only swaps the menu to its confirmation; the write waits for that view's button.
+  await openDelete("今天要做的活");
+  check(menu().querySelector(".plugin-task-menu__confirm")?.getAttribute("aria-label") === t.confirmDeleteTask("今天要做的活")
+    && menu().querySelector(".plugin-task-menu__hint")?.textContent === t.confirmDeleteTask("今天要做的活")
+    && menu().querySelector(".plugin-task-menu__note")?.textContent === t.confirmDeleteHint
+    && !ran.includes("dida365/delete.p1.today.remove"), "删除项只打开确认视图，不发删除动作");
+  // Escape closes the whole menu without deleting; so does the confirmation's Cancel button.
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await wait();
-  check(!confirm() && !ran.includes("dida365/delete.p1.today.remove"), "Escape 取消确认，任务还在");
-  await act(async () => deleteOf("今天要做的活").click());
+  check(!document.querySelector(".plugin-task-menu") && !ran.includes("dida365/delete.p1.today.remove"), "Escape 取消确认，任务还在");
+  await openDelete("今天要做的活");
+  await act(async () => menu().querySelector<HTMLButtonElement>(".plugin-task-menu__confirm-actions button")!.click());
   await wait();
-  await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__cancel")!.click());
+  check(menu().querySelector('[data-menu-item="delete"]') !== null && !ran.includes("dida365/delete.p1.today.remove"),
+    "取消按钮返回菜单项");
+  await act(async () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   await wait();
-  check(!confirm() && !ran.includes("dida365/delete.p1.today.remove"), "取消按钮也只收起确认气泡");
+  check(!document.querySelector(".plugin-task-menu"), "点菜单外收起");
   // The confirm button is the real door, and a failed delete keeps the row with its reason.
-  await act(async () => deleteOf("今天要做的活").click());
+  await openDelete("今天要做的活");
+  await act(async () => menu().querySelector<HTMLButtonElement>(".plugin-task-menu__ok")!.click());
   await wait();
-  check(deleteOf("今天要做的活").getAttribute("aria-label") === t.confirmDeleteTask("今天要做的活"),
-    "确认期间删除按钮换成确认名称");
-  await act(async () => confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click());
-  await wait();
-  check(ran.includes("dida365/delete.p1.today.remove") && !confirm(), "确认按钮才把删除交给插件并收起气泡");
+  check(ran.includes("dida365/delete.p1.today.remove") && !document.querySelector(".plugin-task-menu"),
+    "确认按钮才把删除交给插件并收起菜单");
   // The host refuses an action no row declared. The delete id must therefore start with the
   // row's own published prefix, which always ends at a dot.
   check(actionDeclared("delete.p1.today.remove") && !actionDeclared("delete.p1.today"),
     "删除动作落在该行声明的命名空间里（宿主才认）");
   check(rowOf("今天要做的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick deletion failed with status 401",
     "删除失败在行内显示原因");
-  check(!deleteOf("今天要做的活").hasAttribute("disabled"), "失败后删除按钮仍可点");
-  // A rejected delete keeps the row and must hand keyboard focus back to its trigger, not leave
-  // it on a confirmation that just unmounted (or fall back to the document body).
-  await act(async () => deleteOf("今天要做的活").click());
-  await wait();
-  const failTrigger = deleteOf("今天要做的活");
+  check(!moreOf("今天要做的活").hasAttribute("disabled"), "失败后更多按钮仍可点");
+  // A rejected delete keeps the row and hands keyboard focus back to the menu's trigger, not to
+  // a confirmation that just unmounted.
+  await openDelete("今天要做的活");
+  const failTrigger = moreOf("今天要做的活");
   await act(async () => {
-    confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.focus();
-    confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__ok")!.click();
+    menu().querySelector<HTMLButtonElement>(".plugin-task-menu__ok")!.focus();
+    menu().querySelector<HTMLButtonElement>(".plugin-task-menu__ok")!.click();
   });
   await wait();
-  check(failTrigger.isConnected && document.activeElement === failTrigger, "删除失败后焦点回到删除按钮");
+  check(failTrigger.isConnected && document.activeElement === failTrigger, "删除失败后焦点回到更多按钮");
   await act(async () => openOf("逾期的活").click());
   await wait();
   const card = document.querySelector(".plugin-detail-overlay");
@@ -190,6 +197,7 @@ export async function verifyTaskDetail(
   await wait();
   check(!ran.includes("dida365/delete.p1.done.remove"), "详情框第一次点也只弹确认，不立即删");
   const deleteInDetail = () => document.querySelector<HTMLButtonElement>(".plugin-detail__head .plugin-tasks__delete")!;
+  const confirm = () => document.querySelector<HTMLDivElement>(".plugin-delete-confirm")!;
   const cancelButton = confirm().querySelector<HTMLButtonElement>(".plugin-delete-confirm__cancel")!;
   check(document.activeElement === cancelButton, "详情删除气泡打开后焦点先落在取消键");
   await act(async () => cancelButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));

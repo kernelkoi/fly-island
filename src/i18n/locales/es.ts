@@ -1336,7 +1336,7 @@ const es: Translations = {
           calendar: "Vista de calendario", sync: "Sincronizar ahora", search: "Buscar tareas", bookmark: "Volver a la vista predeterminada",
           listFilter: "Filtrar por lista", dateFilter: "Filtrar por fecha", priorityFilter: "Filtrar por prioridad", sort: "Ordenar",
           quickAdd: "Añadir tareas rápidamente", quickAddDate: "Elegir fecha", quickAddPriority: "Elegir prioridad",
-          details: "Detalles de la tarea", editBody: "Editar descripción", schedule: "Editar programación", focus: "Concentración", deleteTask: "Eliminar tarea",
+          details: "Detalles de la tarea", editBody: "Editar descripción", schedule: "Editar programación", moveTask: "Mover a lista", focus: "Concentración", deleteTask: "Eliminar tarea",
         },
       },
       defaultView: {

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock } from "lucide-react";
 import { useTranslation } from "../../i18n";
@@ -54,21 +54,21 @@ function collectActions(
 }
 
 /**
- * The list gets a full picker; the calendar supplies its existing date grid and right-hand slot.
- * Both presentations use the same form and the action namespaces declared on the task.
+ * The calendar supplies its existing date grid and right-hand slot; a list row opens the same
+ * form from its ⋯ menu, anchored to the menu button. Both presentations share the form and the
+ * action namespaces declared on the task.
  */
-export function PluginScheduleEditor({ pluginId, session, calendar, onPendingChange, onError }: {
+export function PluginScheduleEditor({ pluginId, session, calendar, menu, onPendingChange, onError }: {
   pluginId: string;
   session: PluginSession;
   calendar?: CalendarScheduleEntry;
+  /** Row-menu presentation: no trigger of its own, the popover borrows the menu button. */
+  menu?: { anchor: RefObject<HTMLButtonElement | null>; open: boolean; onClose: () => void };
   onPendingChange: (pending: boolean) => void;
   onError: (error: string | null) => void;
 }) {
   const t = useTranslation();
-  const [popoverOpen, setOpen] = useState(false);
-  const open = calendar?.active ?? popoverOpen;
   const [pending, setPending] = useState(false);
-  const { buttonRef, popoverRef, place } = usePopover(popoverOpen, () => setOpen(false));
   const id = useId();
   const prefixes = declaredPrefixes(session);
 
@@ -82,7 +82,7 @@ export function PluginScheduleEditor({ pluginId, session, calendar, onPendingCha
       // On an older worker the day goes first; failure leaves subsequent writes unsent.
       for (const action of actions) await runPluginAction(pluginId, action);
       if (calendar) calendar.saved(next);
-      else setOpen(false);
+      else menu?.onClose();
     } catch (error) {
       onError(pluginFailureDetail(error, t.plugins) ?? String(error));
     } finally {
@@ -92,41 +92,65 @@ export function PluginScheduleEditor({ pluginId, session, calendar, onPendingCha
     }
   };
   if (!prefixes.due && !prefixes.time && !prefixes.repeat) return null;
-  const target = calendar ? calendar.target : document.body;
+  if (menu) {
+    return <SchedulePopover menu={menu} pluginId={pluginId} session={session} prefixes={prefixes} pending={pending} run={run} />;
+  }
+  if (!calendar) return null;
+  const target = calendar.target;
   return (
     <span className="plugin-schedule-edit">
       <button
-        ref={buttonRef}
         className="plugin-schedule-edit__button"
         type="button"
         data-tip={t.plugins.scheduleHint}
         aria-label={t.plugins.scheduleEdit(session.title)}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        disabled={pending || calendar?.disabled}
-        onClick={(event) => {
-          if (!calendar) setOpen((current) => !current);
-          else if (open) calendar.close();
-          else calendar.open(event.currentTarget);
-        }}
+        aria-expanded={calendar.active}
+        aria-controls={calendar.active ? id : undefined}
+        disabled={pending || calendar.disabled}
+        onClick={(event) => (calendar.active ? calendar.close() : calendar.open(event.currentTarget))}
       >
         <CalendarClock size={13} strokeWidth={2.2} aria-hidden="true" />
       </button>
-      {open && target && createPortal(
+      {calendar.active && target && createPortal(
         <div
-          ref={calendar ? undefined : popoverRef}
           id={id}
-          className={calendar ? "plugin-schedule-edit__inline" : "plugin-schedule-edit__popover"}
+          className="plugin-schedule-edit__inline"
           role="group"
-          tabIndex={calendar ? -1 : undefined}
+          tabIndex={-1}
           aria-label={t.plugins.scheduleEdit(session.title)}
-          style={calendar ? undefined : { top: place?.top ?? 0, left: place?.left ?? 0, visibility: place ? undefined : "hidden" }}
         >
           <ScheduleFields pluginId={pluginId} session={session} prefixes={prefixes} pending={pending} run={run} calendar={calendar} />
         </div>,
         target,
       )}
     </span>
+  );
+}
+
+/** The row-menu popover: fixed beside the ⋯ button, inside the island shape. */
+function SchedulePopover({ menu, pluginId, session, prefixes, pending, run }: {
+  menu: { anchor: RefObject<HTMLButtonElement | null>; open: boolean; onClose: () => void };
+  pluginId: string;
+  session: PluginSession;
+  prefixes: ReturnType<typeof declaredPrefixes>;
+  pending: boolean;
+  run: (actions: string[], next?: string | null) => Promise<void>;
+}) {
+  const t = useTranslation();
+  const { popoverRef, place } = usePopover(menu.open, menu.onClose, menu.anchor);
+  if (!menu.open) return null;
+  return createPortal(
+    <div
+      ref={popoverRef}
+      className="plugin-schedule-edit__popover"
+      role="group"
+      tabIndex={-1}
+      aria-label={t.plugins.scheduleEdit(session.title)}
+      style={{ top: place?.top ?? 0, left: place?.left ?? 0, visibility: place ? undefined : "hidden" }}
+    >
+      <ScheduleFields pluginId={pluginId} session={session} prefixes={prefixes} pending={pending} run={run} />
+    </div>,
+    document.body,
   );
 }
 

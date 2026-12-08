@@ -1,9 +1,9 @@
 import { memo, useState } from "react";
 import { Check } from "lucide-react";
-import { PluginDeleteButton } from "./PluginDeleteButton";
 import { PluginFocusButton } from "./PluginFocusButton";
-import { PluginScheduleEditor } from "./PluginScheduleEditor";
 import { detailPrefix } from "./PluginTaskDetail";
+import { PluginTaskMenu } from "./PluginTaskMenu";
+import { taskMenuActions, type PluginMoveTarget } from "./pluginTaskMenuActions";
 import { pluginPriority } from "./pluginPriority";
 import { listLabel } from "./pluginTaskLists";
 import { useTranslation } from "../../i18n";
@@ -46,7 +46,7 @@ function rowDetail(session: PluginSession, statusLabel: string, t: PluginPageTex
 }
 
 /** One task row in the todo page's own item shape: a check on the left, title and detail. */
-export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showList, todayMillis, focus, controls, onOpenDetail }: {
+export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showList, todayMillis, focus, controls, moveTargets, onOpenDetail }: {
   pluginId: string;
   session: PluginSession;
   locale: "zh-CN" | "en";
@@ -54,14 +54,17 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
   focus: PluginFocusController;
   todayMillis: number;
   controls: PluginTaskControls;
+  moveTargets: PluginMoveTarget[];
   onOpenDetail: (session: PluginSession, opener: HTMLButtonElement) => void;
 }) {
   const t = useTranslation().plugins;
   const [pending, setPending] = useState(false);
-  const [editingDate, setEditingDate] = useState(false);
+  const [menuPending, setMenuPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const completed = session.status === "completed";
-  const showActions = controls.deleteTask || (!completed && (controls.schedule || controls.focus));
+  const menu = taskMenuActions(session, controls, moveTargets);
+  const showMenu = menu.schedule || menu.move || menu.remove;
+  const showActions = showMenu || (!completed && controls.focus);
   const statusLabel = session.status === "waiting" ? t.waiting : session.status === "running" ? t.running : t.completed;
   const detail = rowDetail(session, statusLabel, t, showList, todayMillis);
   // The row being worked on; only one task can be the focus at a time.
@@ -85,12 +88,12 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
     </>
   );
   return (
-    <div className={`todo-item todo-item--readonly plugin-tasks__row${showActions ? " plugin-tasks__row--focusable" : ""}${completed ? " todo-item--done" : ""}${isFocused ? " todo-item--active" : ""}`} role="listitem">
+    <div className={`todo-item todo-item--readonly plugin-tasks__row${showActions ? " plugin-tasks__row--actions" : ""}${completed ? " todo-item--done" : ""}${isFocused ? " todo-item--active" : ""}`} role="listitem">
       <button
         className="todo-check"
         type="button"
         aria-pressed={completed}
-        disabled={pending || editingDate || !session.action}
+        disabled={pending || menuPending || !session.action}
         aria-label={completed ? t.reopenTask(session.title) : t.markComplete(session.title)}
         data-tip={completed ? t.reopenTask(session.title) : t.markComplete(session.title)}
         onClick={() => {
@@ -121,31 +124,27 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
         {error && <span className="plugin-tasks__error" role="alert">{error}</span>}
       </div>
       {showActions && <span className="plugin-tasks__actions">
-        {/* Deleting removes the task outright, unlike the check that closes it for today; a row
-            without the namespace (an older plugin build) keeps no door to destruction. */}
-        {controls.deleteTask && <PluginDeleteButton pluginId={pluginId} session={session} onError={setError} />}
-        {!completed && (
-          <>
-            {/* The schedule editor writes through the row's day / time / repeat namespaces; a row
-                without any of them (an older plugin build) simply does not draw the button. */}
-            {controls.schedule && <PluginScheduleEditor
-              pluginId={pluginId}
-              session={session}
-              onPendingChange={setEditingDate}
-              onError={setError}
-            />}
-            {/* Starting a task is this side's own act: the provider's task is not written to. */}
-            {controls.focus && <PluginFocusButton
-              title={session.title}
-              active={isFocused}
-              timer={isFocused ? focus.timer : null}
-              minutes={focus.minutesFor(pluginId, session.id)}
-              onToggle={() => focus.toggle(pluginId, session.id, session.title)}
-              onMinutesChange={(minutes) => focus.chooseMinutes(pluginId, session.id, minutes)}
-              onStartRound={(minutes) => focus.startRound(pluginId, session.id, session.title, minutes)}
-            />}
-          </>
-        )}
+        {/* Starting a task is this side's own act: the provider's task is not written to, and
+            it is the row's most frequent door, so it stays beside the title. */}
+        {!completed && controls.focus && <PluginFocusButton
+          title={session.title}
+          active={isFocused}
+          timer={isFocused ? focus.timer : null}
+          minutes={focus.minutesFor(pluginId, session.id)}
+          onToggle={() => focus.toggle(pluginId, session.id, session.title)}
+          onMinutesChange={(minutes) => focus.chooseMinutes(pluginId, session.id, minutes)}
+          onStartRound={(minutes) => focus.startRound(pluginId, session.id, session.title, minutes)}
+        />}
+        {/* Everything else — schedule, moving lists, deletion — folds into the ⋯ menu, which
+            only lists the namespaces this row declared. */}
+        {showMenu && <PluginTaskMenu
+          pluginId={pluginId}
+          session={session}
+          controls={controls}
+          moveTargets={moveTargets}
+          onError={setError}
+          onPendingChange={setMenuPending}
+        />}
       </span>}
     </div>
   );

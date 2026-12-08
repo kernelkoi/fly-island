@@ -1336,7 +1336,7 @@ const ko: Translations = {
           calendar: "캘린더 보기", sync: "지금 동기화", search: "작업 검색", bookmark: "기본 보기로 돌아가기",
           listFilter: "목록으로 필터링", dateFilter: "날짜로 필터링", priorityFilter: "우선순위로 필터링", sort: "정렬 방식",
           quickAdd: "작업 빠르게 추가", quickAddDate: "날짜 선택", quickAddPriority: "우선순위 선택",
-          details: "작업 세부 정보", editBody: "본문 편집", schedule: "일정 편집", focus: "집중", deleteTask: "작업 삭제",
+          details: "작업 세부 정보", editBody: "본문 편집", schedule: "일정 편집", moveTask: "목록으로 이동", focus: "집중", deleteTask: "작업 삭제",
         },
       },
       defaultView: {

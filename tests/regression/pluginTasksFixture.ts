@@ -31,7 +31,7 @@ const session = (id: string, title: string, detail: string | null, status: strin
     status, updatedAt, action,
     actionPrefixes: status === "completed"
       ? [`detail.${ids}.`, "search.", `delete.${ids}.`]
-      : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`, `schedule.${ids}.`]
+      : [`due.${ids}.`, `detail.${ids}.`, `save.${ids}.`, "search.", `repeat.${ids}.`, `time.${ids}.`, `delete.${ids}.`, `schedule.${ids}.`, `move.${ids}.`]
         .filter((prefix) => !(id === "p2:study" && prefix.startsWith("schedule."))
           && !(id === "inbox:quick" && /^(time|schedule)\./.test(prefix))),
     bucket: !due ? "future" : due < dayFromNow(0) ? "overdue" : due === dayFromNow(0) ? "today" : "future" });
@@ -169,6 +169,21 @@ mockIPC((command, payload) => {
     }
     if (action.startsWith("schedule.p1.today.")) throw "TickTick schedule update failed with status 401";
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";
+    // One failing move, so the menu's write error path can be verified, and a confirmed one
+    // re-keys the row into its destination list, as the plugin republishes it.
+    if (action === "move.p4.loop.p2") throw "TickTick move failed with status 500";
+    if (action.startsWith("move.")) {
+      const [, from, task, to] = action.split(".");
+      const names: Record<string, string> = { p1: "工作", p2: "学习", p3: "生活", p4: "重复" };
+      const old = live.dida365.sessions.find((row) => row.id === `${from}:${task}`);
+      if (old && to) {
+        const next = session(`${to}:${task}`, old.title, old.detail, old.status, old.updatedAt,
+          `complete.${to}.${task}`, names[to] ?? null, old.due, old.repeat === true);
+        live.dida365.sessions = live.dida365.sessions.map((row) => row.id === old.id ? next : row);
+        void refreshPlugins();
+      }
+      return true;
+    }
     // One failing delete, so the row's and the popup's delete error paths can be verified.
     if (action === "delete.p1.today.remove") throw "TickTick deletion failed with status 401";
     // A confirmed delete republishes without the row, as the plugin would.

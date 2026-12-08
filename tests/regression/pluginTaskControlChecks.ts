@@ -38,14 +38,15 @@ export async function verifyTaskControls(check: (condition: unknown, label: stri
     check(document.querySelector(".plugin-detail__text") && !document.querySelector(".plugin-detail__input, .plugin-detail__head .plugin-tasks__delete"),
       "正文与删除开关即时让详情变为只读且隐藏垃圾桶");
     await switchControls(false, "details");
-    check(!document.querySelector(".plugin-detail") && !query(".plugin-tasks__open, .plugin-tasks__delete"), "关闭详情后收起浮层，任务标题恢复纯文字");
+    check(!document.querySelector(".plugin-detail") && !query(".plugin-tasks__open"), "关闭详情后收起浮层，任务标题恢复纯文字");
     await click(".todo-timer-button");
     await act(async () => document.querySelector<HTMLButtonElement>(".todo-duration-picker__start")!.click());
     check(query(".todo-countdown"), "关闭专注前计时已经启动");
     await switchControls(false, "focus", "schedule");
-    check(!query(".plugin-tasks__focus, .todo-timer-button, .todo-countdown, .plugin-schedule-edit, .plugin-tasks__actions")
+    check(!query(".plugin-tasks__focus, .todo-timer-button, .todo-countdown, .plugin-schedule-edit")
+      && query(".plugin-tasks__more")
       && !JSON.parse(localStorage.getItem("fly-island-plugin-focus") ?? "null")?.focus,
-      "关闭专注和日程会结束计时，卸载任务行的编辑控件");
+      "关闭专注和日程会结束计时，任务行只留 ⋯ 菜单");
     check(query(".todo-check"), "完成勾选仍保留");
 
     // A peer that announced the undated form gets `none` until the user picks a day; picking

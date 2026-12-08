@@ -7,7 +7,7 @@ import {
 
 const keys = [
   "calendar", "sync", "search", "bookmark", "listFilter", "dateFilter", "priorityFilter", "sort",
-  "quickAdd", "quickAddDate", "quickAddPriority", "details", "editBody", "schedule", "focus", "deleteTask",
+  "quickAdd", "quickAddDate", "quickAddPriority", "details", "editBody", "schedule", "moveTask", "focus", "deleteTask",
 ];
 const allOn = Object.fromEntries(keys.map((key) => [key, true]));
 

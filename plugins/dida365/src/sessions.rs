@@ -10,7 +10,7 @@ pub(crate) const ROW_CAP: usize = 200;
 /// Today's done group is a convenience, not an archive.
 pub(crate) const DONE_CAP: usize = 50;
 
-pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
+pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize, allow_move: bool) -> Vec<Value> {
     let mut ordered = tasks.to_vec();
     // One reading of the clock for the whole snapshot: rows and their order cannot disagree
     // because a minute ticked between two comparisons.
@@ -59,7 +59,12 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize) -> Vec<Value> {
         let time_prefix = format!("time.{}.{}.", task.project_id, task.id);
         let delete_prefix = format!("delete.{}.{}.", task.project_id, task.id);
         let schedule_prefix = format!("schedule.{}.{}.", task.project_id, task.id);
-        let prefixes = [due_prefix, detail_prefix, save_prefix, search_prefix, repeat_prefix, time_prefix, delete_prefix, schedule_prefix];
+        let mut prefixes = vec![due_prefix, detail_prefix, save_prefix, search_prefix, repeat_prefix, time_prefix, delete_prefix, schedule_prefix];
+        // Moving to another list is the row's ninth namespace: only a host that advertised the
+        // extra slot accepts it, an older host rejects the whole snapshot over the count.
+        if allow_move {
+            prefixes.push(format!("move.{}.{}.", task.project_id, task.id));
+        }
         sessions.push(task_row(
             &format!("{}:{}", task.project_id, task.id),
             &task.title,
@@ -131,7 +136,7 @@ pub(crate) fn snapshot_from_memory(state: &PluginState) -> Value {
         .filter(|(key, _)| state.published.contains(*key) && !done_keys.contains(key.as_str()))
         .map(|(_, entry)| entry.clone())
         .collect();
-    let mut sessions = build_sessions(&open, ROW_CAP);
+    let mut sessions = build_sessions(&open, ROW_CAP, state.host_task_move);
     append_done(&mut sessions, &state.done);
     let mut snapshot = if sessions.is_empty() {
         json!({ "composer": true })

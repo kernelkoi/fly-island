@@ -29,6 +29,7 @@ fn main() {
         state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
         state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
         state.host_task_lists = settings["_host-task-lists"] == true;
+        state.host_task_move = settings["_host-task-move"] == true;
         poll::poll_ticktick(&api::Api::new(token), &mut state)
     }, move |action_id, settings| {
         let Some(token) = settings["token"].as_str().map(str::trim).filter(|value| !value.is_empty()) else {
@@ -40,6 +41,7 @@ fn main() {
             state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
             state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
             state.host_task_lists = settings["_host-task-lists"] == true;
+            state.host_task_move = settings["_host-task-move"] == true;
         }
         actions::handle(action_id, &api::Api::new(token), &action_state, |snapshot| {
             let _ = publish(snapshot);
@@ -55,6 +57,7 @@ fn main() {
                 state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
                 state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
                 state.host_task_lists = settings["_host-task-lists"] == true;
+                state.host_task_move = settings["_host-task-move"] == true;
                 poll::poll_ticktick(&api::Api::new(token), &mut state)
             }) as Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>)
         } else {

@@ -152,11 +152,13 @@ fn validates_manifest_and_protocol() {
         assert!(protocol::parse_publish(&publish(row), &m).is_err());
     }
     // Extra row actions are namespaces: a prefix must end at a dot so it cannot authorize a
-    // neighbouring id, and a handful per row is all any editor needs.
+    // neighbouring id, and nine per row (the task editors' last slot is the move namespace) is
+    // all any editor needs.
     let with_prefixes = |prefixes: serde_json::Value| json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"actionPrefixes":prefixes}]});
     assert!(protocol::parse_publish(&publish(with_prefixes(json!(["due.p1.t1."]))), &m).unwrap().is_some());
     assert!(protocol::parse_publish(&publish(with_prefixes(json!([]))), &m).unwrap().is_some());
-    for bad in [json!(["due.p1.t1"]), json!([""]), json!(["due.\0."]), json!(["x", "x", "x", "x", "x", "x", "x", "x", "x"])] {
+    assert!(protocol::parse_publish(&publish(with_prefixes(json!(["a.", "b.", "c.", "d.", "e.", "f.", "g.", "h.", "move.p1.t1."]))), &m).unwrap().is_some());
+    for bad in [json!(["due.p1.t1"]), json!([""]), json!(["due.\0."]), json!(["x", "x", "x", "x", "x", "x", "x", "x", "x", "x"])] {
         assert!(protocol::parse_publish(&publish(with_prefixes(bad)), &m).is_err());
     }
     // A repeating row may name its raw recurrence rule and anchor; the anchor only takes the

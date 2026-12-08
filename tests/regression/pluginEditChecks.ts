@@ -25,35 +25,51 @@ export async function verifyTaskEdit(
   wait: () => Promise<void>,
   dayFromNow: (offset: number) => string,
 ) {
-  const scheduleButtonOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-schedule-edit__button")!;
+  const moreOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__more")!;
+  const menu = () => document.querySelector<HTMLElement>(".plugin-task-menu")!;
+  const openMenu = async (title: string) => {
+    await act(async () => moreOf(title).click());
+    await wait();
+  };
+  const openSchedule = async (title: string) => {
+    await openMenu(title);
+    await act(async () => menu().querySelector<HTMLButtonElement>('[data-menu-item="schedule"]')!.click());
+    await wait();
+  };
   const popover = () => document.querySelector(".plugin-schedule-edit__popover")!;
   const pickDay = async (day: string) => {
     // The month is portaled out of the row (and the island's scaled panel) while open.
     await act(async () => document.querySelector<HTMLButtonElement>(`.plugin-schedule-edit__popover [data-date="${day}"]`)!.click());
     await wait();
   };
-  check(document.querySelectorAll(".plugin-tasks__row .plugin-schedule-edit").length === 7, "每个未完成行都有一个日程编辑按钮");
-  check(!rowOf("已完成的活")?.querySelector(".plugin-schedule-edit"), "已完成的活已删除，走不了日程编辑");
-  check(scheduleButtonOf("逾期的活").getAttribute("aria-label") === t.scheduleEdit("逾期的活")
-    && scheduleButtonOf("逾期的活").dataset.tip === t.scheduleHint, "日程按钮有无障碍名称和悬停说明");
+  check([...document.querySelectorAll(".plugin-tasks__row")].every((row) => row.querySelector(".plugin-tasks__more")),
+    "每个行（含已完成）都有 ⋯ 菜单");
+  check(moreOf("逾期的活").getAttribute("aria-label") === t.moreActions("逾期的活")
+    && moreOf("逾期的活").dataset.tip === t.moreActions("逾期的活"), "更多按钮有无障碍名称和悬停说明");
   // Hints are the page's own (`data-tip` drawn at once), not the browser's delayed title bubble.
   await act(async () => {
-    scheduleButtonOf("逾期的活").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    moreOf("逾期的活").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
   const hint = document.querySelector<HTMLElement>(".plugin-tooltip");
-  check(hint !== null && hint.textContent === t.scheduleHint && getComputedStyle(hint).visibility === "visible",
-    "悬停日程按钮立即显示说明");
+  check(hint !== null && hint.textContent === t.moreActions("逾期的活") && getComputedStyle(hint).visibility === "visible",
+    "悬停更多按钮立即显示说明");
   await act(async () => {
-    scheduleButtonOf("逾期的活").dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
+    moreOf("逾期的活").dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
   });
   check(!document.querySelector(".plugin-tooltip"), "鼠标移开后提示收起");
+  // A completed row keeps only the delete item: its schedule and move doors are gone.
+  await openMenu("刚完成的活");
+  check(menu().querySelector('[data-menu-item="delete"]') !== null
+    && menu().querySelector('[data-menu-item="schedule"], [data-menu-item="move"]') === null,
+    "已完成的行菜单只保留删除");
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await wait();
   // The month opens on the row's day; a past day stays pickable, and a pick is only local until
   // the save — unlike the day's own editor before, nothing is written on the click itself.
-  await act(async () => scheduleButtonOf("逾期的活").click());
-  await wait();
+  await openSchedule("逾期的活");
   check(popover().getAttribute("role") === "group" && getComputedStyle(popover()).position === "fixed",
-    "点日程按钮打开浮层，fixed 定位不被列表裁掉");
+    "点菜单里的日期项打开浮层，fixed 定位不被列表裁掉");
   check(popover().querySelector(".todo-month-grid") !== null, "浮层里有月历");
   check(!popover().querySelector<HTMLButtonElement>(`[data-date="${dayFromNow(-3)}"]`)?.disabled,
     "改到期日允许选择过去的日期");
@@ -65,8 +81,7 @@ export async function verifyTaskEdit(
   check(ran.includes(`dida365/due.p1.late.${dayFromNow(1)}`), "保存把纯日期改动走日期命名空间交给插件");
   check(!document.querySelector(".plugin-schedule-edit__popover"), "保存成功后浮层收起");
   // A day picked together with a time of day goes through the time namespace as one action.
-  await act(async () => scheduleButtonOf("逾期的活").click());
-  await wait();
+  await openSchedule("逾期的活");
   await pickDay(dayFromNow(2));
   const allDay = popover().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   check(allDay.checked, "默认是全天");
@@ -83,8 +98,7 @@ export async function verifyTaskEdit(
   check(!ran.includes(`dida365/due.p1.late.${dayFromNow(2)}`), "设了时刻就不再另发一条纯日期动作");
   check(!document.querySelector(".plugin-schedule-edit__popover"), "时间保存成功后浮层收起");
   // A failed write reports through the row and the popover stays open until clicked away.
-  await act(async () => scheduleButtonOf("今天要做的活").click());
-  await wait();
+  await openSchedule("今天要做的活");
   await act(async () => popover().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   await wait();
   await typeInto(act, popover().querySelector<HTMLInputElement>('input[type="time"]')!, "10:00");
@@ -96,16 +110,14 @@ export async function verifyTaskEdit(
   await wait();
   check(!document.querySelector(".plugin-schedule-edit__popover"), "点浮层外自动收起");
   // Clearing the day goes out on its own click, like the repeat clear does.
-  await act(async () => scheduleButtonOf("学习清单的活").click());
-  await wait();
+  await openSchedule("学习清单的活");
   await act(async () => [...popover().querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__clear")]
     .find((button) => button.textContent === clearDateText)!.click());
   await wait();
   check(ran.includes("dida365/due.p2.study.clear"), "清除日期把 clear 动作发给插件");
   check(!document.querySelector(".plugin-schedule-edit__popover"), "清除成功后浮层收起");
   // A save with nothing changed sends nothing: the save itself is disabled until an edit.
-  await act(async () => scheduleButtonOf("逾期的活").click());
-  await wait();
+  await openSchedule("逾期的活");
   const ranBeforeIdle = ran.length;
   const idleSave = popover().querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!;
   check(idleSave.disabled, "没有改动时保存不可点");
@@ -115,8 +127,7 @@ export async function verifyTaskEdit(
   await act(async () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   await wait();
   // The repeat section: presets seeded from the row's rule, weekly days, and the anchor choice.
-  await act(async () => scheduleButtonOf("重复的活").click());
-  await wait();
+  await openSchedule("重复的活");
   const kinds = [...popover().querySelectorAll<HTMLButtonElement>('.plugin-schedule-edit__kinds[role="radiogroup"]')][0]
     .querySelectorAll<HTMLButtonElement>('[role="radio"]');
   check(kinds.length === 3 && kinds[0].getAttribute("aria-checked") === "true", "重复的活按规则落在「每天」预设上");
@@ -139,22 +150,19 @@ export async function verifyTaskEdit(
   check(!document.querySelector(".plugin-schedule-edit__popover"), "重复保存成功后浮层收起");
   // A row without a rule has nothing to clear; a rule-bearing row offers the clear, and the
   // plugin receives it as its own action.
-  await act(async () => scheduleButtonOf("逾期的活").click());
-  await wait();
+  await openSchedule("逾期的活");
   check([...popover().querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__clear")]
     .some((button) => button.textContent === t.repeatClear) === false, "没有重复的行没有清除按钮");
   await act(async () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   await wait();
-  await act(async () => scheduleButtonOf("重复的活").click());
-  await wait();
+  await openSchedule("重复的活");
   await act(async () => [...popover().querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__clear")]
     .find((button) => button.textContent === t.repeatClear)!.click());
   await wait();
   check(ran.includes("dida365/repeat.p4.loop.clear"), "清除重复把 clear 动作交给插件");
   // A failed repeat write reports through the row, like every write on this page. Touching a
   // preset again marks the section changed, so the save has something to send.
-  await act(async () => scheduleButtonOf("今天要做的活").click());
-  await wait();
+  await openSchedule("今天要做的活");
   await act(async () => popover().querySelector<HTMLButtonElement>('.plugin-schedule-edit__kinds [role="radio"]')!.click());
   await wait();
   await act(async () => popover().querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!.click());
@@ -163,4 +171,23 @@ export async function verifyTaskEdit(
     "重复保存失败在行内显示原因");
   await act(async () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   await wait();
+  // Moving to another list folds into the same menu (R41): the item opens a list picker without
+  // the row's own list, and a pick sends `move.<from>.<task>.<to>` as one action.
+  await openMenu("逾期的活");
+  await act(async () => menu().querySelector<HTMLButtonElement>('[data-menu-item="move"]')!.click());
+  await wait();
+  const targets = [...menu().querySelectorAll<HTMLButtonElement>("[data-menu-target]")];
+  check(targets.some((target) => target.dataset.menuTarget === "p2") && targets.some((target) => target.dataset.menuTarget === "inbox")
+    && !targets.some((target) => target.dataset.menuTarget === "p1"), "移动到清单列出其他清单与收集箱，不含当前清单");
+  await act(async () => menu().querySelector<HTMLButtonElement>('[data-menu-target="p2"]')!.click());
+  await wait();
+  check(ran.includes("dida365/move.p1.late.p2") && !document.querySelector(".plugin-task-menu"), "选中清单后把移动动作交给插件并收起菜单");
+  // A failed move closes the menu and reports through the row, like every write here.
+  await openMenu("重复的活");
+  await act(async () => menu().querySelector<HTMLButtonElement>('[data-menu-item="move"]')!.click());
+  await wait();
+  await act(async () => menu().querySelector<HTMLButtonElement>('[data-menu-target="p2"]')!.click());
+  await wait();
+  check(rowOf("重复的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick move failed with status 500"
+    && !document.querySelector(".plugin-task-menu"), "移动失败在行内说明原因，菜单收起");
 }

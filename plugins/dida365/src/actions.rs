@@ -3,7 +3,7 @@
 use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::sync::Mutex;
-use crate::api::{complete_task, create_project, create_task, delete_project, delete_task, fetch_projects, fetch_task, rename_project, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
+use crate::api::{complete_task, create_project, create_task, delete_project, delete_task, fetch_projects, fetch_task, move_task, rename_project, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
 use crate::model::{detail_due_time, detail_is_current, entry_from_task, local_due_millis, now_millis, pretty_task_title, DoneEntry, PluginState, ProjectList, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
@@ -104,6 +104,16 @@ pub(crate) fn parse_delete_action(action_id: &str) -> Option<(&str, &str)> {
     let (project_id, task_id) = parse_id_action(action_id, "delete.")?;
     let (task_id, suffix) = task_id.split_once('.')?;
     (suffix == "remove").then_some((project_id, task_id))
+}
+
+/// `move.<projectId>.<taskId>.<targetProjectId>`: the last segment names the destination list.
+/// The source ids carry no dots, so the first dot separates them; a target with a dot could
+/// authorize a neighbouring id and is rejected, while the inbox's special id is a real target.
+pub(crate) fn parse_move_action(action_id: &str) -> Option<(&str, &str, &str)> {
+    let (project_id, task_id) = parse_id_action(action_id, "move.")?;
+    let (task_id, target) = task_id.split_once('.')?;
+    let target = target.trim();
+    (target == "inbox" || valid_project_id(target)).then_some((project_id, task_id, target))
 }
 
 /// `due.<projectId>.<taskId>.<YYYY-MM-DD>` sets a new day; `clear` removes it.
@@ -613,6 +623,36 @@ pub(crate) fn handle(
     }
     if action_id.starts_with("delete.") {
         return Err("Invalid TickTick delete action".to_owned());
+    }
+    if let Some((project_id, task_id, target)) = parse_move_action(action_id) {
+        move_task(api, project_id, task_id, target)?;
+        // The row moves in memory too: its key and list change now, so the page shows the
+        // destination without waiting for the next poll of both lists.
+        let old_key = format!("{project_id}:{task_id}");
+        let new_key = format!("{target}:{task_id}");
+        if let Some(mut entry) = state.last_open.remove(&old_key) {
+            let was_published = state.published.remove(&old_key);
+            entry.project_id = target.to_owned();
+            entry.project_name = state.lists.iter()
+                .find(|list| list.id == target)
+                .map_or_else(String::new, |list| list.name.clone());
+            entry.modified_at = now_millis();
+            if was_published { state.published.insert(new_key.clone()); }
+            state.last_open.insert(new_key, entry);
+            state.detail.remove(&old_key);
+            state.verify_misses.remove(&old_key);
+            let mut snapshot = snapshot_from_memory(&state);
+            // A failed source list is carried from the host's last snapshot; the old key must
+            // not come back through that door after a confirmed move.
+            if state.host_task_actions_v2 {
+                snapshot["removedTaskIds"] = json!([old_key]);
+            }
+            publish(snapshot);
+        }
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("move.") {
+        return Err("Invalid TickTick move action".to_owned());
     }
     let Some((project_id, task_id)) = parse_id_action(action_id, "complete.") else {
         return Err("Unknown TickTick action".to_owned());

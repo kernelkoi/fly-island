@@ -1,0 +1,106 @@
+/* The row's ⋯ trigger and the menu it opens: the row's other acts folded into one panel, fixed
+   above the scrolling list (portal-ed to the body) and styled like the page's other popovers. */
+
+.plugin-tasks__more {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  align-self: start;
+  padding: 0;
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--corner-xs);
+  cursor: pointer;
+}
+
+.plugin-tasks__more:hover,
+.plugin-tasks__more[aria-expanded="true"] { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-tasks__more:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-task-menu {
+  position: fixed;
+  z-index: 40;
+  width: 184px;
+  padding: 4px;
+  display: grid;
+  gap: 1px;
+  max-height: calc(100vh - 12px);
+  color: var(--text-1);
+  background: var(--color-popover);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-md);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-black) 32%, transparent);
+  font-family: var(--font-ui);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.plugin-task-menu__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  color: var(--text-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--corner-xs);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plugin-task-menu__item:hover:not(:disabled) { background: var(--color-white-a08); }
+.plugin-task-menu__item:disabled { opacity: 0.5; cursor: default; }
+.plugin-task-menu__item:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.plugin-task-menu__item--danger { color: var(--color-danger); }
+
+.plugin-task-menu__chevron { margin-left: auto; color: var(--text-3); }
+
+/* The list picker: a back header, then the destinations, indented to the labels above. */
+.plugin-task-menu__header { color: var(--text-2); }
+
+.plugin-task-menu__lists {
+  display: grid;
+  gap: 1px;
+  max-height: 200px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.plugin-task-menu__list { padding-left: 30px; }
+.plugin-task-menu__list > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The delete confirmation replaces the items: the row stays until its own button writes. */
+.plugin-task-menu__confirm {
+  display: grid;
+  gap: 6px;
+  padding: 4px;
+}
+
+.plugin-task-menu__hint { margin: 0; color: var(--text-1); overflow-wrap: anywhere; }
+.plugin-task-menu__note { margin: 0; color: var(--text-2); font-size: calc(11px * var(--island-font-scale, 1)); }
+
+.plugin-task-menu__confirm-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+.plugin-task-menu__confirm-actions button {
+  padding: 3px 8px;
+  color: var(--text-1);
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.plugin-task-menu__confirm-actions button:hover:not(:disabled) { background: var(--color-white-a10); }
+.plugin-task-menu__confirm-actions button:disabled { opacity: 0.5; cursor: default; }
+.plugin-task-menu__confirm-actions button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.plugin-task-menu__ok { color: var(--color-danger) !important; }

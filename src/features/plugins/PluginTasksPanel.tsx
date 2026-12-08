@@ -19,6 +19,7 @@ import type { PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { pluginPriority, type PluginPriority } from "./pluginPriority";
 import { listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
+import { pluginMoveTargets } from "./pluginTaskMenuActions";
 import { DEFAULT_PLUGIN_VIEW, readViewDefault, sameViewDefault, viewListKey, type PluginViewDefault, type PluginViewList } from "./pluginViewDefault";
 import { usePluginViewDefault } from "./usePluginViewDefault";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
@@ -52,6 +53,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   const controls = usePluginTaskControls(id);
   const defaultView = usePluginViewDefault(id);
   const knownLists = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox, taskLists ?? NO_LISTS_META), [sessions, t.plugins.inbox, taskLists]);
+  const moveTargets = useMemo(() => pluginMoveTargets([...knownLists.values()], t.plugins.inbox), [knownLists, t.plugins.inbox]);
   // Metadata is authoritative when the plugin publishes it: a list that vanished from it was
   // deleted, so a pick for it must not linger. An older plugin sends none; keep its old behavior.
   const listMetaKnown = Array.isArray(taskLists);
@@ -302,7 +304,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
                 </div>
               )}
               {openRows.map((session) => (
-                <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} todayMillis={todayMillis} focus={focus} controls={controls} onOpenDetail={openDetail} />
+                <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} todayMillis={todayMillis} focus={focus} controls={controls} moveTargets={moveTargets} onOpenDetail={openDetail} />
               ))}
               {emptySearch ? (
                 <div className="plugin-tasks__filter-empty">
@@ -334,7 +336,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
                 <div className="plugin-tasks__done" role="group" aria-label={t.plugins.completedGroup(doneRows.length)}>
                   <p className="plugin-tasks__done-head">{t.plugins.completedGroup(doneRows.length)}</p>
                   {doneRows.map((session) => (
-                    <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} todayMillis={todayMillis} focus={focus} controls={controls} onOpenDetail={openDetail} />
+                    <TaskRow key={session.id} pluginId={id} session={session} locale={pluginLocale} showList={showList} todayMillis={todayMillis} focus={focus} controls={controls} moveTargets={moveTargets} onOpenDetail={openDetail} />
                   ))}
                 </div>
               )}

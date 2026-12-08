@@ -150,7 +150,7 @@ Concentric rings show balance first when nonnull, otherwise outer remaining perc
 | `status` | string | 仅 `running`、`waiting`、`completed` / Only these three values |
 | `updatedAt` | i64 | 最后真实活动时间 / Last real session activity |
 | `action` | string? | 点击传回插件的动作 id / ID sent back on click |
-| `actionPrefixes` | string[]? | 该行额外接受的动作 id 前缀（必须以 `.` 结尾，最多 8 个）/ Extra action-id prefixes this row accepts (each must end with `.`, at most 8) |
+| `actionPrefixes` | string[]? | 该行额外接受的动作 id 前缀（必须以 `.` 结尾，最多 9 个）/ Extra action-id prefixes this row accepts (each must end with `.`, at most 9) |
 
 宿主身份为 `<plugin-id>/<session-id>`，复用时间窗口筛选、排序、归档、已读、列表/卡片/紧凑模式、标题与折叠计数。仅启用且 live.status 为 running 时参与；历史文件不能每轮变成「刚完成」。waiting 不是工具审批 API。v1 没有 failed、model、effort、lastMessage、自定义图标或进度字段；当前来源名取 manifest.name.en，并非所有内置字段都能提供。
 

@@ -51,7 +51,7 @@ export const zhCN: SettingsPluginsText = {
       calendar: "日历视图", sync: "立即同步", search: "搜索任务", bookmark: "回到默认视图",
       listFilter: "按清单筛选", dateFilter: "按日期筛选", priorityFilter: "按优先级筛选", sort: "排序方式",
       quickAdd: "快速添加任务", quickAddDate: "选择日期", quickAddPriority: "选择优先级",
-      details: "任务详情", editBody: "编辑正文", schedule: "编辑日程", focus: "专注", deleteTask: "删除任务",
+      details: "任务详情", editBody: "编辑正文", schedule: "编辑日程", moveTask: "移动清单", focus: "专注", deleteTask: "删除任务",
     },
   },
   defaultView: {
@@ -143,7 +143,7 @@ export const en: SettingsPluginsText = {
       calendar: "Calendar view", sync: "Sync now", search: "Search tasks", bookmark: "Back to default view",
       listFilter: "Filter by list", dateFilter: "Filter by date", priorityFilter: "Filter by priority", sort: "Sort order",
       quickAdd: "Quick add", quickAddDate: "Choose a date", quickAddPriority: "Choose a priority",
-      details: "Task details", editBody: "Edit task description", schedule: "Edit schedule", focus: "Focus", deleteTask: "Delete tasks",
+      details: "Task details", editBody: "Edit task description", schedule: "Edit schedule", moveTask: "Move to list", focus: "Focus", deleteTask: "Delete tasks",
     },
   },
   defaultView: {

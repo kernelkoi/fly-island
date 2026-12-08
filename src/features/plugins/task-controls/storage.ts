@@ -18,6 +18,7 @@ export const DEFAULT_PLUGIN_TASK_CONTROLS = Object.freeze({
   details: true,
   editBody: true,
   schedule: true,
+  moveTask: true,
   focus: true,
   deleteTask: true,
 });

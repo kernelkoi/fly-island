@@ -1336,7 +1336,7 @@ const ja: Translations = {
           calendar: "カレンダー表示", sync: "今すぐ同期", search: "タスクを検索", bookmark: "既定の表示に戻る",
           listFilter: "リストで絞り込み", dateFilter: "日付で絞り込み", priorityFilter: "優先度で絞り込み", sort: "並べ替え",
           quickAdd: "タスクをすばやく追加", quickAddDate: "日付を選択", quickAddPriority: "優先度を選択",
-          details: "タスクの詳細", editBody: "本文を編集", schedule: "スケジュールを編集", focus: "集中", deleteTask: "タスクを削除",
+          details: "タスクの詳細", editBody: "本文を編集", schedule: "スケジュールを編集", moveTask: "リストへ移動", focus: "集中", deleteTask: "タスクを削除",
         },
       },
       defaultView: {

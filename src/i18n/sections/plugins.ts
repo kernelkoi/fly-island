@@ -143,6 +143,12 @@ export type PluginPageText = {
   confirmDeleteHint: string;
   deleteConfirmAction: string;
   deleteConfirmCancel: string;
+  /** The row's ⋯ menu: its trigger, and the row actions folded into it. */
+  moreActions: (title: string) => string;
+  menuSchedule: string;
+  menuMove: string;
+  menuDelete: string;
+  menuBack: string;
   /** The list filter's footer and the list manager: create, rename and delete task lists. */
   newList: string;
   newListPlaceholder: string;
@@ -274,6 +280,11 @@ export const zhCN: PluginPageText = {
   confirmDeleteHint: "删除后无法撤销",
   deleteConfirmAction: "确认删除",
   deleteConfirmCancel: "取消",
+  moreActions: (title) => `更多操作：${title}`,
+  menuSchedule: "日期与重复",
+  menuMove: "移动到清单",
+  menuDelete: "删除任务",
+  menuBack: "返回",
   newList: "新建清单",
   newListPlaceholder: "清单名称",
   createList: "创建清单",
@@ -398,6 +409,11 @@ export const en: PluginPageText = {
   confirmDeleteHint: "This cannot be undone",
   deleteConfirmAction: "Delete",
   deleteConfirmCancel: "Cancel",
+  moreActions: (title) => `More actions: ${title}`,
+  menuSchedule: "Date & repeat",
+  menuMove: "Move to list",
+  menuDelete: "Delete task",
+  menuBack: "Back",
   newList: "New list",
   newListPlaceholder: "List name",
   createList: "Create list",

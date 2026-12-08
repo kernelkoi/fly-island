@@ -1,6 +1,6 @@
 // Popover plumbing shared by the plugin page's row editors: the sort menu predates this and
 // keeps its own copy; new editors plug into the one contract here.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { pickerPopoverPlacement } from "../todos/datePickerCalendar";
 import { holdIslandPicker } from "../../lib/islandPicker";
 
@@ -32,15 +32,18 @@ function islandBounds(anchor: HTMLElement | null) {
  * which also bounds its height (see PluginScheduleEditor.css) so a tall panel scrolls instead
  * of running past the island.
  */
-export function usePopover<T extends HTMLElement = HTMLButtonElement>(open: boolean, onClose: () => void) {
+export function usePopover<T extends HTMLElement = HTMLButtonElement>(open: boolean, onClose: () => void, anchor?: RefObject<HTMLElement | null>) {
   const buttonRef = useRef<T | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  // A controlled editor (the row menu's schedule panel) has no trigger of its own; it borrows
+  // the button that opened it, for placement and for the click-away test.
+  const anchorOf = useCallback(() => anchor?.current ?? buttonRef.current, [anchor]);
 
   const placeNow = useCallback(() => {
-    const button = buttonRef.current;
+    const button = anchorOf();
     const popover = popoverRef.current;
     if (!button || !popover) return;
     const rect = button.getBoundingClientRect();
@@ -52,7 +55,7 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>(open: bool
       GAP,
       EDGE,
     ));
-  }, []);
+  }, [anchorOf]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -79,11 +82,12 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>(open: bool
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent | FocusEvent) => {
-      const target = event.target as Node;
-      if (!popoverRef.current?.contains(target) && !buttonRef.current?.contains(target)) closeRef.current();
+      const node = event.target as Node;
+      const source = anchorOf();
+      if (!popoverRef.current?.contains(node) && !source?.contains(node)) closeRef.current();
     };
     // The plugins page stays mounted while collapsed; close when the island is no longer expanded.
-    const island = buttonRef.current?.closest(".island");
+    const island = anchorOf()?.closest(".island");
     const observer = new MutationObserver(() => {
       if (!island?.classList.contains("island--expanded")) closeRef.current();
     });
@@ -98,7 +102,7 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>(open: bool
       document.removeEventListener("focusin", outside, true);
       window.removeEventListener("blur", blur);
     };
-  }, [open]);
+  }, [open, anchorOf]);
 
   return { buttonRef, popoverRef, place };
 }

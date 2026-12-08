@@ -762,3 +762,37 @@ fn deleting_a_list_forgets_its_rows_and_names_them_for_the_host() {
     assert!(state.done.is_empty());
     assert!(state.verify_misses.is_empty());
 }
+
+#[test]
+fn moving_a_task_rekeys_its_row_and_names_the_old_key_for_the_host() {
+    let server = Server::new(|request| Some(if request == "POST /task/move" {
+        ("204 No Content", "")
+    } else {
+        ("404 Not Found", "")
+    }));
+    let mut state = PluginState::default();
+    state.host_task_actions_v2 = true;
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
+    state.lists.push(ProjectList { id: "p2".into(), name: "生活".into() });
+    state.published.insert("p1:t1".into());
+    state.last_open.insert("p1:t1".into(), open_task("t1", "换清单的活", None, 1));
+    let state = Mutex::new(state);
+    let (result, published) = run_action("move.p1.t1.p2", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    // The endpoint takes an array of move operations; the body names both lists and the task.
+    assert_eq!(server.requests(), ["POST /task/move"]);
+    for field in [r#""fromProjectId":"p1""#, r#""toProjectId":"p2""#, r#""taskId":"t1""#] {
+        assert!(server.bodies()[0].contains(field), "{field}");
+    }
+    let published = published.expect("published snapshot");
+    // The old key must not come back through the host's failed-list carryover after the move.
+    assert_eq!(published["removedTaskIds"], json!(["p1:t1"]));
+    let row = &published["sessions"][0];
+    assert_eq!(row["id"], json!("p2:t1"));
+    assert_eq!(row["listId"], json!("p2"));
+    assert_eq!(row["cwd"], json!("生活"));
+    let state = state.lock().unwrap();
+    assert!(!state.last_open.contains_key("p1:t1"));
+    assert!(state.published.contains("p2:t1") && !state.published.contains("p1:t1"));
+    assert_eq!(state.last_open["p2:t1"].project_name, "生活");
+}

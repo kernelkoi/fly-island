@@ -240,6 +240,19 @@ pub(crate) fn update_schedule(api: &Api<'_>, project_id: &str, task_id: &str, da
     Ok(())
 }
 
+/// Move a task to another list. The endpoint takes an array of move operations even for one
+/// task; `to_project_id` may be the special inbox id. A list that no longer exists fails the
+/// write normally, so the row stays where it was.
+pub(crate) fn move_task(api: &Api<'_>, from_project_id: &str, task_id: &str, to_project_id: &str) -> Result<(), String> {
+    let body = json!([{
+        "fromProjectId": from_project_id,
+        "toProjectId": to_project_id,
+        "taskId": task_id,
+    }]);
+    post_write(api, "/task/move", &body, "move")?;
+    Ok(())
+}
+
 /// Set or clear the recurrence rule. `rule` is the raw RRULE / ERULE string, `from` the anchor
 /// (`"0"` due date, `"1"` completion time, `"2"` provider default — `repeatFrom` is missing from
 /// the provider's own docs but works, 实测 2026-11-29). Clearing sends `""`: the endpoint ignores
