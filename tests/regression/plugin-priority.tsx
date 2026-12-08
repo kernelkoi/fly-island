@@ -7,10 +7,13 @@ import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
+import { PLUGIN_LAST_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginLastView.ts";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const locale = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN";
 localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+// Pages in one worker share localStorage; the page keeps its own last view, so start clean.
+localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
 const t = TRANSLATIONS[locale].plugins;
 const dayFromNow = (offset: number) => {
   const date = new Date();

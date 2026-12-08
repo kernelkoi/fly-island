@@ -56,7 +56,7 @@ export const zhCN: SettingsPluginsText = {
   },
   defaultView: {
     title: "默认视图",
-    hint: "任务页打开时套用这里的视图和筛选，工具栏的书签可随时回到这里；收起岛上的图标也按同一组清单、日期和优先级统计未完成数。同一组内选中多个时任一命中即可，三组条件需同时满足；一组都不选时统计该组的全部值。",
+    hint: "第一次打开任务页时套用这里的视图和筛选，之后打开继续上次离开的页面，工具栏的书签可随时回到这里；收起岛上的图标也按同一组清单、日期和优先级统计未完成数。同一组内选中多个时任一命中即可，三组条件需同时满足；一组都不选时统计该组的全部值。",
     view: "打开时",
     views: { today: "待办", calendar: "日历" },
     list: "清单",
@@ -148,7 +148,7 @@ export const en: SettingsPluginsText = {
   },
   defaultView: {
     title: "Default view",
-    hint: "The task page opens with this view and these filters, and the toolbar bookmark returns to them; the collapsed island’s icon counts open tasks with the same lists, dates and priorities. Within a group, any pick counts; across groups, all must match; an empty group means every value.",
+    hint: "The task page opens with this view and these filters on its first open; later opens continue from the page you left, and the toolbar bookmark returns to these at any time. The collapsed island’s icon counts open tasks with the same lists, dates and priorities. Within a group, any pick counts; across groups, all must match; an empty group means every value.",
     view: "Opens with",
     views: { today: "Tasks", calendar: "Calendar" },
     list: "Lists",

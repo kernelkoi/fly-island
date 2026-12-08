@@ -21,6 +21,7 @@ import { pluginPriority, type PluginPriority } from "./pluginPriority";
 import { listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { pluginMoveTargets } from "./pluginTaskMenuActions";
 import { DEFAULT_PLUGIN_VIEW, readViewDefault, sameViewDefault, viewListKey, type PluginViewDefault, type PluginViewList } from "./pluginViewDefault";
+import { readLastView, writeLastView } from "./pluginLastView";
 import { usePluginViewDefault } from "./usePluginViewDefault";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
 import { usePluginSearch } from "./usePluginSearch";
@@ -47,9 +48,9 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   const t = useTranslation();
   // The task being worked on, shared with the collapsed island.
   const focus = usePluginFocusOrNone();
-  // The combination this page opens with, shared with the collapsed island and edited in
-  // Settings. It seeds the state once; later changes are the user's until the bookmark restores
-  // it again, so a settings edit never moves the page underneath them.
+  // The default view, shared with the collapsed island and edited in Settings. It seeds a first
+  // launch and the toolbar bookmark restores it; the page's own state (kept as the last view) is
+  // what a later open continues from, so a settings edit never moves the page underneath them.
   const controls = usePluginTaskControls(id);
   const defaultView = usePluginViewDefault(id);
   const knownLists = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox, taskLists ?? NO_LISTS_META), [sessions, t.plugins.inbox, taskLists]);
@@ -64,8 +65,9 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
     if (!key) return null;
     return knownLists.get(key) ?? { key, id: list.id, name: list.name ?? list.id ?? key, count: 0 };
   }
-  // Read the default once, at mount: a fresh page opens with the latest stored combination.
-  const [initialView] = useState(() => readViewDefault(id) ?? DEFAULT_PLUGIN_VIEW);
+  // Read once, at mount: a first launch opens with the default view from Settings, later opens
+  // continue from the combination the page was last left in.
+  const [initialView] = useState(() => readLastView(id) ?? readViewDefault(id) ?? DEFAULT_PLUGIN_VIEW);
   const [pickedView, setView] = useState<TodoView>(() => controls.calendar ? initialView.view : "today");
   const [pickedDates, setDateFilter] = useState<PluginDateFilter[]>(() => controls.dateFilter ? [...initialView.dateFilters] : NO_DATES);
   const [pickedPriorities, setPriorityFilter] = useState<PluginPriority[]>(() => controls.priorityFilter ? [...initialView.priorities] : NO_PRIORITIES);
@@ -171,24 +173,31 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
       doneRows: done.sort((a, b) => b.updatedAt - a.updatedAt),
     };
   }, [shown, activeSort, today, t.plugins.inbox, locale]);
-  const done = doneRows.length;
   const showSort = controls.sort && openRows.length > 0;
   const showBookmark = controls.bookmark && configured && sessions.length > 0;
   const showSearch = controls.search && !isCalendar && configured && sessions.length > 0;
   const showSearchInput = configured && !isCalendar && controls.search && searchOpen;
   const showSync = controls.sync && configured;
   const showSettings = hasSettings && onOpenSettings !== undefined;
-  const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showSort || showSettings || done > 0;
+  const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showSort || showSettings;
   const showFilters = configured && (hasDateFilter || priorityShown || showListFilter);
   // The bookmark compares the page with the default view set in Settings and restores it; the
-  // page itself never writes the default, so the two cannot drift into different combinations.
-  const currentView: Pick<PluginViewDefault, "view" | "dateFilters" | "lists" | "priorities"> = {
+  // page keeps its own combination as the last view, so the two never drift apart.
+  const currentView = useMemo<Pick<PluginViewDefault, "view" | "dateFilters" | "lists" | "priorities">>(() => ({
     view,
     dateFilters,
     lists: picks.map((entry) => ({ id: entry.id, name: entry.id ? null : entry.name })),
     priorities: priorityFilter,
-  };
+  }), [view, dateFilters, picks, priorityFilter]);
   const isDefault = sameViewDefault(currentView, defaultView);
+  // Keep what the page shows for the next open, the bookmark's restore included. A page left on
+  // its seed writes nothing, so an untouched page still follows a later Settings edit.
+  const keptLastView = useRef(false);
+  useEffect(() => {
+    if (!keptLastView.current && sameViewDefault(currentView, initialView)) return;
+    keptLastView.current = true;
+    writeLastView(id, currentView);
+  }, [id, initialView, currentView]);
   return (
     <section className={`plugin-tasks__plugin${isCalendar ? " plugin-tasks__plugin--calendar" : ""}`} aria-label={name[pluginLocale]}>
       {(showToolbar || showSearchInput || showFilters) && <div className="plugin-tasks__header">
@@ -213,12 +222,6 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
           settings={showSettings ? () => onOpenSettings?.(id) : undefined}
         >
           {showSort && <PluginSortMenu mode={activeSort} modes={sortModes} onChange={setSort} />}
-          {done > 0 && (
-            <span className="plugin-tasks__progress">
-              <progress value={done} max={shown.length} aria-label={t.notebook.doneOf(done, shown.length)} />
-              <span aria-hidden="true">{done}/{shown.length}</span>
-            </span>
-          )}
         </PluginTasksToolbar>}
         {showSearchInput && (
           <div className="todo-form plugin-tasks__search">

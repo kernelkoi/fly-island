@@ -1345,7 +1345,7 @@ const es: Translations = {
       },
       defaultView: {
         title: "Vista predeterminada",
-        hint: "La página de tareas se abre con esta vista y estos filtros, y el marcador de la barra vuelve a ellos; el icono de la isla recogida cuenta las tareas pendientes con las mismas listas, fechas y prioridades. Dentro de un grupo basta una coincidencia; entre grupos deben coincidir todos; un grupo vacío abarca todos los valores.",
+        hint: "La página de tareas se abre con esta vista y estos filtros la primera vez; después continúa desde la página donde la dejaste, y el marcador de la barra vuelve a ellos cuando quieras. El icono de la isla recogida cuenta las tareas pendientes con las mismas listas, fechas y prioridades. Dentro de un grupo basta una coincidencia; entre grupos deben coincidir todos; un grupo vacío abarca todos los valores.",
         view: "Se abre con",
         views: { today: "Tareas", calendar: "Calendario" },
         list: "Listas",

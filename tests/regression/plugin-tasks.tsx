@@ -4,6 +4,7 @@ import { I18nProvider } from "../../src/i18n";
 import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
+import { PLUGIN_LAST_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginLastView.ts";
 import { dayFromNow, dayToday, locale, name, ran, setDidaStatus, t, todoText } from "./pluginTasksFixture.ts";
 import { verifyTaskFocus } from "./pluginFocusChecks.ts";
 import { verifyTaskDetail } from "./pluginDetailChecks.ts";
@@ -16,6 +17,8 @@ import "../../src/styles/base.css";
 import "../../src/features/plugins/PluginTasksPanel.css";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+// Pages in one worker share localStorage; the page keeps its own last view, so start clean.
+localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
 const messages: string[] = [];
 function check(condition: unknown, label: string) {
   if (!condition) throw new Error(label);
@@ -62,7 +65,7 @@ try {
     check(emptyBlock?.querySelector(".plugin-tasks__none")?.textContent === t.noTasks,
       "已配置但没有未完成任务时显示没有待办");
     check(document.querySelector(".plugin-tasks .agent-quota__agent"), "额度环用 Agent 页的原生组件");
-    check(document.querySelector(".plugin-tasks__progress span")?.textContent === "2/8", "待办视图显示完成进度");
+    check(document.querySelector(".plugin-tasks__progress") === null, "工具栏不再显示完成进度条");
     const viewSwitch = document.querySelector(".plugin-tasks__toolbar .todo-view-switch");
     check(viewSwitch && viewSwitch.querySelectorAll(".todo-view-switch__segment").length === 2, "插件页有待办和日历两个视图");
     await act(async () => document.querySelector<HTMLButtonElement>('.todo-view-switch__segment[data-view="calendar"]')!.click()); await wait();
@@ -312,7 +315,7 @@ try {
     // The sort picker names the mode in force, and each option says what it does to the order.
     const sortButton = document.querySelector<HTMLButtonElement>(".plugin-tasks__aside .plugin-tasks__sort");
     check(sortButton?.getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.due.label}` && sortButton?.querySelector(".plugin-tasks__sort-name")?.textContent === t.sortModes.due.label, "排序按钮显示当前规则名，无障碍名里也带着它");
-    check(getComputedStyle(sortButton!).height === "24px" && sortButton?.nextElementSibling?.classList.contains("plugin-tasks__progress"), "排序按钮与工具栏其他按钮同高，排在进度条左侧");
+    check(getComputedStyle(sortButton!).height === "24px" && sortButton?.parentElement?.lastElementChild === sortButton, "排序按钮与工具栏其他按钮同高，排在工具栏末尾");
     check(document.querySelectorAll(".plugin-tasks__sort").length === 2, "有待办行的插件块才有排序按钮");
     // 476px is the island at its narrowest (560 x the 0.85 scale): the row must still fit.
     const toolbar = document.querySelector<HTMLElement>(".plugin-tasks__toolbar")!;
@@ -367,6 +370,8 @@ try {
     await verifyTaskControls(check, pickList, wait);
   }
   await act(async () => root.unmount());
+  // Pages in one worker share localStorage; leave no view behind.
+  localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {
   messages.push(`FAIL ${String(error)}`);

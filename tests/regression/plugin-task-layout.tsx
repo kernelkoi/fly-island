@@ -4,6 +4,7 @@ import { I18nProvider } from "../../src/i18n";
 import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { PLUGIN_TASK_CONTROLS_KEY } from "../../src/features/plugins/task-controls/storage";
+import { PLUGIN_LAST_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginLastView.ts";
 import { setPluginTaskControl, type PluginTaskControls } from "../../src/features/plugins/usePluginTaskControls";
 import { dayFromNow, name, locale, setDidaLayoutRows, t } from "./pluginTasksFixture.ts";
 import "../../src/styles/tokens.css";
@@ -11,6 +12,8 @@ import "../../src/styles/base.css";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.removeItem(PLUGIN_TASK_CONTROLS_KEY);
+// Pages in one worker share localStorage; the page keeps its own last view, so start clean.
+localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
 const fixture = document.getElementById("fixture")!;
 const root = createRoot(fixture);
 const messages: string[] = [];
@@ -151,5 +154,6 @@ try {
 } finally {
   await act(async () => root.unmount());
   localStorage.removeItem(PLUGIN_TASK_CONTROLS_KEY);
+  localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
 }
 document.getElementById("results")!.textContent = messages.join("\n");

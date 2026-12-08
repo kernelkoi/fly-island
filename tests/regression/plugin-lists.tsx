@@ -4,12 +4,15 @@ import { I18nProvider } from "../../src/i18n";
 import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
+import { PLUGIN_LAST_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginLastView.ts";
 import { ran, t } from "./pluginListsFixture.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import "../../src/features/plugins/PluginTasksPanel.css";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+// Pages in one worker share localStorage; the page keeps its own last view, so start clean.
+localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
 const messages: string[] = [];
 function check(condition: unknown, label: string) {
   if (!condition) throw new Error(label);

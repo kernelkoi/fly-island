@@ -112,8 +112,8 @@
   max-width: 100%;
 }
 
-/* The sort picker sits in the toolbar, left of the progress line. It names the mode in force, so
-   the order on screen never has to be guessed from an arrow icon. */
+/* The sort picker sits at the toolbar's end. It names the mode in force, so the order on screen
+   never has to be guessed from an arrow icon. */
 .plugin-tasks__sort {
   max-width: 92px;
   height: 24px;
@@ -201,39 +201,6 @@
   color: var(--text-3);
   font-size: calc(10px * var(--island-font-scale, 1));
   line-height: 1.35;
-}
-
-/* The completion line at the toolbar's end: the count stays whole, the bar gives up width when
-   the row runs out of it (the island's narrowest width leaves room for every control). */
-.plugin-tasks__progress {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-2);
-  font-size: calc(11px * var(--island-font-scale, 1));
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.plugin-tasks__progress progress {
-  appearance: none;
-  width: 84px;
-  height: 5px;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-pill);
-  flex-shrink: 1;
-}
-
-.plugin-tasks__progress progress::-webkit-progress-bar {
-  background: var(--color-white-a18);
-  border-radius: var(--radius-pill);
-}
-
-.plugin-tasks__progress progress::-webkit-progress-value {
-  background: var(--color-accent);
-  border-radius: var(--radius-pill);
 }
 
 /* Use the label's width until the picker needs a line of its own. */
