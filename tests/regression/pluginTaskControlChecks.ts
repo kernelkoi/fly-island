@@ -32,13 +32,14 @@ export async function verifyTaskControls(check: (condition: unknown, label: stri
     await switchControls(false, "search");
     check(rows().length === initialRows && !query(".plugin-tasks__search, .plugin-tasks__search-toggle"), "关闭搜索移除界面和关键词筛选");
 
+    // A click on the row's text opens the detail popup.
     await click(".plugin-tasks__open");
     await wait();
     await switchControls(false, "editBody", "deleteTask");
     check(document.querySelector(".plugin-detail__text") && !document.querySelector(".plugin-detail__input, .plugin-detail__head .plugin-tasks__delete"),
       "正文与删除开关即时让详情变为只读且隐藏垃圾桶");
     await switchControls(false, "details");
-    check(!document.querySelector(".plugin-detail") && !query(".plugin-tasks__open"), "关闭详情后收起浮层，任务标题恢复纯文字");
+    check(!document.querySelector(".plugin-detail") && !query(".plugin-tasks__open"), "关闭详情后收起浮层，任务标题恢复纯文字（不再能打开详情）");
     await click(".plugin-focus__more");
     await act(async () => document.querySelector<HTMLButtonElement>('[data-focus-minutes="15"]')!.click());
     check(query(".todo-countdown"), "关闭专注前计时已经启动");

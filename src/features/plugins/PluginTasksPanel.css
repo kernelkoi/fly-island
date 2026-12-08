@@ -288,8 +288,9 @@
   gap: 1px;
 }
 
-/* The row's text as one big click target for its detail popup. It stays visually the plain row:
-   only the cursor and a quiet title colour on hover say it is clickable. */
+/* The row's text as one big click target for its detail popup. A right-click on it copies the
+   title. It stays visually the plain row: only the cursor and a quiet title colour on hover say
+   it is clickable. */
 .plugin-tasks__open {
   min-width: 0;
   display: flex;
@@ -339,6 +340,24 @@
   overflow-wrap: anywhere;
   font-size: calc(11px * var(--island-font-scale, 1));
   line-height: 1.35;
+}
+
+/* The row's own answer to a copy: the detail line steps aside for a moment, in place, so the
+   row's height never changes. */
+.plugin-tasks__copied {
+  color: color-mix(in srgb, var(--color-success) 70%, var(--text-1));
+  font-size: calc(11px * var(--island-font-scale, 1));
+  line-height: 1.35;
+  animation: pluginTasksCopied 160ms ease both;
+}
+
+@keyframes pluginTasksCopied {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plugin-tasks__copied { animation: none; }
 }
 
 /* The calendar uses the todo page's layout inside the plugin page. */

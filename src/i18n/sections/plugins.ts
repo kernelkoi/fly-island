@@ -109,6 +109,11 @@ export type PluginPageText = {
    *  line, the fallback when the plugin's answer is unusable, the close button, the checklist
    *  section, and the "nothing to show" line for a task without body or steps. */
   taskDetail: (title: string) => string;
+  /** The row title's own button: the hint the row shows before it is used, the line that
+   *  confirms a copy, and the failure line. */
+  copyTitleHint: string;
+  titleCopied: string;
+  copyFailed: string;
   detailTitle: string;
   detailLoading: string;
   detailUnavailable: string;
@@ -261,6 +266,9 @@ export const zhCN: PluginPageText = {
   timeAllDay: "全天",
   timeAt: "时刻",
   taskDetail: (title) => `查看详情：${title}`,
+  copyTitleHint: "右键复制标题，Shift+Enter 也可以",
+  titleCopied: "已复制",
+  copyFailed: "复制失败，请重试",
   detailTitle: "任务详情",
   detailLoading: "正在获取详情…",
   detailUnavailable: "无法获取任务详情",
@@ -393,6 +401,9 @@ export const en: PluginPageText = {
   timeAllDay: "All day",
   timeAt: "Time",
   taskDetail: (title) => `View details: ${title}`,
+  copyTitleHint: "Right-click to copy the title; Shift+Enter works too",
+  titleCopied: "Copied",
+  copyFailed: "Copy failed, try again",
   detailTitle: "Task details",
   detailLoading: "Loading details…",
   detailUnavailable: "Details unavailable",

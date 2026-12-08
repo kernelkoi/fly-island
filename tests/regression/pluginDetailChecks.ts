@@ -16,8 +16,40 @@ export async function verifyTaskDetail(
   wait: () => Promise<void>,
 ) {
   const openOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__open")!;
+  // A left click opens the detail popup; the right button copies the title instead.
+  const openDetail = async (title: string) => {
+    await act(async () => openOf(title).click());
+    await wait();
+  };
+  const copyOf = async (title: string) => {
+    await act(async () => openOf(title).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+    await wait();
+  };
   check(document.querySelectorAll(".plugin-tasks__open").length === 9, "每行的文字都是详情入口");
   check(openOf("逾期的活").getAttribute("aria-label") === t.taskDetail("逾期的活"), "详情入口有无障碍名称");
+  // A right-click copies the title and says so in place, without opening the popup.
+  const copied: string[] = [];
+  const realWrite = navigator.clipboard?.writeText;
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text: string) => { copied.push(text); } },
+  });
+  await copyOf("逾期的活");
+  check(copied.join("|") === "逾期的活" && !document.querySelector(".plugin-detail"), "右键复制标题，不弹详情");
+  check(rowOf("逾期的活").querySelector(".plugin-tasks__copied")?.textContent === t.titleCopied
+    && !rowOf("逾期的活").querySelector(".plugin-tasks__detail"), "复制后行内显示「已复制」，详情行让位");
+  check(rowOf("今天要做的活").querySelector(".plugin-tasks__copied") === null, "只有被右键的那一行说已复制");
+  // The hint clears itself; the row goes back to its detail line.
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1_900)); });
+  check(!rowOf("逾期的活").querySelector(".plugin-tasks__copied") && rowOf("逾期的活").querySelector(".plugin-tasks__detail"),
+    "「已复制」一两秒后自动消失，详情行回来");
+  // The keyboard door: Shift+Enter copies too, as the context menu key does.
+  await act(async () => openOf("逾期的活").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true })));
+  await wait();
+  check(copied.length === 2 && !document.querySelector(".plugin-detail") && rowOf("逾期的活").querySelector(".plugin-tasks__copied") !== null,
+    "Shift+Enter 复制标题而不弹详情");
+  if (realWrite) Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: realWrite } });
+  else delete (navigator as { clipboard?: unknown }).clipboard;
   // Deleting (R37): every row declares the delete namespace, open and done alike; the door sits
   // in the row's ⋯ menu (R41) instead of a trash button on every row.
   const moreOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__more")!;
@@ -71,8 +103,7 @@ export async function verifyTaskDetail(
   });
   await wait();
   check(failTrigger.isConnected && document.activeElement === failTrigger, "删除失败后焦点回到更多按钮");
-  await act(async () => openOf("逾期的活").click());
-  await wait();
+  await openDetail("逾期的活");
   const card = document.querySelector(".plugin-detail-overlay");
   check(card?.getAttribute("role") === "dialog" && card?.getAttribute("aria-label") === t.detailTitle, "点行文字弹出详情框");
   check(ran.includes("dida365/detail.p1.late.fetch"), "打开详情向插件发 fetch 动作");
@@ -90,8 +121,7 @@ export async function verifyTaskDetail(
   await wait();
   check(!document.querySelector(".plugin-detail"), "Escape 收起详情");
   // A CHECKLIST task shows its steps; the finished step reads as done.
-  await act(async () => openOf("重复的活").click());
-  await wait();
+  await openDetail("重复的活");
   const items = [...document.querySelectorAll(".plugin-detail__item")];
   check(document.querySelector(".plugin-detail__items")?.getAttribute("aria-label") === t.checklistItems && items.length === 2,
     "清单任务显示子任务清单");
@@ -101,14 +131,12 @@ export async function verifyTaskDetail(
   await wait();
   // A read-only popup without body or steps says so instead of showing blank space; an open row's
   // empty body is just an empty editor, ready to type in.
-  await act(async () => openOf("刚完成的活").click());
-  await wait();
+  await openDetail("刚完成的活");
   check(document.querySelector(".plugin-detail__empty")?.textContent === t.detailEmpty, "没有内容的任务显示空态");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
   await wait();
   // The plugin's own one-line error reaches the popup, like a row's inline error.
-  await act(async () => openOf("生活清单的活").click());
-  await wait();
+  await openDetail("生活清单的活");
   check(document.querySelector(".plugin-detail__failed")?.textContent === "TickTick detail lookup failed with status 401",
     "详情获取失败在弹框里说明原因");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
@@ -123,8 +151,7 @@ export async function verifyTaskDetail(
     });
     await wait();
   };
-  await act(async () => openOf("逾期的活").click());
-  await wait();
+  await openDetail("逾期的活");
   const input = () => document.querySelector<HTMLTextAreaElement>(".plugin-detail__input")!;
   check(input().getAttribute("aria-label") === t.editDetail("逾期的活") && input().value === "逾期任务的正文", "未完成行的详情框里正文可编辑");
   const saveButton = () => document.querySelector<HTMLButtonElement>(".plugin-detail__save")!;
@@ -156,8 +183,7 @@ export async function verifyTaskDetail(
   check(!document.querySelector(".plugin-detail"), "Enter 保存后收起弹框");
   // Reopening after a save must open every time: the mock cache mirrors each save, and a cleared
   // body reads as an empty editor, never as a broken popup.
-  await act(async () => openOf("逾期的活").click());
-  await wait();
+  await openDetail("逾期的活");
   check(input().value === "回车保存的正文", "保存后重开详情框显示已保存的正文");
   await typeDraft("");
   await act(async () => saveButton().click());
@@ -165,8 +191,7 @@ export async function verifyTaskDetail(
   check(input().value === "", "清空保存后编辑框为空");
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
   await wait();
-  await act(async () => openOf("逾期的活").click());
-  await wait();
+  await openDetail("逾期的活");
   check(document.querySelector(".plugin-detail") !== null && input().value === "", "清空正文保存后重开，详情框照常打开且为空");
   // Put a body back, so the later detail-keyword search check has one to find.
   await typeDraft("逾期任务的正文");
@@ -175,8 +200,7 @@ export async function verifyTaskDetail(
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
   await wait();
   // A failed save keeps the draft and says why, like every write on this page.
-  await act(async () => openOf("学习清单的活").click());
-  await wait();
+  await openDetail("学习清单的活");
   await typeDraft("保存失败的草稿");
   await act(async () => saveButton().click());
   await wait();
@@ -186,8 +210,7 @@ export async function verifyTaskDetail(
   // Done rows read the detail but have no editor.
   await act(async () => document.querySelector<HTMLButtonElement>(".plugin-detail__close")!.click());
   await wait();
-  await act(async () => openOf("已完成的活").click());
-  await wait();
+  await openDetail("已完成的活");
   check(document.querySelector(".plugin-detail__text")?.textContent === "p1:done 的正文" && !document.querySelector(".plugin-detail__input"),
     "已完成行的详情只读，没有编辑框");
   // A confirmed delete takes the row away: the mock drops it from the live snapshot, the way the

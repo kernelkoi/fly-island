@@ -299,7 +299,8 @@ try {
     check(ran.includes("dida365/complete.p1.late"), "点勾运行该会话的动作");
     check(rowOf("逾期的活").querySelector(".plugin-tasks__error")?.textContent === "TickTick completion failed with status 401", "勾选失败在行内显示错误");
     check(checkOf("逾期的活").getAttribute("aria-label") === t.markComplete("逾期的活"), "勾选按钮有无障碍名称");
-    // The detail popup: the row's text opens it, the plugin's own fetch answers it.
+    // The detail popup: the row's text opens it with a left click; the right button copies the
+    // title instead. The plugin's own fetch answers it.
     await verifyTaskDetail(check, t, ran, rowOf, act, wait);
     // The schedule editor writes through the row's day / time / repeat namespaces (R29 / R30).
     await verifyTaskEdit(check, t, ran, rowOf, act, wait, dayFromNow);

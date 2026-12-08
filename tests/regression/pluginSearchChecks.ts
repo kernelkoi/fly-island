@@ -51,7 +51,7 @@ export async function verifyTaskSearch(
   // A keyword that no title carries but a cached body does still finds its row.
   await typeQuery("正文");
   check(titles().join("|") === "逾期的活", "详情正文里的关键词也能找到那一行");
-  check(rowOf("逾期的活").querySelector(".plugin-tasks__open") !== null, "搜索结果里的行仍是详情入口");
+  check(rowOf("逾期的活").querySelector(".plugin-tasks__open") !== null, "搜索结果里的行仍可点标题看详情、右键复制");
   // Nothing matches: the page says so and hands back the clear.
   await typeQuery("不存在的词");
   check(titles().length === 0 && document.querySelector(".plugin-tasks__filter-empty p")?.textContent === t.noTaskMatch,

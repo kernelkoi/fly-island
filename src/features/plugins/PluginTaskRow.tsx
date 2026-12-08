@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { PluginFocusButton } from "./PluginFocusButton";
 import { detailPrefix } from "./PluginTaskDetail";
@@ -45,6 +45,9 @@ function rowDetail(session: PluginSession, statusLabel: string, t: PluginPageTex
   return parts.filter(Boolean).join(" · ");
 }
 
+/** How long the row keeps saying it copied. */
+const COPIED_MS = 1_800;
+
 /** One task row in the todo page's own item shape: a check on the left, title and detail. */
 export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showList, todayMillis, focus, controls, moveTargets, onOpenDetail }: {
   pluginId: string;
@@ -61,6 +64,10 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
   const [pending, setPending] = useState(false);
   const [menuPending, setMenuPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Right-clicking the title copies it; this is the row's own short-lived "copied" line.
+  const [copied, setCopied] = useState(false);
+  // A failed copy says so in the row, next to whatever the plugin's own actions reported.
+  const [copyError, setCopyError] = useState<string | null>(null);
   const completed = session.status === "completed";
   const menu = taskMenuActions(session, controls, moveTargets);
   const showMenu = menu.schedule || menu.move || menu.remove;
@@ -71,9 +78,28 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
   const isFocused = controls.focus && focus.focus?.pluginId === pluginId && focus.focus.taskId === session.id;
   // The provider's own importance; "none" is not drawn at all.
   const priority = pluginPriority(session);
-  // Clicking the row's text opens its detail popup, but only when the row declares the
-  // namespace for it: an older plugin build keeps plain, non-clickable rows.
+  // The row's text is one button. A left click opens the detail popup, the gesture the row has
+  // always answered; copying the title — the row's most wanted hand-off — sits on the right
+  // button, which costs no popup. Only rows that declared the detail namespace get the button: an
+  // older plugin build keeps plain, non-clickable rows.
   const hasDetail = controls.details && Boolean(detailPrefix(session));
+  // Says "copied" for a moment, then the detail line comes back.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), COPIED_MS);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const copyTitle = () => {
+    const clipboard = navigator.clipboard;
+    if (!clipboard) {
+      setCopyError(t.copyFailed);
+      return;
+    }
+    setCopyError(null);
+    void clipboard.writeText(session.title)
+      .then(() => setCopied(true))
+      .catch(() => setCopyError(t.copyFailed));
+  };
   const title = (
     <>
       {priority !== "none" && (
@@ -111,9 +137,31 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
       </button>
       <div className="plugin-tasks__text">
         {hasDetail ? (
-          <button className="plugin-tasks__open" type="button" aria-label={t.taskDetail(session.title)} onClick={(event) => onOpenDetail(session, event.currentTarget)}>
+          <button
+            className="plugin-tasks__open"
+            type="button"
+            aria-label={t.taskDetail(session.title)}
+            data-tip={copied ? t.titleCopied : t.copyTitleHint}
+            onClick={(event) => onOpenDetail(session, event.currentTarget)}
+            onContextMenu={(event) => {
+              // The right button copies instead of opening the browser's menu, which has nothing
+              // to offer a task row. The detail stays one left click away.
+              event.preventDefault();
+              copyTitle();
+            }}
+            onKeyDown={(event) => {
+              // Enter and Space open the detail, as the button's own click does. The context-menu
+              // key and Shift+Enter are the keyboard doors to a copy, since a right button is not
+              // always at hand.
+              if (event.key === "ContextMenu" || (event.key === "Enter" && event.shiftKey)) {
+                event.preventDefault();
+                copyTitle();
+              }
+            }}
+          >
             <span className="todo-title" lang={locale}>{title}</span>
-            {detail && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
+            {detail && !copied && <span className="plugin-tasks__detail" lang={locale}>{detail}</span>}
+            {copied && <span className="plugin-tasks__copied" lang={locale} role="status">{t.titleCopied}</span>}
           </button>
         ) : (
           <>
@@ -122,6 +170,7 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
           </>
         )}
         {error && <span className="plugin-tasks__error" role="alert">{error}</span>}
+        {copyError && <span className="plugin-tasks__error" role="alert">{copyError}</span>}
       </div>
       {showActions && <span className="plugin-tasks__actions">
         {/* Starting a task is this side's own act: the provider's task is not written to, and
