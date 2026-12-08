@@ -39,12 +39,12 @@ export function hasSettingsIcon(name: string): name is SettingsIconName {
 
 export function SettingsCategoryIcon({ name, plugin, size = 18 }: {
   name?: SettingsIconName;
-  /** A plugin's page: its id and, outside the catalog, the panel icon its manifest names. */
-  plugin?: { id: string; panelIcon?: PluginPanelIcon };
+  /** A plugin's page: its id, the brand icon its manifest names, and its panel icon fallback. */
+  plugin?: { id: string; icon?: string | null; panelIcon?: PluginPanelIcon };
   size?: number;
 }) {
   if (plugin || !name) {
-    return <PluginIcon id={plugin?.id ?? ""} panelIcon={plugin?.panelIcon} size={size} className="settings-category-icon" />;
+    return <PluginIcon id={plugin?.id ?? ""} icon={plugin?.icon} panelIcon={plugin?.panelIcon} size={size} className="settings-category-icon" />;
   }
   return <img className="settings-category-icon" src={ICONS[name]} alt="" aria-hidden="true" width={size} height={size} draggable={false} />;
 }

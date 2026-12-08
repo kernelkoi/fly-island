@@ -29,6 +29,13 @@ pub struct Installed {
 
 pub fn load(root: &Path) -> Registry {
     let mut registry: Registry = std::fs::read(root.join("plugins-state.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    // A development plugin's manifest lives in its directory, so editing it should take effect on
+    // the next start instead of forcing an uninstall and reload.
+    for plugin in registry.installed.values_mut().filter(|p| p.development) {
+        if let Ok(manifest) = Manifest::read(&plugin.directory.join("fly-island-plugin.json")) {
+            if manifest.id == plugin.manifest.id && manifest.validate().is_ok() { plugin.manifest = manifest; }
+        }
+    }
     registry.installed.retain(|id, p| *id == p.manifest.id && p.manifest.validate().is_ok());
     for plugin in registry.installed.values_mut() {
         plugin.settings.retain(|key, value| plugin.manifest.settings.iter()
@@ -55,6 +62,16 @@ pub fn set_secret(id: &str, key: &str, value: &str) -> Result<(), String> {
             Err(_) => Err("Cannot remove plugin credential".into()),
         }
     } else { entry(id, key)?.set_password(value).map_err(|_| "Cannot save plugin credential".into()) }
+}
+
+/// The first and last few characters of a stored secret, for the settings row that shows which
+/// key is in use. Long enough to recognize, far too short to use; anything short stays opaque.
+pub fn mask_secret(value: &str) -> String {
+    let chars: Vec<char> = value.chars().collect();
+    if chars.len() <= 8 { return "********".into(); }
+    let head: String = chars[..4].iter().collect();
+    let tail: String = chars[chars.len() - 4..].iter().collect();
+    format!("{head}****{tail}")
 }
 
 pub fn runtime_settings(plugin: &Installed) -> Result<Value, String> {

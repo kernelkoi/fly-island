@@ -3,7 +3,7 @@
   "name": { "zh-CN": "滴答清单", "en": "TickTick" },
   "icon": "ticktick",
   "description": { "zh-CN": "待办任务列表、按清单添加、勾选完成、改期与时间 / 重复 / 优先级设置、移动到别的清单、删除任务、新建与管理清单", "en": "Task list, per-list quick add with priority, completion, due-date, time and repeat editing, moving tasks between lists, task deletion, list creation and management" },
-  "version": "0.2.13",
+  "version": "0.2.14",
   "apiVersion": 1,
   "runtime": { "command": "dida365.exe" },
   "permissions": ["network", "sessions"],
@@ -12,8 +12,10 @@
     {
       "key": "token",
       "label": { "zh-CN": "API 口令", "en": "API token" },
+      "description": { "zh-CN": "在滴答清单网页版的「设置 → 账户与安全 → API 口令」中获取。", "en": "Find it in TickTick on the web under Settings → Account and security → API token." },
       "type": "secret",
-      "default": ""
+      "default": "",
+      "card": { "zh-CN": "连接", "en": "Connection" }
     },
     {
       "key": "interval",
@@ -25,11 +27,24 @@
         { "value": "60", "label": { "zh-CN": "1 分钟", "en": "1 minute" } },
         { "value": "180", "label": { "zh-CN": "3 分钟", "en": "3 minutes" } },
         { "value": "600", "label": { "zh-CN": "10 分钟", "en": "10 minutes" } }
-      ]
+      ],
+      "card": { "zh-CN": "同步", "en": "Sync" }
     }
   ],
   "actions": [
-    { "id": "test", "label": { "zh-CN": "测试连接", "en": "Test connection" } },
-    { "id": "sync", "label": { "zh-CN": "立即同步", "en": "Sync now" } }
+    {
+      "id": "test",
+      "label": { "zh-CN": "测试连接", "en": "Test connection" },
+      "card": { "zh-CN": "连接", "en": "Connection" },
+      "done": { "zh-CN": "连接成功", "en": "Connected" },
+      "failed": { "zh-CN": "连接失败", "en": "Connection failed" }
+    },
+    {
+      "id": "sync",
+      "label": { "zh-CN": "立即同步", "en": "Sync now" },
+      "card": { "zh-CN": "同步", "en": "Sync" },
+      "done": { "zh-CN": "同步完成", "en": "Synced" },
+      "failed": { "zh-CN": "同步失败", "en": "Sync failed" }
+    }
   ]
 }

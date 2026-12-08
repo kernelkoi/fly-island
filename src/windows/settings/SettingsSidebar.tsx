@@ -65,7 +65,7 @@ export function SettingsSidebar({
         >
           {legacy ? <LegacyIcon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
             : (plugin || !hasSettingsIcon(entry)
-            ? <SettingsCategoryIcon plugin={{ id: plugin?.id ?? entry, panelIcon: plugin?.external?.manifest.panel?.icon }} />
+            ? <SettingsCategoryIcon plugin={{ id: plugin?.id ?? entry, icon: plugin?.external?.manifest.icon, panelIcon: plugin?.external?.manifest.panel?.icon }} />
             : <SettingsCategoryIcon name={entry} />)}
           <span>{label}</span>
           {entry === "about" && community.pending && <span className="settings-sidebar__dot" role="img" aria-label={t.settings.project.communityNew} />}

@@ -58,6 +58,10 @@ pub struct Setting {
     /// notify mode). Absent means always shown.
     #[serde(rename = "showWhen", default, skip_serializing_if = "Option::is_none")]
     pub show_when: Option<ShowWhen>,
+    /// The card this row belongs on; rows with the same card title share it. Absent means the
+    /// plugin's plain settings card. Actions may name the same card to sit beside its settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<Localized>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -70,7 +74,22 @@ pub struct SettingOption { pub value: String, pub label: Localized }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Action { pub id: String, pub label: Localized }
+pub struct Action {
+    pub id: String,
+    pub label: Localized,
+    /// What a successful run confirms, when "Done" would say too little ("Connected" for a
+    /// connection test). Shown in the settings card instead of the generic action message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done: Option<Localized>,
+    /// What a failed run reports before the provider's own detail, when the action has a meaning
+    /// of its own ("Connection failed" rather than "Could not run the action").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<Localized>,
+    /// The card this action belongs on, beside that card's settings; absent keeps the separate
+    /// actions card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<Localized>,
+}
 
 /// A plugin page's button in the island header. Icons are a closed set the host draws, not
 /// image files: a plugin cannot bring its own artwork.

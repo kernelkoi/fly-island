@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { Bookmark, RefreshCw, Search } from "lucide-react";
+import { Bookmark, RefreshCw, Search, Settings2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { runPluginAction } from "./api";
 import { refreshPlugins } from "./usePlugins";
 import "./PluginTasksToolbar.css";
 
-export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, available, bookmark, search, children }: {
+export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, available, bookmark, search, settings, children }: {
   pluginId: string;
   viewSwitch: ReactNode;
   quota: ReactNode;
@@ -13,9 +13,11 @@ export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, avai
   available: boolean;
   bookmark?: { saved: boolean; restore: () => void };
   search?: { open: boolean; toggle: () => void };
+  /** Opens this plugin's page in Settings; absent when the plugin has nothing to set. */
+  settings?: () => void;
   children: ReactNode;
 }) {
-  const t = useTranslation().plugins;
+  const { plugins: t, settings: settingsText } = useTranslation();
   const [syncing, setSyncing] = useState(false);
   const sync = async () => {
     if (syncing || !available) return;
@@ -49,6 +51,12 @@ export function PluginTasksToolbar({ pluginId, viewSwitch, quota, showSync, avai
           <button className="plugin-tasks__search-toggle" type="button" aria-pressed={search.open}
             aria-label={t.searchToggle} data-tip={t.searchToggle} onClick={search.toggle}>
             <Search size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        )}
+        {settings && (
+          <button className="plugin-tasks__settings" type="button"
+            aria-label={settingsText.plugins.openSettings} data-tip={settingsText.plugins.openSettings} onClick={settings}>
+            <Settings2 size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
         )}
         {children}

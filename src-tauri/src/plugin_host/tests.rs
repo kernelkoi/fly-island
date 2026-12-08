@@ -715,7 +715,7 @@ fn composer_actions_are_allowed_but_undeclared_ones_are_not() {
     // Nothing published yet: the composer allowance needs the plugin's own announcement.
     assert_eq!(host.action("example-hello", "create.2026-11-18.买牛奶").unwrap_err(), "Unknown plugin action");
     let live = |composer| super::service::Live {
-        status: "running".into(), settings_configured: true,
+        status: "running".into(), settings_configured: true, settings_previews: Default::default(),
         data: protocol::Contributions { composer, ..Default::default() },
     };
     for (composer, allowed) in [(true, true), (false, false)] {
@@ -730,7 +730,7 @@ fn composer_actions_are_allowed_but_undeclared_ones_are_not() {
     }
     // A row's own namespace: actions under the declared prefix reach the plugin, others do not.
     let prefix = |prefixes: serde_json::Value| super::service::Live {
-        status: "running".into(), settings_configured: true,
+        status: "running".into(), settings_configured: true, settings_previews: Default::default(),
         data: protocol::Contributions {
             sessions: serde_json::from_value(json!([{"id": "p1:t1", "title": "t", "kind": "task", "cwd": null, "status": "running", "updatedAt": 1, "action": null, "actionPrefixes": prefixes}])).unwrap(),
             ..Default::default()
@@ -784,7 +784,7 @@ fn list_management_actions_follow_the_published_namespaces() {
     };
     host.persist(super::storage::Registry { installed: [(plugin.manifest.id.clone(), plugin)].into(), ..Default::default() }).unwrap();
     host.live.lock().unwrap().insert("example-hello".into(), super::service::Live {
-        status: "running".into(), settings_configured: true,
+        status: "running".into(), settings_configured: true, settings_previews: Default::default(),
         data: protocol::Contributions {
             task_lists: vec![protocol::TaskList { id: "p1".into(), name: "工作".into() }],
             task_list_actions: vec!["list.create.".into(), "list.rename.".into(), "list.delete.".into()],
@@ -944,4 +944,11 @@ fn a_choice_offers_two_or_three_options_and_conditional_rows_name_a_real_value()
     secret["settings"][0] = json!({"key":"mode","label":{"zh-CN":"方式","en":"Style"},"type":"secret","default":""});
     secret["settings"][1]["showWhen"]["value"] = json!("token");
     assert!(parse(&secret).is_err(), "a secret cannot drive a condition");
+}
+
+#[test]
+fn a_secret_preview_keeps_only_its_ends() {
+    assert_eq!(super::storage::mask_secret("abcdefghij"), "abcd****ghij");
+    assert_eq!(super::storage::mask_secret("short"), "********");
+    assert_eq!(super::storage::mask_secret("八个字符刚好而已"), "********");
 }

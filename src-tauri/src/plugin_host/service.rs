@@ -11,8 +11,11 @@ const DEFAULT_INDEX: &str = "https://github.com/flyl1u/fly-island/releases/downl
 #[serde(rename_all = "camelCase")]
 pub struct Live {
     pub status: String,
-    /// All secret settings have a value; secrets themselves never cross to the UI.
+    /// All secret settings have a value; the values themselves never cross to the UI.
     pub settings_configured: bool,
+    /// A masked preview of each stored secret, so the settings row can show which key is in use.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub settings_previews: BTreeMap<String, String>,
     #[serde(flatten)]
     pub data: Contributions,
 }
@@ -143,6 +146,14 @@ impl Host {
             p.manifest.settings.iter().filter(|s| s.kind == "secret")
                 .all(|s| map.get(&s.key).and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty()))
         });
+        // Only the masked previews leave the host, never the stored values.
+        let settings_previews: BTreeMap<String, String> = settings.as_object().map(|map| {
+            p.manifest.settings.iter().filter(|s| s.kind == "secret")
+                .filter_map(|s| map.get(&s.key).and_then(Value::as_str)
+                    .filter(|value| !value.trim().is_empty())
+                    .map(|value| (s.key.clone(), storage::mask_secret(value))))
+                .collect()
+        }).unwrap_or_default();
         let live = self.live.clone();
         let app = self.app.clone();
         let key = id.to_owned();
@@ -152,7 +163,7 @@ impl Host {
             // ticks itself, an unchanged reading) is not news: no event, no re-render.
             let changed = {
                 let mut current = live.lock().unwrap_or_else(PoisonError::into_inner);
-                let next = Live { status: status.into(), settings_configured, data };
+                let next = Live { status: status.into(), settings_configured, settings_previews: settings_previews.clone(), data };
                 let changed = current.get(&key).is_none_or(|live| *live != next);
                 current.insert(key.clone(), next);
                 changed

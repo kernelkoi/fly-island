@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { AppearanceSettingsPage } from "./AppearanceSettingsPage";
-import { DEFAULT_SETTINGS_CATEGORY, settingsGroups, type SettingsCategory } from "./categories";
+import { DEFAULT_SETTINGS_CATEGORY, settingsCategoryFor, settingsGroups, type SettingsCategory } from "./categories";
 import { GeneralSettingsPage } from "./GeneralSettingsPage";
 import { AgentSettingsPage } from "./AgentSettingsPage";
 import { AgentConnectSettingsPage } from "./AgentConnectSettingsPage";
@@ -174,6 +174,7 @@ export function SettingsPanel({
   // A part of the island (or the translation window) asked for one of the pages.
   const focusRequestedSection = useCallback(() => {
     const section = takeFocusRequest();
+    if (section === null) return;
     if (section === "savePath") focusSavePath();
     if (section === "translation") changeCategory("translation");
     if (section === "music") changeCategory("music");
@@ -181,6 +182,9 @@ export function SettingsPanel({
     if (section === "mail") changeCategory("messages");
     if (section === "updates") changeCategory("about");
     if (section === "plugins") changeCategory("plugins");
+    // A plugin's own page, asked for from its island page's settings button.
+    const pluginPage = settingsCategoryFor(section);
+    if (pluginPage?.startsWith("plugin:")) changeCategory(pluginPage);
   }, [changeCategory, focusSavePath]);
 
   useEffect(() => {

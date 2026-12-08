@@ -11,11 +11,13 @@ import type { PluginSetting } from "./api";
 import { PluginNumberSettingRow } from "./PluginNumberSettingRow";
 import "./PluginSettingRow.css";
 
-export function PluginSettingRow({ setting, value, configured = false, disabled, onSave }: {
+export function PluginSettingRow({ setting, value, configured = false, preview, disabled, onSave }: {
   setting: PluginSetting;
   value: boolean | string;
   /** Every secret of this plugin is stored; the host never sends the values themselves. */
   configured?: boolean;
+  /** The stored secret with its middle hidden, for the field's placeholder. */
+  preview?: string;
   disabled: boolean;
   onSave: (value: boolean | string) => void;
 }) {
@@ -31,7 +33,7 @@ export function PluginSettingRow({ setting, value, configured = false, disabled,
   if (setting.type === "select") return <SettingsRow title={title} description={description} control={<SettingsSelect value={String(value)} options={setting.options.map((o) => ({ value: o.value, label: o.label[pluginLocale] }))} ariaLabel={title} disabled={disabled} onChange={onSave} />} />;
   // Two or three options side by side, the same control as General → how the island opens.
   if (setting.type === "choice") return <SettingsRow title={title} description={description} control={<SettingsChoice value={String(value)} options={setting.options.map((o) => ({ value: o.value, label: o.label[pluginLocale] }))} ariaLabel={title} disabled={disabled} onChange={onSave} />} />;
-  if (setting.type === "secret") return <PluginSecretRow title={title} description={description} configured={configured} disabled={disabled} onSave={onSave} />;
+  if (setting.type === "secret") return <PluginSecretRow title={title} description={description} configured={configured} preview={preview} disabled={disabled} onSave={onSave} />;
   return <SettingsRow title={title} description={description} control={<SettingsLinkButton disabled={disabled || draft === String(value)} onClick={() => onSave(draft)}>{t.save}</SettingsLinkButton>}>
     <SettingsInput aria-label={title} type="text" autoComplete="off" value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} />
   </SettingsRow>;
@@ -43,10 +45,11 @@ export function PluginSettingRow({ setting, value, configured = false, disabled,
  * row shows a mask instead, and the eye only reveals what is being typed. Saving an empty draft
  * stores nothing, so removing a stored secret is the explicit Clear button.
  */
-function PluginSecretRow({ title, description, configured, disabled, onSave }: {
+function PluginSecretRow({ title, description, configured, preview, disabled, onSave }: {
   title: string;
   description?: string;
   configured: boolean;
+  preview?: string;
   disabled: boolean;
   onSave: (value: boolean | string) => void;
 }) {
@@ -64,10 +67,10 @@ function PluginSecretRow({ title, description, configured, disabled, onSave }: {
         aria-label={title}
         type={revealed ? "text" : "password"}
         autoComplete="off"
-        title={saved ? t.saved : undefined}
+        title={saved ? preview ?? t.saved : undefined}
         value={draft}
         disabled={disabled}
-        placeholder={saved ? "••••••••" : t.secret}
+        placeholder={saved ? preview ?? "••••••••" : t.secret}
         onChange={(event) => setDraft(event.target.value)}
       />
       <button

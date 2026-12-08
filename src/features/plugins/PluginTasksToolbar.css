@@ -17,9 +17,10 @@
 /* The quota ring keeps its shape during wrapping. */
 .plugin-tasks__aside .agent-quota__agent { flex: none; }
 
-.plugin-tasks__search-toggle, .plugin-tasks__view-default {
+.plugin-tasks__search-toggle, .plugin-tasks__view-default, .plugin-tasks__settings {
   width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   padding: 0; border: 0; border-radius: var(--corner-sm); color: var(--text-2); background: transparent; cursor: pointer;
 }
 .plugin-tasks__search-toggle:hover, .plugin-tasks__search-toggle[aria-pressed="true"],
-.plugin-tasks__view-default:hover, .plugin-tasks__view-default[aria-pressed="true"] { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-tasks__view-default:hover, .plugin-tasks__view-default[aria-pressed="true"],
+.plugin-tasks__settings:hover { color: var(--text-1); background: var(--color-white-a08); }

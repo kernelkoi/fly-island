@@ -40,7 +40,7 @@ const NO_PRIORITIES: PluginPriority[] = [];
 const VIEWS: TodoView[] = ["today", "calendar"];
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
-function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[] }) {
+function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions, hasSettings, onOpenSettings }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[]; hasSettings: boolean; onOpenSettings?: (pluginId: string) => void }) {
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const dateSeparator = locale === "zh-CN" || locale === "ja" ? "、" : ", ";
@@ -177,7 +177,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   const showSearch = controls.search && !isCalendar && configured && sessions.length > 0;
   const showSearchInput = configured && !isCalendar && controls.search && searchOpen;
   const showSync = controls.sync && configured;
-  const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showSort || done > 0;
+  const showSettings = hasSettings && onOpenSettings !== undefined;
+  const showToolbar = controls.calendar || quota.length > 0 || showBookmark || showSearch || showSync || showSort || showSettings || done > 0;
   const showFilters = configured && (hasDateFilter || priorityShown || showListFilter);
   // The bookmark compares the page with the default view set in Settings and restores it; the
   // page itself never writes the default, so the two cannot drift into different combinations.
@@ -209,6 +210,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
             },
           } : undefined}
           search={showSearch ? { open: searchOpen, toggle: toggleSearch } : undefined}
+          settings={showSettings ? () => onOpenSettings?.(id) : undefined}
         >
           {showSort && <PluginSortMenu mode={activeSort} modes={sortModes} onChange={setSort} />}
           {done > 0 && (
@@ -357,7 +359,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
  * The plugins page: each enabled plugin's quota rings and the tasks it published, laid out like
  * the todo page's own list and calendar — plugins never draw their own visuals.
  */
-export function PluginTasksPanel(): ReactNode {
+export function PluginTasksPanel({ onOpenSettings }: { onOpenSettings?: (pluginId: string) => void }): ReactNode {
   const t = useTranslation().plugins;
   const snapshot = usePlugins();
   const plugins = Object.entries(snapshot.registry.installed)
@@ -373,7 +375,7 @@ export function PluginTasksPanel(): ReactNode {
       if (!live || (live.status !== "running" && !recovering && !booting)) return [];
       const hasContent = live.sessions.length > 0 || live.quota.length > 0 || live.composer === true || (live.taskLists?.length ?? 0) > 0;
       if (!hasContent && (!live.stale || booting) && live.settingsConfigured !== false) return [];
-      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, composerUndated: live.composerUndated === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions }];
+      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, composerUndated: live.composerUndated === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions, hasSettings: p.manifest.settings.length > 0, onOpenSettings }];
     });
   return (
     <PluginTooltips>

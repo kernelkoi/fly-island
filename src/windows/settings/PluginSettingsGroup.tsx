@@ -5,7 +5,7 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { PluginIcon } from "../../features/plugins/PluginIcon";
 import { PluginSettingRow } from "../../features/plugins/PluginSettingRow";
-import { runPluginAction, setPluginSetting, type InstalledPlugin, type PluginManifest } from "../../features/plugins/api";
+import { runPluginAction, setPluginSetting, type InstalledPlugin, type Localized, type PluginManifest } from "../../features/plugins/api";
 import { pluginFailureCode, pluginFailureDetail } from "../../features/plugins/errors";
 import { visiblePluginSettings } from "../../features/plugins/pluginSettings";
 import { hasPluginDefaultViewPreferences, hasPluginIslandSlotPreferences, hasPluginTaskControlPreferences, type NativePluginId } from "../../features/plugins/native/catalog";
@@ -18,8 +18,10 @@ import { PluginIslandSlotSettings } from "./PluginIslandSlotSettings";
 import { PluginTaskControlsSettings } from "./PluginTaskControlsSettings";
 import "./PluginSettingsGroup.css";
 
-/** Where a group's own message belongs once settings and actions are shown as separate cards. */
-type Feedback = { scope: "settings" | "actions"; error: boolean; text: string };
+/** Where a group's own message belongs once settings and actions are shown as cards. */
+type Feedback = { scope: string; error: boolean; text: string };
+/** Rows a manifest sorted onto one card: settings first, then the actions that belong beside them. */
+type SettingsCard = { key: string; title?: Localized; settings: PluginManifest["settings"]; actions: PluginManifest["actions"] };
 
 /** Who a standalone page belongs to: its mark, what it does, and whether it is running. */
 function PluginIntro({ manifest, name, status, anchor }: { manifest: PluginManifest; name: string; status: string; anchor: string }) {
@@ -54,7 +56,8 @@ function PluginPermissions({ permissions }: { permissions: string[] }) {
 /**
  * A packaged plugin's group on the page its settings were declared for: the settings and the
  * action buttons that belong on this page, then its version, state and permissions. A standalone
- * page leads with the plugin's identity and keeps its actions apart from its settings.
+ * page leads with the plugin's identity; its manifest may pair related settings and actions on
+ * named cards, and everything left over keeps the separate actions card.
  */
 export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plugin: PlacedPlugin; external: InstalledPlugin; page: PluginPageCategory; onPreview?: () => void }) {
   const t = useTranslation().settings.plugins;
@@ -72,27 +75,44 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
   // A group that would only repeat the version belongs to the plugin's main page.
   if (!home && actions.length === 0) return null;
   const status = live[plugin.id]?.status ?? "stopped";
-  const perform = async (action: () => Promise<unknown>, block: boolean, scope: Feedback["scope"], done?: string) => {
+  const perform = async (action: () => Promise<unknown>, block: boolean, scope: Feedback["scope"], done?: string, failed?: string) => {
     if (block) setBusy(true);
     setFeedback(null);
     try { await action(); await refreshPlugins(); if (done) setFeedback({ scope, error: false, text: done }); }
     catch (failure) {
       const code = pluginFailureCode(failure);
-      setFeedback({ scope, error: true, text: code ? t.market.failure[code] : pluginFailureDetail(failure) ?? t.market.operationFailed(name) });
+      const detail = code ? t.market.failure[code] : pluginFailureDetail(failure) ?? t.market.operationFailed(name);
+      // An action with a name of its own says what failed; the provider's detail follows it.
+      setFeedback({ scope, error: true, text: failed ? `${failed} · ${detail}` : detail });
     }
     finally { if (block) setBusy(false); }
   };
   const feedbackNode = (scope?: Feedback["scope"]) => feedback && (scope === undefined || feedback.scope === scope)
     ? <span className="plugins-settings__error" role={feedback.error ? "alert" : "status"}>{feedback.text}</span>
     : undefined;
-  const settingsRows = settings.map((setting) => <PluginSettingRow
+  const previews = live[plugin.id]?.settingsPreviews;
+  const settingRow = (setting: PluginManifest["settings"][number], scope: string) => <PluginSettingRow
     key={`${plugin.id}/${setting.key}/${setting.type === "number" ? "number" : JSON.stringify(external.settings[setting.key])}`}
-    setting={setting} value={external.settings[setting.key] ?? setting.default}
+    setting={setting} value={external.settings[setting.key] ?? setting.default} preview={previews?.[setting.key]}
     configured={live[plugin.id]?.settingsConfigured === true} disabled={busy}
-    onSave={(value) => { void perform(() => setPluginSetting(plugin.id, setting.key, value), setting.type !== "number", "settings"); }} />);
-  const actionRows = actions.map((action) => <SettingsRow key={action.id} title={action.label[pluginLocale]} control={
+    onSave={(value) => { void perform(() => setPluginSetting(plugin.id, setting.key, value), setting.type !== "number", scope); }} />;
+  const actionRow = (action: PluginManifest["actions"][number], scope: string) => <SettingsRow key={action.id} title={action.label[pluginLocale]} control={
     <SettingsLinkButton disabled={busy} ariaLabel={action.label[pluginLocale]}
-      onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true, "actions", t.actionDone); }}>{t.runAction}</SettingsLinkButton>} />);
+      onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true, scope, action.done?.[pluginLocale] ?? t.actionDone, action.failed?.[pluginLocale]); }}>{t.runAction}</SettingsLinkButton>} />;
+  const settingsRows = settings.map((setting) => settingRow(setting, "settings"));
+  // A manifest may sort related settings and actions onto named cards; actions without one keep
+  // the separate actions card below.
+  const cards: SettingsCard[] = [];
+  const cardFor = (title?: Localized) => {
+    const key = title ? `${title["zh-CN"]}\u0000${title.en}` : "";
+    let card = cards.find((entry) => entry.key === key);
+    if (!card) { card = { key, title, settings: [], actions: [] }; cards.push(card); }
+    return card;
+  };
+  for (const setting of settings) cardFor(setting.card).settings.push(setting);
+  for (const action of actions) if (action.card) cardFor(action.card).actions.push(action);
+  const looseActions = actions.filter((action) => !action.card);
+  const actionRows = looseActions.map((action) => actionRow(action, "actions"));
   const taskControls = home && hasPluginTaskControlPreferences(plugin.id) && <PluginTaskControlsSettings pluginId={plugin.id} />;
   const defaultView = home && hasPluginDefaultViewPreferences(plugin.id) && <PluginDefaultViewSettings pluginId={plugin.id} onPreview={onPreview} />;
   const islandSlot = home && hasPluginIslandSlotPreferences(plugin.id) && <PluginIslandSlotSettings pluginId={plugin.id} onPreview={onPreview} />;
@@ -100,18 +120,24 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
   // instead of repeating the name, and its actions sit in a card of their own.
   if (plugin.standalone) return <>
     <PluginIntro manifest={manifest} name={name} status={status} anchor={plugin.id} />
-    {settingsRows.length > 0 && <SettingsGroup footer={feedbackNode("settings")}>{settingsRows}</SettingsGroup>}
+    {cards.map((card) => {
+      const scope = card.key || "settings";
+      return <SettingsGroup key={card.key} title={card.title?.[pluginLocale]} footer={feedbackNode(scope)}>
+        {card.settings.map((setting) => settingRow(setting, scope))}
+        {card.actions.map((action) => actionRow(action, scope))}
+      </SettingsGroup>;
+    })}
     {actionRows.length > 0 && <SettingsGroup title={t.actions} footer={feedbackNode("actions")}>{actionRows}</SettingsGroup>}
-    {taskControls}
     {defaultView}
     {islandSlot}
+    {taskControls}
     {manifest.permissions.length > 0 && <PluginPermissions permissions={manifest.permissions} />}
   </>;
   return <>
     <SettingsGroup anchor={plugin.id} title={name}
       icon={<PluginIcon id={plugin.id} size={16} panelIcon={manifest.panel?.icon} />} footer={feedbackNode()}>
       {settingsRows}
-      {actionRows}
+      {actions.map((action) => actionRow(action, "actions"))}
       {home && <SettingsRow description={`${manifest.version} · ${t.status[status] ?? ""}`}
         title={<span className="plugin-group__permissions"><ShieldCheck size={14} aria-hidden="true" />{t.permissions}</span>}>
         <div className="plugin-group__permissions">{manifest.permissions.map((permission) =>

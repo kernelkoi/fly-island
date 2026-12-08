@@ -40,9 +40,17 @@ export function saveTrayVisible(visible: boolean): boolean {
 // Main island -> settings window request to reveal a section; survives the window being created.
 export const SETTINGS_FOCUS_STORAGE_KEY = "fly-island-settings-focus";
 
-export type SettingsFocusSection = "savePath" | "translation" | "music" | "mail" | "updates" | "plugins" | "devices";
+const FOCUS_SECTIONS = ["savePath", "translation", "music", "mail", "updates", "plugins", "devices"] as const;
+
+/** A fixed page, or a plugin's own page (`plugin:<id>`) when the island asks for its settings. */
+export type SettingsFocusSection = (typeof FOCUS_SECTIONS)[number] | `plugin:${string}`;
 
 export const FOCUS_REQUEST_MAX_AGE_MS = 10_000;
+
+function isFocusSection(value: unknown): value is SettingsFocusSection {
+  return typeof value === "string"
+    && ((FOCUS_SECTIONS as readonly string[]).includes(value) || /^plugin:[a-z0-9-]+$/.test(value));
+}
 
 export function takeFocusRequest(): SettingsFocusSection | null {
   const stored = window.localStorage.getItem(SETTINGS_FOCUS_STORAGE_KEY);
@@ -59,7 +67,7 @@ export function takeFocusRequest(): SettingsFocusSection | null {
       requestedAt?: unknown;
     };
 
-    return (request.section === "savePath" || request.section === "translation" || request.section === "music" || request.section === "mail" || request.section === "updates" || request.section === "plugins" || request.section === "devices") &&
+    return isFocusSection(request.section) &&
       typeof request.requestedAt === "number" &&
       Date.now() - request.requestedAt < FOCUS_REQUEST_MAX_AGE_MS
       ? request.section
