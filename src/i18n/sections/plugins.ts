@@ -149,6 +149,11 @@ export type PluginPageText = {
   menuMove: string;
   menuDelete: string;
   menuBack: string;
+  /** The task row's focus control: the menu that picks a round's length, and its two items that
+   *  mean no countdown and a length of the user's own. */
+  focusMenu: (title: string) => string;
+  focusNoTimer: string;
+  focusCustom: string;
   /** The list filter's footer and the list manager: create, rename and delete task lists. */
   newList: string;
   newListPlaceholder: string;
@@ -285,6 +290,9 @@ export const zhCN: PluginPageText = {
   menuMove: "移动到清单",
   menuDelete: "删除任务",
   menuBack: "返回",
+  focusMenu: (title) => `专注时长：${title}`,
+  focusNoTimer: "不计时",
+  focusCustom: "自定义时长",
   newList: "新建清单",
   newListPlaceholder: "清单名称",
   createList: "创建清单",
@@ -414,6 +422,9 @@ export const en: PluginPageText = {
   menuMove: "Move to list",
   menuDelete: "Delete task",
   menuBack: "Back",
+  focusMenu: (title) => `Focus length: ${title}`,
+  focusNoTimer: "No timer",
+  focusCustom: "Custom length",
   newList: "New list",
   newListPlaceholder: "List name",
   createList: "Create list",

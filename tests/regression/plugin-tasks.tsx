@@ -5,6 +5,7 @@ import { PluginTasksPanel } from "../../src/features/plugins/PluginTasksPanel";
 import { PluginFocusProvider } from "../../src/features/plugins/PluginFocusContext";
 import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { dayFromNow, dayToday, locale, name, ran, setDidaStatus, t, todoText } from "./pluginTasksFixture.ts";
+import { verifyTaskFocus } from "./pluginFocusChecks.ts";
 import { verifyTaskDetail } from "./pluginDetailChecks.ts";
 import { verifyTaskEdit } from "./pluginEditChecks.ts";
 import { verifyCalendarEdit } from "./pluginCalendarChecks.ts";
@@ -283,32 +284,8 @@ try {
     check(document.querySelector(".plugin-tasks__plugin")?.lastElementChild?.classList.contains("plugin-tasks__done"), "已完成分组排在列表最下方");
     const rowOf = (title: string) => [...document.querySelectorAll(".plugin-tasks__row")].find((row) => row.querySelector(".todo-title")?.textContent === title)!;
     const checkOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".todo-check")!;
-    // Starting a task is this side's own act: it runs no plugin action and writes nothing back.
-    const startOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".plugin-tasks__focus")!;
-    check(document.querySelectorAll(".plugin-tasks__focus").length === 7, "只有未完成的行有开始按钮，已完成的行没有");
-    check(startOf("逾期的活").getAttribute("aria-label") === todoText.actionOnTask(todoText.start, "逾期的活"), "开始按钮有无障碍名称");
-    const ranBeforeStart = ran.length;
-    await act(async () => startOf("逾期的活").click()); await wait();
-    check(ran.length === ranBeforeStart, "开始任务不调用插件动作，不改滴答里的数据");
-    check(startOf("逾期的活").getAttribute("aria-pressed") === "true" && rowOf("逾期的活").classList.contains("todo-item--active") && !startOf("逾期的活").querySelector(".todo-countdown"), "开始后这一行标为正在做，不自动开计时");
-    check(startOf("今天要做的活").getAttribute("aria-pressed") === "false", "别的行没有同时被标为正在做");
-    await act(async () => startOf("今天要做的活").click()); await wait();
-    check(startOf("今天要做的活").getAttribute("aria-pressed") === "true" && startOf("逾期的活").getAttribute("aria-pressed") === "false", "同一时间只有一条正在做，点另一条就切过去");
-    await act(async () => startOf("今天要做的活").click()); await wait();
-    check(startOf("今天要做的活").getAttribute("aria-pressed") === "false", "再点一次停止");
-    const watchOf = (title: string) => rowOf(title).querySelector<HTMLButtonElement>(".todo-timer-button")!;
-    check(watchOf("今天要做的活").getAttribute("aria-label") === todoText.changeDuration(15), "开始按钮旁的怀表默认 15 分钟");
-    // The watch's own setter is what starts a round: click it, then the little start in the card.
-    await act(async () => watchOf("今天要做的活").click()); await wait();
-    const picker = document.querySelector<HTMLFormElement>(".todo-duration-picker");
-    check(picker !== null && picker.querySelector("input")?.value === "15", "点怀表打开小时间设置，默认 15 分钟");
-    await act(async () => picker!.querySelector<HTMLButtonElement>(".todo-duration-picker__start")!.click()); await wait();
-    check(!document.querySelector(".todo-duration-picker"), "小时间设置里的开始关闭卡片");
-    check(startOf("今天要做的活").getAttribute("aria-pressed") === "true", "小时间设置里的开始把这条标为正在做");
-    check(!!startOf("今天要做的活").querySelector(".todo-countdown"), "开始一轮后按钮里出现倒计时");
-    check(JSON.parse(localStorage.getItem("fly-island-plugin-focus") ?? "null")?.focus?.timer?.durationMinutes === 15, "这一轮的时长写进本地焦点");
-    await act(async () => startOf("今天要做的活").click()); await wait();
-    check(startOf("今天要做的活").getAttribute("aria-pressed") === "false" && !startOf("今天要做的活").querySelector(".todo-countdown"), "再点一次停止，倒计时一起消失");
+    // Starting a task is this side's own act, and the length menu starts a round in one pick.
+    await verifyTaskFocus(check, t, todoText, rowOf, wait);
     check(checkOf("已完成的活").getAttribute("aria-label") === t.reopenTask("已完成的活"), "已完成行的勾选读作撤销完成");
     await act(async () => checkOf("刚完成的活").click()); await wait();
     check(ran.includes("dida365/reopen.p2.done2"), "点已完成行的勾运行撤销动作");

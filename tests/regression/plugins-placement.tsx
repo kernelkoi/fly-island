@@ -243,9 +243,10 @@ if (!query.has("test")) {
   await open("plugins");
   check(!taskGroup(), "TickTick's display controls are absent from the Plugins page");
   await open("plugin:dida365");
-  check(title() === dida365.name[locale] && taskGroup()?.querySelectorAll("input[role=switch]").length === 16
-    && (Object.keys(taskText.labels) as PluginTaskControl[]).every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled),
-  "TickTick's own page shows sixteen localized, independent switches, all on by default");
+  const taskControlKeys = Object.keys(taskText.labels) as PluginTaskControl[];
+  check(title() === dida365.name[locale] && taskGroup()?.querySelectorAll("input[role=switch]").length === taskControlKeys.length
+    && taskControlKeys.every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled),
+  "TickTick's own page shows one localized, enabled switch per task control, all on by default");
   await act(async () => taskSwitch("quickAddDate").click());
   await act(async () => taskSwitch("quickAdd").click());
   await act(async () => taskSwitch("details").click());

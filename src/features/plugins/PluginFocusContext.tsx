@@ -31,6 +31,7 @@ const NO_FOCUS: PluginFocusController = {
   minutesFor: () => DEFAULT_FOCUS_MINUTES,
   toggle: () => {},
   startRound: () => {},
+  startWithoutTimer: () => {},
   chooseMinutes: () => {},
 };
 

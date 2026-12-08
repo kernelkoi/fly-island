@@ -898,6 +898,9 @@ const ja: Translations = {
   // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
   plugins: {
     ...pluginPageEn,
+    focusMenu: (title) => `集中時間：${title}`,
+    focusNoTimer: "タイマーなし",
+    focusCustom: "カスタム時間",
     scheduleChangeDate: "日付を変更",
     schedulePickHint: "カレンダーで新しい日付を選択",
     scheduleViewDate: "新しい日付を表示",

@@ -898,6 +898,9 @@ const es: Translations = {
   // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
   plugins: {
     ...pluginPageEn,
+    focusMenu: (title) => `Duración del enfoque: ${title}`,
+    focusNoTimer: "Sin temporizador",
+    focusCustom: "Duración personalizada",
     scheduleChangeDate: "Cambiar fecha",
     schedulePickHint: "Elige una nueva fecha en el calendario",
     scheduleViewDate: "Ver nueva fecha",

@@ -307,30 +307,12 @@
   grid-template-columns: 22px minmax(0, 1fr) auto;
 }
 
-/* The row's trailing controls: the focus group and the ⋯ menu. */
+/* The row's trailing controls: the focus control and the ⋯ menu. */
 .plugin-tasks__actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
 }
-
-/* The Start button of a plugin task: the built-in todo's pill, without its label. */
-.plugin-tasks__focus {
-  min-width: 0;
-  height: 22px;
-  align-self: start;
-  padding: 0 8px;
-  gap: 4px;
-}
-
-/* The round's countdown sits inside the button, so it needs a little more room. */
-.plugin-tasks__focus--active { padding: 0 6px 0 8px; }
-.plugin-tasks__focus--active .todo-countdown {
-  font-size: calc(12px * var(--island-font-scale, 1));
-  font-variant-numeric: tabular-nums;
-}
-
-.plugin-tasks__focus-group { align-self: start; }
 
 .plugin-tasks__text {
   min-width: 0;

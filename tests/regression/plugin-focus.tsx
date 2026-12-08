@@ -112,18 +112,20 @@ try {
   check(document.querySelector(".island__text-slot")?.textContent?.includes("今天要做的活"),
     "折叠岛显示正在做的那条任务标题");
   check(document.querySelector(".island__timer-pill") === null, "没有计时时折叠岛不显示倒计时");
-  // The watch must still be there on the focused row: starting a task cannot take away the only
-  // way to give it a countdown.
+  // The length menu must still be there on the focused row: starting a task cannot take away the
+  // only way to give it a countdown.
   await click(".dot-button--plugins");
   await settle();
-  const watch = rowOf("今天要做的活")?.querySelector<HTMLElement>(".todo-timer-button") ?? null;
-  check(watch !== null, "正在做的行仍显示怀表");
-  await clickNode(watch, "正在做的行的怀表");
+  const menu = rowOf("今天要做的活")?.querySelector<HTMLElement>(".plugin-focus__more") ?? null;
+  check(menu !== null, "正在做的行仍显示时长菜单");
+  await clickNode(menu, "正在做的行的时长菜单");
   await settle();
-  check(document.querySelector(".todo-duration-picker") !== null, "怀表打开小时间设置");
-  await click(".todo-duration-picker__start");
+  check(document.querySelectorAll(".plugin-focus-menu [data-focus-minutes]").length === 4,
+    "时长菜单给出不计时、15 分钟、25 分钟和自定义");
+  await click('[data-focus-minutes="15"]');
   await settle();
-  check(document.querySelector(".island--collapsed") !== null, "开始一轮后岛收起");
+  check(document.querySelector(".island--collapsed") !== null && document.querySelector(".plugin-focus-menu") === null,
+    "选 15 分钟后立即开始并收起岛");
   check(document.querySelector(".island__text-slot")?.textContent?.includes("今天要做的活")
     && /^\d{2}:\d{2}$/.test(document.querySelector(".island__timer-pill")?.textContent ?? ""),
     "折叠岛显示标题和倒计时");

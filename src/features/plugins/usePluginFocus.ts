@@ -58,6 +58,12 @@ export function usePluginFocus(): PluginFocusController {
     requestIslandCollapse();
   }, []);
 
+  /** Works on the task without a countdown; a round already running on it ends. */
+  const startWithoutTimer = useCallback((pluginId: string, taskId: string, title: string) => {
+    setStore((current) => ({ ...current, focus: { pluginId, taskId, title, timer: null } }));
+    requestIslandCollapse();
+  }, []);
+
   const chooseMinutes = useCallback((pluginId: string, taskId: string, minutes: number) => {
     if (!isFocusMinutes(minutes)) return;
     setStore((current) => ({
@@ -112,6 +118,7 @@ export function usePluginFocus(): PluginFocusController {
     minutesFor,
     toggle,
     startRound,
+    startWithoutTimer,
     chooseMinutes,
   };
 }

@@ -132,6 +132,7 @@ export const TaskRow = memo(function TaskRow({ pluginId, session, locale, showLi
           timer={isFocused ? focus.timer : null}
           minutes={focus.minutesFor(pluginId, session.id)}
           onToggle={() => focus.toggle(pluginId, session.id, session.title)}
+          onFocusWithoutTimer={() => focus.startWithoutTimer(pluginId, session.id, session.title)}
           onMinutesChange={(minutes) => focus.chooseMinutes(pluginId, session.id, minutes)}
           onStartRound={(minutes) => focus.startRound(pluginId, session.id, session.title, minutes)}
         />}

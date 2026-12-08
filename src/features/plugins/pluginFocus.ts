@@ -128,6 +128,8 @@ export type PluginFocusController = {
   toggle: (pluginId: string, taskId: string, title: string) => void;
   /** Works on a task with a countdown of `minutes`. */
   startRound: (pluginId: string, taskId: string, title: string, minutes: number) => void;
+  /** Works on a task with no countdown, clearing one already running. */
+  startWithoutTimer: (pluginId: string, taskId: string, title: string) => void;
   /** Sets the minutes a task's countdown runs for. */
   chooseMinutes: (pluginId: string, taskId: string, minutes: number) => void;
 };

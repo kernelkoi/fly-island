@@ -898,6 +898,9 @@ const ko: Translations = {
   // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
   plugins: {
     ...pluginPageEn,
+    focusMenu: (title) => `집중 시간: ${title}`,
+    focusNoTimer: "타이머 없음",
+    focusCustom: "사용자 지정 시간",
     scheduleChangeDate: "날짜 변경",
     schedulePickHint: "달력에서 새 날짜를 선택하세요",
     scheduleViewDate: "새 날짜 보기",
