@@ -7,8 +7,9 @@ use crate::model::{list_name, now_millis, task_bucket_at, DoneEntry, PluginState
 
 /// The host rejects a publish above 200 rows; the done group only uses what the open rows leave.
 pub(crate) const ROW_CAP: usize = 200;
-/// Today's done group is a convenience, not an archive.
-pub(crate) const DONE_CAP: usize = 50;
+/// Today's done group is a convenience, not an archive — but "today" is the whole day: the
+/// provider's completed-tasks answer is itself capped at 200 rows, so that is the honest limit.
+pub(crate) const DONE_CAP: usize = 200;
 
 pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize, allow_move: bool) -> Vec<Value> {
     let mut ordered = tasks.to_vec();

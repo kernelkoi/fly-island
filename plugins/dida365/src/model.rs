@@ -147,11 +147,16 @@ pub(crate) struct ProjectList {
 }
 
 /// What the plugin remembers between polls. The list endpoint never returns completed tasks, so
-/// the only way to see one is to notice it vanished and ask the provider about that one id.
+/// the done group comes from two places: rows this process watched vanish (verified one by one),
+/// and the provider's own list of today's completions (`fetch_completed`), which is what keeps the
+/// group intact across a restart.
 #[derive(Default)]
 pub(crate) struct PluginState {
     pub(crate) last_open: HashMap<String, TaskEntry>,
     pub(crate) done: Vec<DoneEntry>,
+    /// Keys the user undid or deleted here. The provider may still report them completed for a
+    /// moment; until it stops, the completed list must not put them back into the done group.
+    pub(crate) ignored_done: HashSet<String>,
     /// Recently read details, keyed by "project:task".
     pub(crate) detail: DetailCache,
     /// Failed lookups per vanished row, dropped once the row settles or `VERIFY_RETRIES` is hit.
@@ -242,7 +247,7 @@ pub(crate) fn local_due_millis(date: NaiveDate, time: NaiveTime) -> Option<i64> 
 
 pub(crate) fn detail_due_time(task: &Value) -> Option<String> {
     let due = task["dueDate"].as_str()?.trim();
-    match task["isAllDay"].as_bool() {
+    match all_day_flag(task) {
         Some(true) => parse_local_due_date(due).map(|_| "allday".to_owned()),
         Some(false) => parse_local_due_datetime(due).map(|dt| dt.format("%H:%M").to_string()),
         // A date without a clock can represent an all-day task even without the flag.
@@ -311,6 +316,14 @@ pub(crate) fn list_name(project_id: &str, project_name: &str) -> Option<String> 
     }
 }
 
+/// `isAllDay` as the list endpoint sends it (a bool). The completed-tasks endpoint has been seen
+/// sending it as a string, so both readings are accepted rather than mistaking an all-day task
+/// for a timed one.
+fn all_day_flag(task: &Value) -> Option<bool> {
+    task["isAllDay"].as_bool()
+        .or_else(|| task["isAllDay"].as_str().map(|value| value.eq_ignore_ascii_case("true")))
+}
+
 /// One task row's worth of data, or `None` for notes, nameless tasks and other non-tasks.
 pub(crate) fn entry_from_task(task: &Value, project_id: &str, project_name: &str) -> Option<TaskEntry> {
     if task["kind"].as_str().is_some_and(|kind| kind.eq_ignore_ascii_case("note")) {
@@ -321,7 +334,7 @@ pub(crate) fn entry_from_task(task: &Value, project_id: &str, project_name: &str
     if title.trim().is_empty() {
         return None;
     }
-    let all_day = task["isAllDay"].as_bool();
+    let all_day = all_day_flag(task);
     let due = task["dueDate"].as_str().and_then(|raw| parse_due_field(raw, all_day)).or_else(|| {
         task["startDate"].as_str().and_then(|raw| parse_due_field(raw, all_day))
     });

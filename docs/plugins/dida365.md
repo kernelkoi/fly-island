@@ -1,9 +1,9 @@
 # 滴答清单插件需求与开发文档
 
 > 适用范围：fly-island（Fly Island）滴答清单插件 `dida365`
-> 文档版本：v2.43（2026-12-08）
+> 文档版本：v2.44（2026-12-09）
 > 定位：**需求层冻结，适配层可变**。以后重写、换语言、跟上游插件平台升级，都以本文第 2、3 节的可见行为为准；第 6 节的平台适配细节可以随时替换。
-> 代码基线：插件 manifest `0.2.10`，宿主插件 API `apiVersion 1`。
+> 代码基线：插件 manifest `0.2.15`，宿主插件 API `apiVersion 1`。
 > 称谓说明：整篇叫「需求与开发文档」（产品需求 + 实现规格）；第 1 节是「项目概要」（背景、目标、范围），第 2 节才是「需求清单」（Requirements）。「项目概要」不承担逐条验收，别把两者混用。
 > 文件位置：`docs/plugins/dida365.md`（2026-11-18 从桌面移入仓库，仓库内只保留这一份插件文档）。
 
@@ -259,11 +259,11 @@
 - **规则**：「待办」视图分成上下两段——未完成的按 R05 排序；底部是「已完成 N」分组，**只放今天完成的**，组内**最近完成的在上**。已完成的勾选框仍是方形勾（打勾态），点它**撤销完成**并立即把该行放回未完成列表。分组在快速添加输入框之上。
 - **日历视图同样可勾选和撤销**：右栏每行**左边的方框**就是勾选框（未完成点完成、已完成点撤销），右边不再放勾选按钮；失败时右栏底部给出一行错误文案，行不动。
 - **撤销**：action 名为 `reopen.<projectId>.<taskId>`；插件 `POST /open/v1/task/{taskId}`，body `{"id": "<taskId>", "projectId": "<pid>", "status": 0}`（**必须带 `projectId`**，否则 404 `task not found`）；成功后立即重新 `publish`。
-- **怎么知道任务完成了**：`GET /open/v1/project/{id}/data` 永远只返回未完成任务，**没有**「读已完成任务」的接口（详见附录 A）。所以插件记住上一轮发布过的任务 id，本轮消失的那些逐条 `GET /open/v1/project/{pid}/task/{tid}` 复核：`status ≠ 0` 才算完成，取真实 `completedTime`；`404` / `410` 表示任务已被删除或移走，直接忘记这一行（不再复查）；网络或解析失败保留重试，连续 3 轮失败后放弃；`status = 0` 也先保留重试几轮（列表与单条接口可能短暂不一致），稳定为 0 后才不再复查；不是今天完成的，不进分组。单轮最多复核 20 条，避免批量删除把请求打成突发。
-- **已知代价**（可接受）：插件没运行期间、或在别的设备上完成的任务，不会出现在分组里（没有 id 可复核）；撤销后滴答会残留旧的 `completedTime` 字段，判断完成状态**只看 `status`**，不看这个字段。动作成功后立即刷新：完成与撤销直接用内存里的行构造快照（不再为一次点击全量拉取），内存里没有这一行时才回到全量刷新；刷新失败时重发上一次快照并带 `stale`，界面上会显示「刷新失败，显示的是上次的数据」，不会静默停在用户刚点过的那一行（`0.1.9`）。
-- **边界**：已完成行占用的额度从 200 条上限里扣（未完成任务优先，见 R14）；分组最多 50 条，跨到第二天自动清空；同一任务在别处被重新打开时，本轮就从分组里移除，不会两处都显示。
-- **验收**：勾一条 → 行移到「已完成 1」，未完成列表少一条；再点这条的勾 → 回到原位、分组消失；断网或 token 错误时点勾，行内显示宿主错误原文且行不动。
-- **落点**：`plugins/dida365/src/` 的 `poll.rs`（`PluginState` 消失差集 + `fetch_task` 复核）、`api.rs`（`fetch_task`、`reopen_task`）、`sessions.rs`（`done_row`）、`actions.rs`（`parse_id_action`）；`PluginTasksPanel.tsx`（`openRows` / `doneRows` 分组、撤销按钮）；`PluginTasksPanel.css` 的 `.plugin-tasks__done*`；`TodoDayRow.tsx` 的 `toggle`（行首方框可点）与 `TodoDayRow.css` 的 `.todo-day-row__check`；`PluginCalendar.tsx` 传 `toggle` 而非右侧 `action`；i18n `completedGroup` / `reopenTask`。
+- **怎么知道任务完成了**：`GET /open/v1/project/{id}/data` 永远只返回未完成任务，所以「今天完成了什么」以官方批量端点 `POST /open/v1/task/completed`（body `{"startDate": "<今天>T00:00:00±HHMM", "endDate": "<今天>T23:59:59±HHMM"}`，按 `completedTime` 过滤，账号级最多 200 条）为准：每轮轮询都拉一次，**它才是分组的权威来源，与插件进程是否还在运行无关**。同时保留原有的本地消失差集：插件记住上一轮发布过的任务 id，本轮消失的那些逐条 `GET /open/v1/project/{pid}/task/{tid}` 复核：`status ≠ 0` 才算完成，取真实 `completedTime`；`404` / `410` 表示任务已被删除或移走，直接忘记这一行（不再复查）；网络或解析失败保留重试，连续 3 轮失败后放弃；`status = 0` 也先保留重试几轮（列表与单条接口可能短暂不一致），稳定为 0 后才不再复查；不是今天完成的，不进分组。单轮最多复核 20 条，避免批量删除把请求打成突发。批量端点已经点名的行不再逐条复核，省掉请求；批量端点失败时退回纯本地复核，行为与本条前半段一致（只是跨重启的能力暂时缺失）。
+- **已知代价**（可接受）：批量端点拉取失败（断网、token 失效）的那几轮里，分组只剩本进程记住的完成事件，重启前的记录会暂时看不到，恢复后自动补齐；撤销后滴答会残留旧的 `completedTime` 字段，判断完成状态**只看 `status`**，不看这个字段。撤销或删除过的行记入 `ignored_done`，批量端点即使还在短暂上报它也不会被放回分组，直到服务方不再列出该 key（整段端点失败时清空，以服务方恢复后的结果为准）。动作成功后立即刷新：完成与撤销直接用内存里的行构造快照（不再为一次点击全量拉取），内存里没有这一行时才回到全量刷新；刷新失败时重发上一次快照并带 `stale`，界面上会显示「刷新失败，显示的是上次的数据」，不会静默停在用户刚点过的那一行（`0.1.9`）。
+- **边界**：已完成行占用的额度从 200 条上限里扣（未完成任务优先，见 R14）；分组最多 200 条（与批量端点自身的上限一致），跨到第二天自动清空；同一任务在别处被重新打开时，本轮就从分组里移除，不会两处都显示。
+- **验收**：勾一条 → 行移到「已完成 1」，未完成列表少一条；再点这条的勾 → 回到原位、分组消失；重启小岛后分组仍列出今天完成过的全部任务（含关闭前完成、以及在别的设备上完成的）；断网或 token 错误时点勾，行内显示宿主错误原文且行不动。
+- **落点**：`plugins/dida365/src/` 的 `poll.rs`（`PluginState` 消失差集 + `fetch_task` 复核 + `fetch_completed` 合并）、`api.rs`（`fetch_task`、`fetch_completed`、`reopen_task`）、`sessions.rs`（`done_row`）、`actions.rs`（`parse_id_action`、`ignored_done`）；`PluginTasksPanel.tsx`（`openRows` / `doneRows` 分组、撤销按钮）；`PluginTasksPanel.css` 的 `.plugin-tasks__done*`；`TodoDayRow.tsx` 的 `toggle`（行首方框可点）与 `TodoDayRow.css` 的 `.todo-day-row__check`；`PluginCalendar.tsx` 传 `toggle` 而非右侧 `action`；i18n `completedGroup` / `reopenTask`。
 
 ### R20 排序方式可切换（2026-11-18）
 
@@ -538,7 +538,7 @@ reopen.<清单id>.<任务id>     → POST /open/v1/task/{tid}  { id, projectId, 
 - id 里不含点号，按**第一个**点切成清单 id 与任务 id。
 - 两条动作成功后都立即重发快照，不用等下一轮轮询。
 - 判断「完成」只看 `status ≠ 0`；`completedTime` 在撤销后可能仍是旧值，不能拿它当状态。
-- 已完成行靠「上一轮有、这一轮消失」加一次单条 `GET` 复核得出，详见 R19。
+- 已完成行有两个来源：每轮 `POST /open/v1/task/completed` 拉今天的完成列表（权威来源，跨重启有效），以及「上一轮有、这一轮消失」加一次单条 `GET` 复核（批量端点失败时的兜底），详见 R19。
 
 ### 4.7 改到期日动作契约
 
@@ -873,10 +873,11 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | v2.43 | 2026-12-08 | 调整默认视图的打开行为并删除完成进度条（R28，用户要求）：任务页首次打开套用设置里的默认视图，之后打开继续上次离开的视图 / 日期 / 清单 / 优先级组合（新增 `fly-island-plugin-last-view`，按插件 id 一份；页面停在初始组合时不写入，继续跟随默认）；工具栏书签仍随时恢复默认。删除工具栏「已完成 / 总数」进度条（JSX、CSS、`done > 0` 显示条件），`plugin-tasks` 回归断言改为「不再显示进度条」。设置卡片、收起岛计数与书签语义不变，插件端零改动。新增 `plugin-last-view` 单测，`plugin-view` 回归按新语义重写，挂载任务页的回归页在开始时清理上次视图。 |
 | v2.42 | 2026-12-08 | 统一默认视图与收起岛配置（R28）：默认视图改为在设置「默认视图」卡片里编辑（视图 / 日期 / 清单 / 优先级），任务页工具栏书签改为「回到默认视图」；页面日期标签随之支持多选，一个默认可含多个窗口。收起岛图标卡片只保留显示开关，计数与页面读同一份默认。存储统一到 `fly-island-plugin-view-default`（新增 `show`、`dateFilters`、`lists: [{ id, name }]`），旧版页面格式与 `fly-island-plugin-island-slot` 兼容读取，首次写入时清理旧条目。新增 `usePluginViewDefault` 外部 store、`PluginDefaultViewSettings` 设置卡片与 `defaultView` 目录声明；移除 `island-slot/storage.ts` 与 `usePluginIslandSlot.ts`。前端回归与单测同步更新。 |
 | v2.41 | 2026-12-07 | 新增 R40 快添默认无日期：修复点「清除日期」后仍创建今天到期任务的 bug。协议加 v3 协商（宿主注入 `_host-task-actions-v3`，插件回 `composerUndated`），动作日期段可用 `none`（`create.none.p:<档位>.list:<清单|inbox>.<标题>`），插件省略 `dueDate` / `isAllDay`；未协商的旧插件保持默认今天。`TodoDatePicker` 加 `nullLabel` / `exactDate`，添加成功后日期复位。插件 `0.2.11` → `0.2.12`；协议、插件单测与回归页断言同步更新（`pluginTaskControlChecks`、`plugin-tasks`、`pluginListChecks`）。 |
+| v2.44 | 2026-12-09 | 修复「已完成」组只含本次启动期间完成的任务（用户要求）：每轮轮询改为调用 `POST /open/v1/task/completed` 拉今天的完成列表（本机时区起止，最多 200 条），以服务方 `completedTime` 落行、按清单名补齐，关闭重开小岛后仍是今天全部完成项；消失任务单条 `GET` 复核降为批量端点失败时的兜底，批量端点已点名的行跳过复核。撤销 / 删除后记入 `ignored_done`，服务方列表滞后时不会把行放回；完成额度 50 → 200 与服务方上限对齐；已完成列表的 `isAllDay` 兼容字符串写法。插件 `0.2.14` → `0.2.15`；插件单测新增 5 个完成列表用例，共 63 个。 |
 
 ---
 
-## 附录 A：滴答 Open API 事实（实测，2026-11-16 首测，2026-11-18 补测完成 / 撤销路径）
+## 附录 A：滴答 Open API 事实（实测，2026-11-16 首测，2026-11-18 补测完成 / 撤销路径，2026-12-09 补测已完成列表）
 
 | 项 | 结论 |
 |---|---|
@@ -886,17 +887,17 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | 端点 3 | `POST /open/v1/project/{projectId}/task/{taskId}/complete` — 完成写操作 |
 | 端点 4 | `POST /open/v1/task` — 新建任务；body `{title, dueDate: "<日期>T00:00:00±HHMM", isAllDay, priority, projectId?}`，不带 `projectId` 进收集箱；`priority` 取 0 / 1 / 3 / 5（无 / 低 / 中 / 高，社区 spec 与官方文档一致，附录 A 附录已实测读侧；写侧按同值发送）；`dueDate` 是时间点，偏移要写本机时区（写死 `+0000` 在负时区会落早一天） |
 | 端点 5 | `POST /open/v1/task/{tid}` — 通用更新，**撤销完成**用它：body `{id, projectId, status: 0}`，缺 `projectId` 返回 404 `task not found`（实测 200，任务回到 `/data`）。同一端点做部分更新可改到期日：只发 `{id, projectId, isAllDay, dueDate, startDate}`，未发送的字段保持原值 |
-| 端点 6 | `GET /open/v1/project/{pid}/task/{tid}` — 单条任务，**能读到已完成**（`status: 2` + 真实 `completedTime`），是唯一可靠来源 |
+| 端点 6 | `GET /open/v1/project/{pid}/task/{tid}` — 单条任务，**能读到已完成**（`status: 2` + 真实 `completedTime`），是消失行复核的可靠来源（今天的全量完成列表见「已完成批量端点」） |
 | 端点 7 | `POST /open/v1/project` — 新建清单，body `{name, viewMode: "list"}`，响应是新建的 project（含 `id`、`kind: TASK`）。官方文档（2026-12-07 核对），**尚未用真实账号实测** |
 | 端点 8 | `POST /open/v1/project/{pid}` — 更新清单；这里只发 `{name}`，其余字段保持不变。官方文档，待实测 |
 | 端点 9 | `DELETE /open/v1/project/{pid}` — 删除清单及其任务，200 空响应；404 / 410 视为已不存在。官方文档，待实测 |
-| 已完成批量端点 | **不存在**：`GET /project/{id}/task/completed` → 404 `task not found: completed`（路由把它当 taskId）、POST → 405；`/project/{id}/completed`、`/completedTask`、`/task/completedByDay`、`/completed/list` 全 404；`/open/v2/...` → 403；`/data` 加 `status=2` / `completed=true` / `includeCompleted=true` / `from&to` 参数被忽略，始终只回 `status 0` |
+| 已完成批量端点 | **存在**（2026-12-09 用真实账号实测）：`POST /open/v1/task/completed`，body `{"startDate": "yyyy-MM-dd'T'HH:mm:ssZ", "endDate": …}`，偏移写本机时区（如 `2026-12-09T00:00:00+0800`）；按 `completedTime` 过滤，返回**账号级**已完成任务数组（`id` / `projectId` / `title` / `status: 2` / `completedTime` / `dueDate` / `isAllDay` / `modifiedTime` 等），**最多 200 条**。同一天用 `00:00:00`–`23:59:59` 取回 3 条当天完成的任务，字段与单条 GET 一致。注意 `isAllDay` 在这里可能以字符串 `"true"` 下发，解析要两种都认。此前记录的 `GET /project/{id}/task/completed` → 404、POST → 405 等路径确实不存在，正确的路由是 `/open/v1/task/completed`（不带 `project`） |
 | 全局读端点 | 不存在：`GET /open/v1/task` 返回 405，只能 1 + N 次 fan-out；收集箱数据走 `GET /open/v1/project/inbox/data` |
 | 规模与限流 | 5 个清单一轮 4 次请求、约 300 ms；限流宽松（约 100 次/分钟），3 分钟轮询余量约 20 倍 |
 | 字段 | 实测并集 24 个；实现用 `id`、`title`、`dueDate`、`startDate`、`modifiedTime`、`createdTime`、`status`、`kind`、`repeatFlag`、`priority` |
 | 取值 | `priority ∈ 0/1/3/5`（无 / 低 / 中 / 高）；`status 0 = 未完成`；日期 `yyyy-MM-dd'T'HH:mm:ssZ`（`+0000` 无冒号） |
 | 重复字段 | `repeatFlag` 是 RRULE / ERULE 字符串（官方文档有记载）；`repeatFrom` 官方文档基本未记载但可用：`0` 按到期日、`1` 按完成时间（完成一次后同 id 轮转到完成日期 + 周期，`completedTime` 留在归档的旧实例上）、`2` 默认（实测 2026-11-29）。**重复任务的 `dueDate` 就是当前未完成的一次**（2026-12-07 用真实账号核对 7 个清单：过去未勾选的一次直接表现为 `dueDate` 在过去，客户端显示逾期；没有单独的「展示锚点」字段），完成后接口才把下一次写回同一条任务；`repeatFrom` 只决定下一次怎么算。**清除重复必须发空字符串 `""`**——端点对 `null` 直接忽略（200 但不生效，部分写和整对象写都一样）；`""` 会被存储且读作「无重复」，完成后不再生成下一次循环。这与 content 字段相反（content 的 null = 不修改、空串 = 清空正文，见 R26/R27） |
-| 已知坑 | dueDate 是 UTC 时间点；**重复任务的 dueDate 是当前未完成的一次**，过去未勾选即逾期，不要把它当展示锚点强行归今天；**列表读不到已完成任务**（`/data` 只回 `status 0`，只能靠单条 GET 复核）；撤销完成后 `completedTime` 残留旧值，判断完成只看 `status`；`dida365` 的 token 打到国际版 `api.ticktick.com` 会 401 `invalid_token`（两站账号不通用） |
+| 已知坑 | dueDate 是 UTC 时间点；**重复任务的 dueDate 是当前未完成的一次**，过去未勾选即逾期，不要把它当展示锚点强行归今天；**清单 `/data` 读不到已完成任务**（只回 `status 0`），今天的完成列表走 `POST /open/v1/task/completed`，单条 GET 可作兜底复核；已完成列表的 `isAllDay` 可能是字符串；撤销完成后 `completedTime` 残留旧值，判断完成只看 `status`；`dida365` 的 token 打到国际版 `api.ticktick.com` 会 401 `invalid_token`（两站账号不通用） |
 
 ---
 
@@ -904,14 +905,14 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 
 | 文件 | 行数 | 职责 |
 |---|---|---|
-| `plugins/dida365/src/main.rs` | 77 | 接线：SDK 生命周期、poll / action 回调、token 读取、`_host-task-lists` 与 `_host-task-actions-v3` 协商 |
-| `plugins/dida365/src/model.rs` | 360 | 任务行与状态：`TaskEntry` / `DoneEntry` / `ProjectList` / `PluginState`（含 `lists`、`host_task_lists`、`host_task_actions_v3`）、日期与时间字段解析（`parse_local_due_date` / `parse_due_field` / `parse_local_due_datetime`）、分桶（`task_bucket_at`）、`entry_from_task`、优先级（`parse_priority`） |
-| `plugins/dida365/src/api.rs` | 282 | 滴答 Open API 调用：清单与清单任务、单条复核（`fetch_task`，404/410 为终态）、完成 / 撤销 / 新建（`create_task`，`None` 日期时省略 `dueDate` / `isAllDay`）/ 改到期日（`update_due_date`）/ 改详情正文（`update_task_body`）/ 设置时刻（`update_task_time`）/ 设置与清除重复（`update_repeat`）、新建 / 改名 / 删除清单（`create_project` / `rename_project` / `delete_project`）、本机时区 `dueDate`（`all_day_due`） |
-| `plugins/dida365/src/sessions.rs` | 166 | 发布行：`build_sessions`（含 `bucket`、原始 `repeatRule` / `repeatFrom` 与每行的 `due.` / `detail.` / `save.` / `repeat.` / `time.` 前缀，未完成行 `status = running`）/ `done_row` / `append_done` / `snapshot_from_memory`（协商后附 `taskLists` / `taskListActions` 与 `composerUndated`）、200 / 50 额度 |
-| `plugins/dida365/src/poll.rs` | 206 | 轮询：每批 8 个线程并行拉取、刷新清单元数据（含空清单）、消失任务复核（`Verified` / `verified_task`）、`republish` / `refresh` / `refresh_list` |
-| `plugins/dida365/src/actions.rs` | 635 | 动作 id 解析（`parse_create_action`，日期段可为 `none` / `parse_id_action` / `parse_due_action` / `parse_detail_action` / `parse_save_action` / `parse_search_action` / `parse_time_action` / `parse_repeat_action` / `parse_list_create_action` / `parse_list_rename_action` / `parse_list_delete_action`）与分发（`create` / `reopen` / `complete` / `due` / `detail` / `save` / `time` / `repeat` / 清单新建、改名、删除、「测试连接」）、详情载荷 `detail_payload` |
-| `plugins/dida365/src/tests.rs` | 514 | 26 个单测（日期换算、重复任务过去到期属逾期、定时任务过了时刻属逾期、全天任务按日期、完成时间、复核结果判定、内存快照只含已发布行、`reopen` 动作、200 额度、创建解析（含 `none` 日期段）、全天日期往返本机日期、优先级档位、改期动作与前缀、时间 / 重复动作解析、行发布原始重复字段、清单动作解析）；`tests/write_consistency.rs` 另有 29 个 |
-| `plugins/dida365/fly-island-plugin.json` | 35 | id / 名称 / 图标 / 权限 / 设置 / 动作（`0.2.12`，动作 `test` = 测试连接、`sync` = 立即同步） |
+| `plugins/dida365/src/main.rs` | 80 | 接线：SDK 生命周期、poll / action 回调、token 读取、`_host-task-lists` 与 `_host-task-actions-v3` 协商 |
+| `plugins/dida365/src/model.rs` | 376 | 任务行与状态：`TaskEntry` / `DoneEntry` / `ProjectList` / `PluginState`（含 `lists`、`ignored_done`、`host_task_lists`、`host_task_actions_v3`）、日期与时间字段解析（`parse_local_due_date` / `parse_due_field` / `parse_local_due_datetime`）、分桶（`task_bucket_at`）、`entry_from_task`、`isAllDay` 的布尔 / 字符串两读（`all_day_flag`）、优先级（`parse_priority`） |
+| `plugins/dida365/src/api.rs` | 321 | 滴答 Open API 调用：清单与清单任务、今天的完成列表（`fetch_completed`，`POST /task/completed`，本机时区起止）、单条复核（`fetch_task`，404/410 为终态）、完成 / 撤销 / 新建（`create_task`，`None` 日期时省略 `dueDate` / `isAllDay`）/ 改到期日（`update_due_date`）/ 改详情正文（`update_task_body`）/ 设置时刻（`update_task_time`）/ 设置与清除重复（`update_repeat`）、新建 / 改名 / 删除清单（`create_project` / `rename_project` / `delete_project`）、本机时区 `dueDate`（`all_day_due`） |
+| `plugins/dida365/src/sessions.rs` | 172 | 发布行：`build_sessions`（含 `bucket`、原始 `repeatRule` / `repeatFrom` 与每行的 `due.` / `detail.` / `save.` / `repeat.` / `time.` 前缀，未完成行 `status = running`）/ `done_row` / `append_done` / `snapshot_from_memory`（协商后附 `taskLists` / `taskListActions` 与 `composerUndated`）、200 / 200 额度 |
+| `plugins/dida365/src/poll.rs` | 256 | 轮询：每批 8 个线程并行拉取、刷新清单元数据（含空清单）、今天的完成列表合并（`fetch_completed`，2 分钟宽限保留刚完成的行、`ignored_done` 防复活）、消失任务复核（`Verified` / `verified_task`）、`republish` / `refresh` / `refresh_list` |
+| `plugins/dida365/src/actions.rs` | 681 | 动作 id 解析（`parse_create_action`，日期段可为 `none` / `parse_id_action` / `parse_due_action` / `parse_detail_action` / `parse_save_action` / `parse_search_action` / `parse_time_action` / `parse_repeat_action` / `parse_list_create_action` / `parse_list_rename_action` / `parse_list_delete_action`）与分发（`create` / `reopen` / `complete` / `due` / `detail` / `save` / `time` / `repeat` / 清单新建、改名、删除、「测试连接」）、撤销 / 删除后记入 `ignored_done`、详情载荷 `detail_payload` |
+| `plugins/dida365/src/tests.rs` | 530 | 27 个单测（日期换算、重复任务过去到期属逾期、定时任务过了时刻属逾期、全天任务按日期、完成时间、复核结果判定、内存快照只含已发布行、`reopen` 动作、200 额度、创建解析（含 `none` 日期段）、全天日期往返本机日期、优先级档位、改期动作与前缀、时间 / 重复动作解析、行发布原始重复字段、清单动作解析）；`tests/write_consistency.rs` 另有 36 个（含完成列表跨重启、撤销防复活、未知清单、`isAllDay` 字符串） |
+| `plugins/dida365/fly-island-plugin.json` | 50 | id / 名称 / 图标 / 权限 / 设置 / 动作（`0.2.15`，动作 `test` = 测试连接、`sync` = 立即同步） |
 | `plugins/sdk/src/lib.rs` | 317 | `task()` 构造器（含 `listId` / `repeat` / `priority` / `bucket` / `actionPrefixes`）、`run()` 生命周期（含失败缓存与 `stale()`）、`interval` 读取、发布裁剪、action 错误透传 |
 | `src-tauri/src/plugin_host/protocol.rs` | 284 | 会话字段与校验（`kind` / `due` / `listId` / `repeat` / `priority` / `bucket` / `actionPrefixes`）、`composer` / `composerUndated` 与 `stale` 字段、`taskLists` / `taskListActions`（200 条、id / 名称非空且唯一） |
 | `src-tauri/src/plugin_host/manifest.rs` | 137 | manifest 的 `icon` 等字段 |

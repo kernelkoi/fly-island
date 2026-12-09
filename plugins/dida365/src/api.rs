@@ -82,6 +82,32 @@ pub(crate) fn fetch_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Resu
     read_response(response, TASK_RESPONSE_MAX).map(Some).map_err(|error| format!("TickTick task payload invalid: {error}"))
 }
 
+/// Every task the account finished on `date`, straight from the provider. The open lists say
+/// nothing about finished rows, so this is what lets the done group outlive the process: a
+/// restarted plugin has no memory of what was completed before it started. The endpoint answers
+/// at most 200 rows, filtered on `completedTime` and bounded to the local day.
+pub(crate) fn fetch_completed(api: &Api<'_>, date: NaiveDate) -> Result<Vec<Value>, String> {
+    let offset = local_offset(date);
+    let body = json!({
+        "startDate": format!("{date}T00:00:00{offset}"),
+        "endDate": format!("{date}T23:59:59{offset}"),
+    });
+    let response = ureq::AgentBuilder::new().redirects(0).build()
+        .post(&format!("{}/task/completed", api.base))
+        .set("Authorization", &api.token_header())
+        .set("Accept", "application/json")
+        .set("Content-Type", "application/json")
+        .timeout(Duration::from_secs(10))
+        .send_string(&body.to_string())
+        .map_err(|error| format!("TickTick completed tasks failed: {error}"))?;
+    let payload: Value = read_response(response, LIST_RESPONSE_MAX).map_err(|error| format!("TickTick completed payload invalid: {error}"))?;
+    let tasks = payload.as_array()
+        .or_else(|| payload["data"].as_array())
+        .or_else(|| payload["result"].as_array())
+        .ok_or("TickTick completed payload is missing the tasks array")?;
+    Ok(tasks.to_vec())
+}
+
 fn post_write(api: &Api<'_>, path: &str, body: &Value, action: &str) -> Result<ureq::Response, String> {
     // ureq 2 retries a sent request only for idempotent methods. A fresh agent also avoids
     // the early header-write retry on pooled sockets, and redirects cannot confirm a write.

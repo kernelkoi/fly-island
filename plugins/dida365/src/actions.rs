@@ -575,6 +575,9 @@ pub(crate) fn handle(
         reopen_task(api, project_id, task_id)?;
         let key = format!("{project_id}:{task_id}");
         state.detail.remove(&key);
+        // The provider's completed list can still name this row for a moment; remember the undo
+        // so the next poll does not put it back.
+        state.ignored_done.insert(key.clone());
         let modified_at = now_millis();
         if let Some(index) = state.done.iter().position(|entry| entry.key == key) {
             let entry = state.done.remove(index);
@@ -612,6 +615,9 @@ pub(crate) fn handle(
         state.last_open.remove(&key);
         state.published.remove(&key);
         state.done.retain(|entry| entry.key != key);
+        // The provider may still list the task as completed until the delete settles; the next
+        // poll must not draw it again from that answer.
+        state.ignored_done.insert(key.clone());
         state.detail.remove(&key);
         state.verify_misses.remove(&key);
         let mut snapshot = snapshot_from_memory(&state);

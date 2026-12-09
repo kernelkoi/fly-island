@@ -4,8 +4,8 @@ use chrono::{Local, NaiveDate};
 use fly_island_plugin_sdk::{json, Value};
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
-use crate::api::{fetch_project_tasks, fetch_projects, fetch_task, Api};
-use crate::model::{local_date_of, now_millis, parse_epoch_millis, DoneEntry, PluginState, ProjectList};
+use crate::api::{fetch_completed, fetch_project_tasks, fetch_projects, fetch_task, Api};
+use crate::model::{entry_from_task, local_date_of, now_millis, parse_epoch_millis, DoneEntry, PluginState, ProjectList};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// How many vanished rows one poll may verify: each check is one request, so a bulk delete of a
@@ -112,6 +112,23 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     state.published.extend(open_keys.iter().cloned());
     // Discard already stale copies before promoting any open rows to the frozen done group.
     state.detail.retain_current(&state.last_open, &state.done);
+    // The provider's own list of today's completions is what makes the done group outlive this
+    // process: memory only knows the rows this run watched vanish. It also settles a vanished row
+    // without a per-row lookup, so when it answers the single-task checks below are skipped.
+    let provider_completed = fetch_completed(api, today);
+    let completed_keys: Option<HashSet<String>> = provider_completed.as_ref().ok().map(|tasks| {
+        tasks.iter()
+            .filter_map(|task| Some(format!("{}:{}", task["projectId"].as_str()?, task["id"].as_str()?)))
+            .collect()
+    });
+    // A row the user reopened or deleted here can stay in the provider's completed list for a
+    // moment. Drop the memory entry only once the provider stops naming it, so it cannot come
+    // back through the completed list in between. Without an answer nothing can re-add the row,
+    // so the whole set goes.
+    match &completed_keys {
+        Some(keys) => state.ignored_done.retain(|key| keys.contains(key)),
+        None => state.ignored_done.clear(),
+    }
     // A row that vanished from the open list either completed or was deleted, and only the
     // provider can say which. Verifying a few of them per poll keeps a bulk delete from turning
     // into a burst of requests. The ones not checked yet stay in `last_open`, so a bulk
@@ -127,6 +144,12 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     // whether they completed.
     let mut pending: HashSet<String> = vanished.iter().skip(CHECK_LIMIT).cloned().collect();
     for (index, key) in vanished.iter().take(CHECK_LIMIT).enumerate() {
+        // The completed list already names this row with the provider's own time, so the merge
+        // below takes it; no single-task lookup is needed. A row it does not name may still be a
+        // completion the provider has not listed yet, so the lookup stays the authority there.
+        if completed_keys.as_ref().is_some_and(|keys| keys.contains(key)) {
+            continue;
+        }
         if Instant::now() >= verify_deadline {
             // The rest of this batch waits for a later round instead of stretching this one.
             pending.extend(vanished.iter().skip(index).cloned());
@@ -177,12 +200,39 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
             continue;
         }
         let key = format!("{}:{}", entry.project_id, entry.id);
-        if !state.done.iter().any(|known| known.key == key) {
+        if !state.done.iter().any(|known| known.key == key) && !state.ignored_done.contains(&key) {
             state.done.push(DoneEntry::from_task(&entry, at));
         }
     }
     // Open again means it was reopened elsewhere; another day's completion is no longer news.
     state.done.retain(|entry| !open_keys.contains(&entry.key) && local_date_of(entry.completed_at) == Some(today));
+    if let Ok(tasks) = provider_completed {
+        let names: std::collections::HashMap<&str, &str> = lists.iter()
+            .map(|(id, name)| (id.as_str(), name.as_str()))
+            .collect();
+        // A completion this process made moments ago is not in the provider's answer yet; it
+        // stays for two minutes so a click never flickers out of the group. Everything older
+        // the provider does not name is gone: reopened, deleted, or completed on another day.
+        let fresh_cutoff = now_millis() - 2 * 60 * 1000;
+        state.done.retain(|entry| entry.completed_at >= fresh_cutoff
+            || completed_keys.as_ref().is_some_and(|keys| keys.contains(&entry.key)));
+        for task in tasks {
+            let Some(project_id) = task["projectId"].as_str() else { continue };
+            // A list missing from the project answer still shows its completed row; the name then
+            // falls back like any unnamed list.
+            let project_name = names.get(project_id).copied().unwrap_or_default();
+            let Some(entry) = entry_from_task(&task, project_id, project_name) else { continue };
+            let Some(at) = parse_epoch_millis(&task["completedTime"]).or(entry.completed_at) else { continue };
+            let key = format!("{project_id}:{}", entry.id);
+            if local_date_of(at) != Some(today)
+                || open_keys.contains(&key)
+                || state.ignored_done.contains(&key)
+                || state.done.iter().any(|known| known.key == key) {
+                continue;
+            }
+            state.done.push(DoneEntry::from_task(&entry, at));
+        }
+    }
     state.done.sort_by_key(|entry| std::cmp::Reverse(entry.completed_at));
     state.done.truncate(DONE_CAP);
     // The open rows, plus the vanished ones still waiting for their check, so a bulk completion is
