@@ -8,6 +8,7 @@ import { PluginPriorityChips } from "./PluginPriorityChips";
 import { PluginTaskDetail } from "./PluginTaskDetail";
 import { PluginTooltips } from "./PluginTooltips";
 import { PluginTasksToolbar } from "./PluginTasksToolbar";
+import { PluginSetupNotice } from "./PluginSetupNotice";
 import { filterPluginTaskLists, selectPluginTaskRows } from "./pluginTaskViewRows";
 import { PluginListFilter } from "./PluginListFilter";
 import { PluginListManager } from "./PluginListManager";
@@ -28,7 +29,7 @@ import { usePluginSearch } from "./usePluginSearch";
 import { usePluginTaskControls } from "./usePluginTaskControls";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
-import { runPluginAction, type PluginQuota, type PluginSession, type PluginTaskListMeta, type Localized } from "./api";
+import { runPluginAction, type PluginQuota, type PluginSession, type PluginSetting, type PluginTaskListMeta, type Localized } from "./api";
 import { refreshPlugins, usePlugins } from "./usePlugins";
 import "./PluginTasksPanel.css";
 import "./PluginTasksPanelSearch.css";
@@ -41,7 +42,7 @@ const NO_PRIORITIES: PluginPriority[] = [];
 const VIEWS: TodoView[] = ["today", "calendar"];
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
-function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions, hasSettings, onOpenSettings }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[]; hasSettings: boolean; onOpenSettings?: (pluginId: string) => void }) {
+function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions, hasSettings, setupFields, onOpenSettings }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[]; hasSettings: boolean; setupFields: readonly PluginSetting[]; onOpenSettings?: (pluginId: string) => void }) {
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const dateSeparator = locale === "zh-CN" || locale === "ja" ? "、" : ", ";
@@ -276,8 +277,9 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
         )}
       </div>}
       {!configured ? (
-        // Secrets still unset: point the way to Settings instead of an empty task list.
-        <p className="plugin-tasks__empty">{t.plugins.notConfigured}</p>
+        // Secrets still unset: the guide names the fields and leads into Settings, so the page
+        // still says what to do instead of reading as an empty task list.
+        <PluginSetupNotice name={name} fields={setupFields} onOpenSettings={showSettings ? () => onOpenSettings?.(id) : undefined} />
       ) : (
         <>
           {stale && (
@@ -378,7 +380,7 @@ export function PluginTasksPanel({ onOpenSettings }: { onOpenSettings?: (pluginI
       if (!live || (live.status !== "running" && !recovering && !booting)) return [];
       const hasContent = live.sessions.length > 0 || live.quota.length > 0 || live.composer === true || (live.taskLists?.length ?? 0) > 0;
       if (!hasContent && (!live.stale || booting) && live.settingsConfigured !== false) return [];
-      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, composerUndated: live.composerUndated === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions, hasSettings: p.manifest.settings.length > 0, onOpenSettings }];
+      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, composerUndated: live.composerUndated === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions, hasSettings: p.manifest.settings.length > 0, setupFields: p.manifest.settings.filter((setting) => setting.type === "secret"), onOpenSettings }];
     });
   return (
     <PluginTooltips>

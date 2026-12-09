@@ -5,8 +5,11 @@ export type PluginPageText = {
   running: string;
   completed: string;
   empty: string;
-  /** The plugin's secret settings are unset: point the way to them instead of "no tasks". */
-  notConfigured: string;
+  /** The plugin's secret settings are unset: the page becomes a short guide — which fields are
+   *  missing, then the step and its button — instead of an empty task list. */
+  setupTitle: (name: string) => string;
+  setupHint: string;
+  setupOpen: string;
   /** The refresh failed; the rows shown are the last good snapshot, kept with a note. */
   refreshFailed: string;
   actionExpired: string;
@@ -191,7 +194,9 @@ export const zhCN: PluginPageText = {
   running: "进行中",
   completed: "已完成",
   empty: "启用的插件还没有发布任务",
-  notConfigured: "插件还没有配置，去设置里填 API 口令",
+  setupTitle: (name) => `${name} 还没有连接，先导入 API 口令`,
+  setupHint: "打开设置，把口令填进对应字段并保存，再回到这里即可看到任务。",
+  setupOpen: "去设置里填写",
   refreshFailed: "刷新失败，显示的是上次的数据",
   actionExpired: "操作排队超时，尚未执行。请重试。",
   actionUnconfirmed: "操作结果未确认。请先到原应用核对，再决定是否重试。",
@@ -324,7 +329,9 @@ export const en: PluginPageText = {
   running: "Running",
   completed: "Completed",
   empty: "No enabled plugin has published tasks yet",
-  notConfigured: "Not configured yet — add the API token in Settings",
+  setupTitle: (name) => `${name} is not connected yet — add its API token`,
+  setupHint: "Open Settings, paste the token into the field below, save, then come back here.",
+  setupOpen: "Open settings",
   refreshFailed: "Refresh failed; showing the last snapshot",
   actionExpired: "The action timed out before it started. Try again.",
   actionUnconfirmed: "Result not confirmed. Check the original app before retrying.",

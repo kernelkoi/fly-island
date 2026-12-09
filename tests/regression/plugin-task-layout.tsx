@@ -6,7 +6,7 @@ import { PLUGIN_RUNTIME_ENABLED } from "../../src/features/releaseFlags.ts";
 import { PLUGIN_TASK_CONTROLS_KEY } from "../../src/features/plugins/task-controls/storage";
 import { PLUGIN_LAST_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginLastView.ts";
 import { setPluginTaskControl, type PluginTaskControls } from "../../src/features/plugins/usePluginTaskControls";
-import { dayFromNow, name, locale, setDidaLayoutRows, t } from "./pluginTasksFixture.ts";
+import { dayFromNow, name, locale, setDidaLayoutRows, setOnlyDidaLayoutPlugin, t } from "./pluginTasksFixture.ts";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 
@@ -55,6 +55,7 @@ const longList = "LongProjectNameWithoutSpaces".repeat(3);
 const rows = [{ list: "Work", due: today, priority: 5 }, { list: longList, due: today }];
 
 try {
+  await setOnlyDidaLayoutPlugin();
   await setDidaLayoutRows(rows);
   await setControls(false, "calendar", "sync", "search", "bookmark", "sort", "priorityFilter");
   await act(async () => root.render(<StrictMode><I18nProvider><PluginTasksPanel /></I18nProvider></StrictMode>));

@@ -26,9 +26,11 @@ function check(condition: unknown, label: string) {
 }
 const wait = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
 const root = createRoot(document.getElementById("fixture")!);
+// The unconfigured page's button hands the plugin id to the window that opens Settings.
+const opened: string[] = [];
 try {
   await act(async () => root.render(
-    <StrictMode><I18nProvider><PluginFocusProvider><PluginTasksPanel /></PluginFocusProvider></I18nProvider></StrictMode>,
+    <StrictMode><I18nProvider><PluginFocusProvider><PluginTasksPanel onOpenSettings={(id) => opened.push(id)} /></PluginFocusProvider></I18nProvider></StrictMode>,
   ));
   await wait();
   if (!PLUGIN_RUNTIME_ENABLED) {
@@ -52,9 +54,20 @@ try {
     check(document.querySelectorAll(".plugin-tasks__plugin").length === 4,
       "有内容、声明 composer、未配置和刷新失败的插件各占一块");
     const blocks = [...document.querySelectorAll<HTMLElement>(".plugin-tasks__plugin")];
-    const unconfigured = blocks.find((block) => block.querySelector(".plugin-tasks__empty"));
-    check(unconfigured?.querySelector(".plugin-tasks__empty")?.textContent === t.notConfigured,
-      "未配置的插件引导去设置而不是被当成没有任务");
+    const unconfigured = blocks.find((block) => block.querySelector(".plugin-setup"));
+    check(unconfigured?.querySelector(".plugin-setup__title")?.textContent === t.setupTitle(name[locale]),
+      "未配置的插件用导入口令的指引代替空任务列表");
+    check(unconfigured?.querySelector(".plugin-setup__field .plugin-setup__label")?.textContent
+      === (locale === "zh-CN" ? "API 口令" : "API token"), "指引列出还没填的口令字段");
+    check(unconfigured?.querySelector(".plugin-setup__field .plugin-setup__hint")?.textContent
+      === (locale === "zh-CN" ? "在网页版设置里获取。" : "Find it in the web app's settings."),
+      "字段旁给出这个口令从哪里获取");
+    check(unconfigured?.querySelector(".plugin-setup > .plugin-setup__hint")?.textContent === t.setupHint,
+      "指引说明填完保存再回来");
+    const setupButton = unconfigured?.querySelector<HTMLButtonElement>(".plugin-setup__open");
+    check(setupButton?.textContent === t.setupOpen, "指引带一个去设置里填写的按钮");
+    await act(async () => setupButton!.click());
+    check(opened.join("|") === "unconfig", "按钮打开的就是这个插件的设置页");
     check(!unconfigured?.querySelector("input"), "未配置的插件不显示快速添加");
     const staleBlock = blocks.find((block) => block.querySelector(".plugin-tasks__stale"));
     check(staleBlock?.querySelector(".plugin-tasks__stale")?.textContent === t.refreshFailed,

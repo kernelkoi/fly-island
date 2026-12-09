@@ -11,9 +11,12 @@ export const t = TRANSLATIONS[locale].plugins;
 export const todoText = TRANSLATIONS[locale].todo;
 export const dayToday = TRANSLATIONS[locale].notebook.dayToday;
 export const name = { "zh-CN": "滴答清单", en: "TickTick" };
-const manifest = (id: string, contributes: string[], enabled = true, actions: string[] = []) => ({
+type FixtureSetting = { key: string; label: typeof name; description?: typeof name; type: "secret"; default: string; options: never[] };
+const secretSetting = (key: string, label: typeof name, description?: typeof name): FixtureSetting =>
+  ({ key, label, description, type: "secret", default: "", options: [] });
+const manifest = (id: string, contributes: string[], enabled = true, actions: string[] = [], settings: FixtureSetting[] = []) => ({
   manifest: { id, name, description: name, icon: id === "dida365" ? "ticktick" : null, version: "0.1.1", apiVersion: 1, runtime: { command: `${id}.exe` },
-    permissions: ["network", "quota", "sessions"], contributes, settings: [],
+    permissions: ["network", "quota", "sessions"], contributes, settings,
     actions: actions.map((action) => ({ id: action, label: name })) },
   enabled, directory: `plugins/${id}`, development: true, settings: {},
 });
@@ -78,11 +81,19 @@ const snapshot = {
   registry: { developerMode: true, indexUrl: "", installed: {
     dida365: manifest("dida365", ["quota", "sessions", "notifications"], true, ["sync"]), silent: manifest("silent", ["sessions"]),
     disabled: manifest("disabled", ["sessions"], false), messagesOnly: manifest("messagesOnly", ["notifications"]),
-    emptyTodo: manifest("emptyTodo", ["sessions"]), unconfig: manifest("unconfig", ["sessions"]),
+    emptyTodo: manifest("emptyTodo", ["sessions"]),
+    // Its token field carries a hint, so the unconfigured page's field list has something to show.
+    unconfig: manifest("unconfig", ["sessions"], true, [], [secretSetting("token", { "zh-CN": "API 口令", en: "API token" }, { "zh-CN": "在网页版设置里获取。", en: "Find it in the web app's settings." })]),
     staleTodo: manifest("staleTodo", ["sessions"]),
   } },
   live,
 };
+/** Layout pages measure one plugin's block; drop the rest so their blocks cannot crowd it out. */
+export async function setOnlyDidaLayoutPlugin() {
+  const installed = snapshot.registry.installed as Record<string, unknown>;
+  for (const id of Object.keys(installed)) if (id !== "dida365") delete installed[id];
+  await refreshPlugins();
+}
 export async function setDidaLayoutRows(rows: { list: string; due: string | null; priority?: number }[]) {
   live.dida365.quota = [];
   live.dida365.sessions = rows.map(({ list, due, priority }, index) => ({

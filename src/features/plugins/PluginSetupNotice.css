@@ -1,0 +1,76 @@
+/* The unconfigured plugin's page: a short card that names the fields still missing, says where
+   each one comes from, and carries the button into this plugin's settings. */
+.plugin-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 2px 0;
+  padding: 10px 12px;
+  border-radius: var(--corner-lg);
+  corner-shape: var(--corner-shape);
+  background: var(--color-white-a06, rgba(255, 255, 255, 0.06));
+}
+
+.plugin-setup__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.plugin-setup__title svg { flex: none; color: var(--color-accent); }
+
+.plugin-setup__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plugin-setup__field {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--text-2);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.plugin-setup__label { color: var(--text-1); }
+
+.plugin-setup__hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.plugin-setup__open {
+  align-self: flex-start;
+  height: 26px;
+  margin-top: 2px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-inverse-ink);
+  background: var(--color-accent);
+  font: inherit;
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: var(--island-text-weight-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.plugin-setup__open:hover { filter: brightness(1.08); }
+.plugin-setup__open:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
