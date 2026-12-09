@@ -30,7 +30,6 @@ mod office_im;
 mod screenshot;
 mod weather;
 mod wechat_reminders;
-mod webview_options;
 mod win32;
 
 use tauri::{Manager, WindowEvent};
@@ -101,10 +100,10 @@ pub fn run() {
             tray::build_tray(app)?;
             clipboard_history::init(app.handle());
             translation::init(app.handle());
-            screenshot::init(app.handle());
             if let Err(error) = file_shelf::init(app.handle()) {
                 eprintln!("failed to initialize the file shelf: {error}");
             }
+            screenshot::init(app.handle());
             if let Err(error) = agent_approval::init(app.handle()) {
                 eprintln!("failed to start the agent approval endpoint: {error}");
             }
@@ -146,7 +145,6 @@ pub fn run() {
                 island::start_cursor_passthrough_loop(window);
             }
             system::fullscreen::start(app.handle());
-            media_plugins::init(app.handle());
             if let Err(error) = plugin_host::init(app.handle()) {
                 eprintln!("failed to initialize plugins: {error}");
             }
@@ -191,12 +189,15 @@ pub fn run() {
         .build(context)
         .map(|app| {
             app.run(|handle, event| {
-                // Hooks still waiting go back to the terminal rather than hit their timeout.
+                // Tao delivers LoopDestroyed (and thus Exit) before terminating on
+                // WM_ENDSESSION. Use the same cleanup for session end and ordinary exit.
                 if let tauri::RunEvent::Exit = event {
-                    clipboard_window::remember_bounds(handle);
+                    let bounds = clipboard_window::remember_bounds(handle);
+                    // Hooks still waiting go back to the terminal rather than hit their timeout.
                     agent_approval::shutdown();
                     wechat_reminders::shutdown();
-                    plugin_host::shutdown(handle);
+                    let plugins_stopped = plugin_host::shutdown(handle);
+                    app_log::record_shutdown(bounds, plugins_stopped);
                 }
             })
         });

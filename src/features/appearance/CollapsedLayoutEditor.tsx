@@ -43,7 +43,8 @@ function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
  * Appearance → On the island: a collapsed island to arrange by hand. Hold the light, the text or a
  * status icon and drag it left or right (or press the arrow keys on it); icons left of the text sit
  * on the island's left. Dropped in the box below the island, a slot is taken off the island
- * (用户要求 2026-11-19), and dragged back it returns where it is dropped.
+ * (用户要求 2026-11-19), and dragged back it returns where it is dropped. Like the real island,
+ * the agent count shows as the tuck dot while the AI Agent switch is off.
  */
 export function CollapsedLayoutEditor({
   children,
@@ -127,7 +128,7 @@ export function CollapsedLayoutEditor({
     mail: <Mail size={15} strokeWidth={1.6} absoluteStrokeWidth />,
     shelf: <><Inbox size={13} strokeWidth={1.6} absoluteStrokeWidth />2</>,
     music: <AudioLines size={15} strokeWidth={1.6} absoluteStrokeWidth />,
-    agents: "1",
+    agents: settings.agentStatusEnabled ? "1" : null,
     clock: "12:34",
     weather: <><WeatherIcon code={2} />23°</>,
     battery: <BatteryReadout level={BATTERY_SAMPLE} value="72%" readoutStyle={settings.batteryReadoutStyle} />,
@@ -138,6 +139,7 @@ export function CollapsedLayoutEditor({
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",
     `collapsed-layout__slot--${slot}`,
+    slot === "agents" && !settings.agentStatusEnabled ? "collapsed-layout__slot--tuck" : "",
     on[slot] ? "" : "collapsed-layout__slot--off",
   ].filter(Boolean).join(" ");
   const slotButton = (slot: CollapsedSlot, label: string) => (

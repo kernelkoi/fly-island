@@ -20,7 +20,7 @@ pub(super) fn verify(path: &Path, asset: &Asset) -> bool {
 }
 const USER_AGENT: &str = "Fly-Island-MediaPlugins/1.0";
 
-/// 测速没有结论时的顺序：GitHub 在国内常常很慢，先走设置允许的加速镜像，最后才直连 GitHub。
+/// 测速没有结论时的顺序：GitHub 在国内常常很慢，先走两个加速镜像，最后才直连 GitHub。
 /// 文件的大小和 SHA256 都写死在清单里，镜像返回的内容对不上就丢弃、换下一个来源。
 pub(super) fn candidate_urls(url: &str) -> Vec<String> {
     let mut urls = github_sources::mirrored(url);
@@ -35,12 +35,8 @@ fn routes(url: &str) -> Vec<Route> {
     github_sources::sequential_routes(&urls, proxy.as_deref())
 }
 
-/// 安装包自带的文件（`resources/media-plugins`）校验通过就直接用，不联网；
-/// 缺失或被改动时才按镜像顺序下载。
-pub(super) async fn fetch(directory: &Path, bundled: Option<&Path>, asset: &Asset) -> Result<PathBuf, PluginError> {
-    if let Some(path) = bundled.map(|dir| dir.join(asset.name)).filter(|path| verify(path, asset)) {
-        return Ok(path);
-    }
+/// 优先复用已下载且指纹校验通过的本地缓存；否则在用户明确点击后按镜像顺序按需下载。
+pub(super) async fn fetch(directory: &Path, asset: &Asset) -> Result<PathBuf, PluginError> {
     fs::create_dir_all(directory)?;
     let target = directory.join(asset.name);
     if verify(&target, asset) { return Ok(target); }

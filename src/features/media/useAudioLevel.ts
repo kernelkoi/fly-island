@@ -1,11 +1,14 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import { getAudioLevel, type MediaState } from "./api";
+import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { getAudioLevel, type MediaPlaybackStatus, type MediaState } from "./api";
 import { isIslandMoving } from "../../lib/islandMotion";
 import { AUDIO_ACTIVE_THRESHOLD } from "./mediaState";
+
+export type MediaPlaybackIntent = { status: MediaPlaybackStatus; expiresAt: number };
 
 /** Polls the output audio level every 500ms while `enabled` and folds it into the media state for the waveform. */
 export function useAudioLevel(
   setMediaState: Dispatch<SetStateAction<MediaState>>,
+  mediaPlaybackIntent: RefObject<MediaPlaybackIntent | null>,
   enabled = true,
 ) {
   const isRefreshingAudioLevel = useRef(false);
@@ -32,7 +35,27 @@ export function useAudioLevel(
         }
 
         setMediaState((currentState) => {
-          if (currentState.playbackStatus !== "playing") return currentState;
+          const intent = mediaPlaybackIntent.current;
+          const isPauseIntent =
+            intent &&
+            Date.now() < intent.expiresAt &&
+            intent.status === "paused";
+
+          if (currentState.playbackStatus === "paused" || isPauseIntent) {
+            if (
+              currentState.playbackStatus === "paused" &&
+              !currentState.audioActive &&
+              currentState.audioPeak === 0
+            ) {
+              return currentState;
+            }
+            return {
+              ...currentState,
+              audioActive: false,
+              audioPeak: 0,
+              playbackStatus: "paused",
+            };
+          }
 
           const decayedPeak = currentState.audioPeak * 0.82;
           const nextPeak = audioLevel.active
@@ -79,5 +102,5 @@ export function useAudioLevel(
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [enabled, setMediaState]);
+  }, [enabled, mediaPlaybackIntent, setMediaState]);
 }

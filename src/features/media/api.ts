@@ -75,18 +75,6 @@ export function getAudioLevel() {
   return invoke<AudioLevel>("get_audio_level");
 }
 
-// Corresponds to the five output bands in media_control/spectrum.rs. Null signals a lost device.
-type AudioSpectrum = [number, number, number, number, number] | null;
-export const MEDIA_AUDIO_SPECTRUM_EVENT = "media-audio-spectrum";
-
-export function setAudioSpectrumActive(active: boolean) {
-  return invoke<void>("set_audio_spectrum_active", { active });
-}
-
-export function listenAudioSpectrum(handler: (spectrum: AudioSpectrum) => void) {
-  return listen<AudioSpectrum>(MEDIA_AUDIO_SPECTRUM_EVENT, (event) => handler(event.payload));
-}
-
 /** Moves playback to `positionMs` from the track's start; fails when the player does not allow it (`canSeek`). */
 export function seekMedia(positionMs: number, target: string | undefined) {
   return invoke<MediaState>("media_seek", { positionMs: Math.max(0, Math.round(positionMs)), target });
@@ -109,12 +97,11 @@ export function setMediaPlayMode(target: string, change: PlayModeChange) {
   return invoke<PlayModeRejections>("media_set_play_mode", { target, ...change });
 }
 
-// 与 media_control/watcher.rs 的 MEDIA_CHANGED_EVENT 和 PlaybackObservation 一致。
+// 与 media_control/watcher.rs 中的 MEDIA_CHANGED_EVENT 一致；无载荷，收到后重新读取状态。
 export const MEDIA_SESSION_CHANGED_EVENT = "media-session-changed";
-export type PlaybackObservation = { sessionId: string; playing: boolean; observedAt: number };
 
-export function listenMediaSessionChanged(handler: (playback?: PlaybackObservation) => void) {
-  return listen<PlaybackObservation | null>(MEDIA_SESSION_CHANGED_EVENT, (event) => handler(event.payload ?? undefined));
+export function listenMediaSessionChanged(handler: () => void) {
+  return listen(MEDIA_SESSION_CHANGED_EVENT, handler);
 }
 
 // 对应 src-tauri/src/media_control/diagnostics.rs 的 MediaDiagnostics、PlayerDiagnostic。

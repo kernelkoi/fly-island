@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { getPluginInstalls, onPluginInstallProgress, type PluginInstallProgress, type PluginInstallPhase } from "./api";
 import { isJobActive, isJobOver, restoreJobs, withJob, withoutJob, type PluginJobs } from "./jobs.ts";
 import { pluginFailureCode } from "./errors.ts";
@@ -13,7 +12,6 @@ const listeners = new Set<() => void>();
 let newer = new Set<string>();
 let generation = 0;
 let unlisten: (() => void) | undefined;
-let stopVisibilityRefresh: (() => void) | undefined;
 
 function publish(next: PluginJobs) {
   if (next === current) return;
@@ -35,13 +33,10 @@ function receive(job: PluginInstallProgress) {
 
 /** A reopened settings window learns what is still running from the host. */
 async function restore() {
-  const changedDuringRead = new Set<string>();
-  newer = changedDuringRead;
+  newer = new Set();
   try {
     const listed = await getPluginInstalls();
-    if (newer === changedDuringRead && Array.isArray(listed)) {
-      publish(restoreJobs(current, listed, changedDuringRead));
-    }
+    if (Array.isArray(listed)) publish(restoreJobs(current, listed, newer));
   } catch { /* The web demo has no native plugin host. */ }
 }
 
@@ -49,7 +44,6 @@ function subscribe(listener: () => void) {
   if (!PLUGIN_RUNTIME_ENABLED) return () => {};
   listeners.add(listener);
   if (listeners.size === 1) {
-    stopVisibilityRefresh = refreshWhenVisible(restore);
     const subscribed = ++generation;
     void onPluginInstallProgress(receive).then((stop) => {
       if (subscribed !== generation) { stop(); return; }
@@ -64,8 +58,6 @@ function subscribe(listener: () => void) {
       generation += 1;
       unlisten?.();
       unlisten = undefined;
-      stopVisibilityRefresh?.();
-      stopVisibilityRefresh = undefined;
     }
   };
 }

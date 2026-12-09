@@ -5,6 +5,7 @@ import { useRef, type CSSProperties, type ReactNode, type TransitionEvent } from
 import type { AgentSession } from "../../features/agent-status/session";
 import type { BatteryAlert } from "../../features/device-battery/lowBattery";
 import type { QuotaAlert } from "../../features/agent-status/quotaAlerts";
+import type { RainAlert } from "../../features/weather";
 import type { AgentVisualState } from "../../features/agent-status/status";
 import type { CollapsedItem, CollapsedSlot, HeaderPage, IslandCornerShape, IslandShape, Material, PageButtonStyle, TuckStyle } from "../../features/appearance/types";
 import type { MediaState } from "../../features/media/api";
@@ -45,6 +46,7 @@ type IslandShellProps = {
   wechatReminders: WeChatRemindersController;
   telegram?: TelegramNotificationsController;
   onOpenMessages: (source: MessageSource) => void;
+  onPreviewViewed?: () => void;
   /** The newest message preview to show on the collapsed island (useIslandNotices), or null. */
   preview: MessagePreview | null;
   /** Hides the preview without opening it or marking it read; absent for the settings preview. */
@@ -58,6 +60,7 @@ type IslandShellProps = {
   material: Material;
   nativeGlassState: NativeGlassState;
   isTucked: boolean;
+  breatheTuckedLine?: boolean;
   /** How the island looks while tucked: its own rim (edge), a short line, or nothing. */
   tuckStyle: TuckStyle;
   topEdgeShoulders: boolean;
@@ -104,7 +107,7 @@ type IslandShellProps = {
   onPageOrderChange: (order: HeaderPage[]) => void;
   /** Running agent session shown in place of the todo, or null. */
   agentSession: AgentSession | null;
-  /** Agent sessions still working, displayed while the AI Agent switch is on. */
+  /** Agent sessions still working, shown in place of the tuck dot while the AI Agent switch is on. */
   activeAgentSessionCount: number;
   mediaState: MediaState;
   agentVisualState: AgentVisualState;
@@ -115,7 +118,7 @@ type IslandShellProps = {
   shelfCount: number | null;
   /** Claude's or Codex's usage reaching the alert level, or resetting. */
   quotaAlert?: QuotaAlert | null;
-  batteryAlert?: BatteryAlert | null;
+  batteryAlert?: BatteryAlert | null; rainAlert?: RainAlert | null;
   onOpenPage: (page: IslandPage) => void;
   onWindowDragStart: (source?: IslandDragSource) => void;
   onCollapse: () => void;
@@ -125,6 +128,7 @@ type IslandShellProps = {
   /** Null while translation is switched off, which hides its button. */
   onOpenTranslator: (() => void) | null;
   onOpenSettings: () => void;
+  onTuck: () => void;
   /** Right click on the collapsed island: tucks it to the edge like the minus button (tuckRules.ts). */
   onContextTuck: () => void;
   onReveal: () => void;
@@ -148,7 +152,7 @@ export function IslandShell({
   qqNotifications,
   wechatReminders,
   telegram,
-  onOpenMessages,
+  onOpenMessages, onPreviewViewed,
   preview,
   onDismissPreview,
   notice,
@@ -157,7 +161,7 @@ export function IslandShell({
   expandedHeight,
   material,
   nativeGlassState,
-  isTucked,
+  isTucked, breatheTuckedLine = false,
   tuckStyle,
   topEdgeShoulders,
   positionLocked,
@@ -198,8 +202,7 @@ export function IslandShell({
   agentStatusLabel,
   features,
   shelfCount,
-  quotaAlert = null,
-  batteryAlert = null,
+  quotaAlert = null, batteryAlert = null, rainAlert = null,
   onOpenPage,
   onWindowDragStart,
   onCollapse,
@@ -208,6 +211,7 @@ export function IslandShell({
   onMinimize,
   onOpenTranslator,
   onOpenSettings,
+  onTuck,
   onContextTuck,
   onReveal,
   clickTuckedToOpen = false,
@@ -239,6 +243,7 @@ export function IslandShell({
     isDetached || islandShape === "capsule" ? "island--detached" : "island--docked",
     islandShape === "capsule" ? "island--capsule" : "",
     isTucked ? "island--tucked" : "",
+    breatheTuckedLine ? "island--unseen-breathing" : "",
     tuckMorphClass,
     topEdgeShoulders && islandShape !== "capsule" ? "island--shoulders" : "",
     glass ? `island--glass-${nativeGlassState}` : "",
@@ -347,16 +352,17 @@ export function IslandShell({
             collapsedCover={collapsedCover}
             lyricsSettings={lyricsSettings}
             agentSession={agentSession}
-            agentSessionCount={features.agents ? activeAgentSessionCount : 0}
+            agentSessionCount={features.agents ? activeAgentSessionCount : null}
             mediaState={mediaState}
             showMusic={features.music}
             shelfCount={shelfCount}
-            quotaAlert={quotaAlert}
-            batteryAlert={batteryAlert}
+            quotaAlert={quotaAlert} batteryAlert={batteryAlert} rainAlert={rainAlert}
             agentVisualState={agentVisualState}
             onOpenPage={onOpenPage}
             onOpenMessages={onOpenMessages}
+            onPreviewViewed={onPreviewViewed}
             onWindowDragStart={onWindowDragStart}
+            onTuck={onTuck}
           />
 
           <div

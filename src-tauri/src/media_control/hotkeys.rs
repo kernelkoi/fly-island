@@ -173,19 +173,13 @@ fn apply(window: HWND) {
 
 fn pressed(id: usize) {
     let Some(index) = id.checked_sub(FIRST_ID as usize).filter(|index| *index < ACTIONS.len()) else { return };
-    let (target, app) = {
+    let target = {
         let state = state();
         if !state.registered[index] { return; }
-        (state.target.clone(), state.app.clone())
+        state.target.clone()
     };
     // Media COM work uses its existing worker, never the window's message loop or the UI thread.
-    tauri::async_runtime::spawn_blocking(move || {
-        let _ = service::run_shortcut(ACTIONS[index].1, target);
-        if let Some(app) = app {
-            thread::sleep(std::time::Duration::from_millis(60));
-            super::watcher::notify_changed(&app);
-        }
-    });
+    tauri::async_runtime::spawn_blocking(move || { let _ = service::run_shortcut(ACTIONS[index].1, target); });
 }
 
 struct MediaHotkeyWindow;

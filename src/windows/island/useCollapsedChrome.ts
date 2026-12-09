@@ -2,8 +2,8 @@ import { useLayoutEffect, useState } from "react";
 import { createCollapsedTextMeasure } from "./collapsedTextMeasure";
 import { collapsedChromeWidth, type MeasureCollapsedText } from "./collapsedWidth";
 
-type CollapsedChrome = { width: number; measure?: MeasureCollapsedText };
-const NONE: CollapsedChrome = { width: 0 };
+type CollapsedChrome = { width: number; shelfWidth: number; measure?: MeasureCollapsedText };
+const NONE: CollapsedChrome = { width: 0, shelfWidth: 0 };
 
 /**
  * For the automatic width: how much of the collapsed bar is not its text (collapsedChromeWidth),
@@ -24,29 +24,32 @@ export function useCollapsedChrome(enabled: boolean, fontScale: number, fontKey:
       const style = getComputedStyle(node);
       return node.offsetWidth + parseFloat(style.marginLeft || "0") + parseFloat(style.marginRight || "0");
     };
+    const statusSlots = () => [...bar.querySelectorAll<HTMLElement>(":scope > .island__clock-side > .island__status-slot")];
     const measure = (fontsChanged = false) => {
       const style = getComputedStyle(bar);
-      const status = [...bar.children].filter((node): node is HTMLElement => node instanceof HTMLElement
-        && node.dataset.collapsedPresence !== "leaving" && !node.classList.contains("island__text-slot"));
+      const status = statusSlots().filter((node) => node.dataset.collapsedPresence !== "leaving");
+      const gap = parseFloat(style.columnGap || "0");
+      const shelf = status.find((node) => node.querySelector(".island-shelf-count") !== null);
+      const shelfWidth = shelf ? Math.ceil(outerWidth(shelf) + gap) : 0;
       const dot = bar.querySelector<HTMLElement>(".island__open-button > .island-update-dot");
       const width = Math.ceil(collapsedChromeWidth({
         status: status.map(outerWidth),
-        gap: parseFloat(style.columnGap || "0"),
+        gap,
         padding: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
         textExtras: dot ? outerWidth(dot) + parseFloat(getComputedStyle(dot.parentElement!).columnGap || "0") : 0,
       }));
       const pixelFont = bar.closest(".stage--font-pixel") !== null;
-      const key = `${width}\u001f${style.fontFamily}\u001f${pixelFont}`;
+      const key = `${width}\u001f${shelfWidth}\u001f${style.fontFamily}\u001f${pixelFont}`;
       if (key === measured && !fontsChanged) return;
       measured = key;
       measureText = createCollapsedTextMeasure(style.fontFamily, pixelFont, fontScale);
-      setChrome({ width, measure: measureText });
+      setChrome({ width, shelfWidth, measure: measureText });
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => measure()); };
     const sizes = new ResizeObserver(schedule);
     const observe = () => {
       sizes.disconnect();
-      for (const child of bar.children) if (!child.classList.contains("island__text-slot")) sizes.observe(child);
+      for (const slot of statusSlots()) sizes.observe(slot);
       schedule();
     };
     const children = new MutationObserver((records) => {
@@ -55,7 +58,7 @@ export function useCollapsedChrome(enabled: boolean, fontScale: number, fontKey:
       for (const { target } of records) {
         const element = target instanceof Element ? target : target.parentElement;
         if (!element) continue;
-        if (target === bar || element.parentElement === bar) {
+        if (target === bar || element.classList.contains("island__clock-side") || element.classList.contains("island__status-slot")) {
           needsObserve = true;
           break;
         }

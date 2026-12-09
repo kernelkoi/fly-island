@@ -1,8 +1,8 @@
 //! Optional, pinned OCR resource pack. No model or runtime DLL is bundled with the host.
 //!
-//! Only downloaded when the user explicitly requests it in Settings; until then the system OCR
-//! answers. Every file is checked against its pinned size and SHA-256, so the GitHub mirrors can
-//! make a download fail but never change what is loaded.
+//! Users can download the pack on demand from Screenshot settings; until it is installed the
+//! system OCR answers. Every file is checked against its pinned size and SHA-256, so the GitHub
+//! mirrors can make a download fail but never change what is loaded.
 use std::{fs, io::Write, path::{Path, PathBuf}, time::Duration};
 use ring::digest::{Context, SHA256};
 use tauri::{AppHandle, Manager};

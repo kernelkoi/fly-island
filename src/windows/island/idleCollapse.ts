@@ -21,10 +21,9 @@ export function idlePlan(
   isHovering = false,
   keepVisible = false,
 ): IdlePlan | null {
-  if (isHovering) return null;
   if (mode === "expanded") {
     const seconds = settings.autoCollapseSeconds;
-    if (seconds <= 0) return null;
+    if (seconds <= 0 || isHovering) return null;
     return { seconds, action: "collapse" };
   }
   if (!canAutoTuck(settings, "idle_timer") || hasMessagePreview || keepVisible) return null;

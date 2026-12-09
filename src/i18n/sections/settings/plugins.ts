@@ -27,7 +27,7 @@ export type SettingsPluginsText = {
 
 export type SettingsPluginMarketText = {
   title: string; hint: string; officeHint: (name: string) => string; install: string; uninstall: string; installed: string;
-  inDevelopment: string;
+  inDevelopment: string; comingSoon: string;
   installNamed: (name: string) => string; uninstallNamed: (name: string) => string; enableNamed: (name: string) => string;
   cancel: string; cancelNamed: (name: string) => string;
   authors: string; operationFailed: (name: string) => string;
@@ -79,7 +79,7 @@ export const zhCN: SettingsPluginsText = {
   market: {
     title: "插件市场", officeHint: (name) => `${name}的任务栏图标闪动时在岛上提醒，看不到消息内容；点提醒回到${name}。`,
     hint: "装上后，插件会出现在对应的小岛功能里。卡片上的开关可随时停用插件并保留设置。",
-    install: "安装", uninstall: "卸载", installed: "已安装", inDevelopment: "开发中",
+    install: "安装", uninstall: "卸载", installed: "已安装", inDevelopment: "开发中", comingSoon: "即将上线",
     installNamed: (name) => `安装 ${name}`, uninstallNamed: (name) => `卸载 ${name}`, enableNamed: (name) => `启用 ${name}`,
     cancel: "取消", cancelNamed: (name) => `取消安装 ${name}`,
     authors: "作者", operationFailed: (name) => `未能完成 ${name} 的操作，请重试。`,
@@ -110,6 +110,8 @@ export const zhCN: SettingsPluginsText = {
       screenshot: { name: "截图", description: "截图、标注、识别文字、翻译与桌面贴图；支持自定义快捷键。" },
       minimax: { name: "MiniMax Code", description: "在 AI 会话和消息页查看额度、任务进度和待审批提醒。" },
       "eye-care": { name: "护眼提醒", description: "在岛上查看用眼倒计时，休息时在各显示器上收到提醒。" },
+      "doubao-sessions": { name: "豆包会话", description: "在岛上查看豆包桌面端当前会话，点一下回到豆包。" },
+      "wireless-battery": { name: "无线设备电量", description: "查看支持的无线设备电量，自定义低电量提醒阈值。" },
       "device-battery": { name: "设备电量与音频", description: "查看支持的无线设备电量和低电量提醒，快速切换音频输出。" },
       calendarMarks: { name: "日历标记", description: "在中文界面的待办日历显示中国大陆节假日、调休、节气、纪念日和农历。" },
       clockWeather: { name: "时间与天气", description: "在收起的岛上显示时间与所选城市的天气，可分别开关和调整位置。" },
@@ -171,7 +173,7 @@ export const en: SettingsPluginsText = {
   market: {
     title: "Plugin market", officeHint: (name) => `Get a heads-up when ${name} flashes in the taskbar; message text is not read. Click the reminder to switch to the app.`,
     hint: "Installed plugins appear where you use them on the island. Use the switch on a card to turn its plugin off and keep its settings.",
-    install: "Get", uninstall: "Remove", installed: "Installed", inDevelopment: "In development",
+    install: "Get", uninstall: "Remove", installed: "Installed", inDevelopment: "In development", comingSoon: "Coming soon",
     installNamed: (name) => `Install ${name}`, uninstallNamed: (name) => `Remove ${name}`, enableNamed: (name) => `Enable ${name}`,
     cancel: "Cancel", cancelNamed: (name) => `Cancel installing ${name}`,
     authors: "Authors", operationFailed: (name) => `Could not complete the action for ${name}. Please try again.`,
@@ -202,6 +204,8 @@ export const en: SettingsPluginsText = {
       screenshot: { name: "Screenshot", description: "Capture, annotate, recognize, translate and pin images, with a customizable shortcut." },
       minimax: { name: "MiniMax Code", description: "See quota, session progress and pending approvals on the island." },
       "eye-care": { name: "Eye Care", description: "Track screen time on the island and get break reminders on each display." },
+      "doubao-sessions": { name: "Doubao Sessions", description: "See the open conversation in the Doubao desktop app and click it to return to Doubao." },
+      "wireless-battery": { name: "Wireless Battery", description: "Check supported wireless devices and set a low-battery alert threshold." },
       "device-battery": { name: "Device Battery & Audio", description: "Check battery levels for supported wireless devices and switch audio outputs." },
       calendarMarks: { name: "Calendar Marks", description: "Adds mainland China holidays, make-up workdays, solar terms, observances and lunar dates when the app language is Chinese." },
       clockWeather: { name: "Clock & Weather", description: "Show the time and your city’s weather on the collapsed island, with separate switches and positions." },

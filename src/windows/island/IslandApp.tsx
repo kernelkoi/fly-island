@@ -43,6 +43,7 @@ import { usageLineCount } from "../../features/agent-status/usage";
 import { useIslandNavigation } from "./useIslandNavigation";
 import { useIslandTodos } from "./useIslandTodos";
 import { useIslandTucking } from "./useIslandTucking";
+import { breathesTuckedLine } from "./unseenMessages";
 import { useIslandShelf } from "./useIslandShelf";
 import { useIslandHover } from "./useIslandHover";
 import { useIdleUpdateInstall } from "../../features/updater/useIdleUpdateInstall";
@@ -54,6 +55,7 @@ import { useSettingsPageHeight } from "./useSettingsPageHeight";
 import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
 import { usePluginAlerts } from "./usePluginAlerts";
+import { useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
 import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
 import "./IslandApp.css";
@@ -70,7 +72,7 @@ export function IslandApp() {
   useIslandScreenshot();
   const t = useTranslation();
   const navigation = useIslandNavigation();
-  const { mode, isTucked, page: currentPage, setPage, collapseIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
+  const { mode, isTucked, page: currentPage, setPage, collapseIsland, tuckIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
   const page = panelPreviewPage(navigation.previewMode) ?? currentPage;
   useIslandMemoryPressure(mode);
   const [settings, setSettings] = useIslandSettings();
@@ -81,7 +83,7 @@ export function IslandApp() {
   const game = useGameMode(settings, { mode, isTucked, tuckSource: navigation.tuckSource, collapseIsland, tuckForGame: navigation.tuckForGame, revealIsland });
   const notices = useIslandNotices(settings, { mode, isTucked, quiet: game.quiet });
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
-  const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview, dismissPreview } = notices;
+  const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview, dismissPreview, hasUnseenMessages, markMessagesSeen } = notices;
   // The output level shows only on the visible collapsed island (its waveform).
   const media = useMediaState(
     settings.musicEnabled,
@@ -116,6 +118,8 @@ export function IslandApp() {
   const clipboard = useClipboardHistory(toggleClipboardHistory);
   const { clipboardHistory } = clipboard;
 
+  const clockWeather = useClockWeather();
+  const forecastLocation = clockWeather.installed && clockWeather.settings.showWeather ? clockWeather.settings.location : null;
   const { features, openEnabledPage } = useIslandFeatures({
     settings,
     clipboardEnabled: clipboardHistory.settings.enabled,
@@ -125,6 +129,7 @@ export function IslandApp() {
     qqMail,
     page: currentPage,
     hasBattery: battery.snapshot !== null,
+    forecastEnabled: forecastLocation !== null,
     messageSource,
     setPage,
     setMessageSource,
@@ -134,10 +139,17 @@ export function IslandApp() {
     features.pluginPages?.some((entry) => entry.id === "device-battery") ?? false,
     mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && quotaAlert === null,
   );
+  const rainAlertsEnabled = clockWeather.settings.rainAlerts;
+  const forecast = useForecast((mode === "expanded" && page === "forecast") || rainAlertsEnabled, forecastLocation);
+  const rainAlert = useRainAlert(
+    rainAlertsEnabled ? forecast : null,
+    forecastLocation,
+    mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert,
+  );
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   const collapsed = mode === "collapsed" && !isTucked;
-  const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert;
+  const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert && !rainAlert;
   const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled;
   const todoIconPreview = previewAllowed && navigation.previewMode === "todoIcon";
   const widthPreview = previewAllowed ? previewCollapsedWidth(navigation.previewRequest, settings) : undefined;
@@ -162,7 +174,7 @@ export function IslandApp() {
         // The extra is the source icon and the spacing round the sender's dot, the code's button
         // and, for a real preview, the close button beside it.
         notice: collapsed && preview ? { text: collapsedMessageText(preview, t.messages), extraWidth: (preview.otpCode ? 140 : 30) + (realPreview ? 30 : 0) } : null,
-        alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : null },
+        alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : rainAlert ? rainAlertText(rainAlert, t.forecast, t.settings.plugins.clockWeather.conditions) : null },
     );
   const collapsedCover = collapsedItem === "lyrics" ? cover : null;
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
@@ -172,8 +184,8 @@ export function IslandApp() {
   const nativeHoverRef = useIslandTucking({
     settings,
     navigation,
-    hasMessagePreview,
-    activity: { agentVisualState, activeAgentSessionCount, collapsedItem, songPlaying: musicHoldsIsland, activeTodoId, timer },
+    hasMessagePreview, onHoverEnter: markMessagesSeen,
+    activity: { agentVisualState, activeAgentSessionCount, collapsedItem, songPlaying: musicHoldsIsland, activeTodoId, timer, hasUnseenMessages },
     gameHolds: game.quiet || game.tuck,
     browserOnIslandMonitor: game.browserOnIslandMonitor,
   });
@@ -218,6 +230,7 @@ export function IslandApp() {
     pluginPanel: pluginPage ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note } : undefined,
     showBatteryHistory: settings.batteryHistoryEnabled,
     vinylMusic: settings.musicPageStyle === "vinyl" && Boolean(media.mediaState.title),
+    forecastDays: page === "forecast" ? forecast?.daily.length ?? 0 : 0,
   }));
   const scheme = useDocumentTheme(settings);
   const colors = useMemo(() => resolveSchemeColors(settings, scheme), [settings, scheme]);
@@ -251,7 +264,7 @@ export function IslandApp() {
     quiet: game.quiet,
     browserOnIslandMonitor: game.browserOnIslandMonitor,
     hasMessagePreview,
-    hasAlert: Boolean(quotaAlert || batteryAlert),
+    hasAlert: Boolean(quotaAlert || batteryAlert || rainAlert),
     namesAgent: settings.showCollapsedText && collapsedItem === "agent" && !quotaAlert && !batteryAlert,
     openEnabledPage,
   });
@@ -281,19 +294,14 @@ export function IslandApp() {
   );
 
   return (
-    <main
-      className={`stage stage--font-${settings.fontFamily}`}
-      data-tone={colors.tone}
-      data-live-width={liveWidth || undefined}
-      data-lyric-fill-colors={settings.lyricFilledColor || settings.lyricUnfilledColor ? "" : undefined}
-      style={stageStyle}
-    >
+    <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} data-live-width={liveWidth || undefined} style={stageStyle}>
       <IslandShell
         qqMail={qqMail}
         qqNotifications={qqNotifications}
         wechatReminders={wechatReminders}
         telegram={telegram}
         onOpenMessages={openMessages}
+        onPreviewViewed={markMessagesSeen}
         preview={preview}
         onDismissPreview={realPreview ? dismissPreview : undefined}
         notice={notice.size}
@@ -303,6 +311,7 @@ export function IslandApp() {
         material={settings.material}
         nativeGlassState={nativeGlassState}
         isTucked={isTucked}
+        breatheTuckedLine={breathesTuckedLine(settings, isTucked, hasUnseenMessages, game.quiet || game.tuck)}
         tuckStyle={settings.tuckStyle}
         topEdgeShoulders={settings.topEdgeShoulders}
         islandCornerShape={settings.islandCornerShape}
@@ -327,7 +336,7 @@ export function IslandApp() {
         lyricsPreview={lyricsPreview}
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden.filter((slot) => !todoIconPreview || slot !== "todoIcon"),
-          ...(media.showWaveform || (previewAllowed && navigation.previewMode === "musicWave") ? [] : ["music" as const]),
+          ...(media.showWaveform ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
         battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}
@@ -347,6 +356,7 @@ export function IslandApp() {
         shelfCount={settings.shelfEnabled && settings.shelfShowCount ? fileShelf.items.length : null}
         quotaAlert={quotaAlert}
         batteryAlert={batteryAlert}
+        rainAlert={rainAlert}
         onOpenPage={openEnabledPage}
         onWindowDragStart={startIslandDrag}
         onCollapse={collapseIsland}
@@ -355,6 +365,7 @@ export function IslandApp() {
         onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
         onOpenTranslator={settings.translationEnabled ? openTranslator : null}
         onOpenSettings={openSettings}
+        onTuck={tuckIsland}
         onContextTuck={minimizeToEdge}
         onReveal={tuckedHover.hoverTucked}
         clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen}
@@ -391,6 +402,7 @@ export function IslandApp() {
           fileShelf={fileShelf}
           isShelfDropping={isShelfDropping}
           notebookProps={notebookProps}
+          forecast={forecast}
         />
       </IslandShell>
     </main>

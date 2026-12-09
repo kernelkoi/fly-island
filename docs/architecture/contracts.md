@@ -83,7 +83,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-tray-visible`（`"true"` / `"false"`；只有 `"false"` 隐藏托盘图标，缺失或其他值按显示） | `windows/settings/storage.ts` |
 | `fly-island-last-page`（`todo` / `music` / `shelf` / `qq` / `agents` / `translation` 之一，岛上最后打开的页面；收起的岛点文字时回到它。`clipboard` 与 `settings` 不记录；缺失或非法回退 `todo`。2026-11-14 起） | `windows/island/lastPage.ts` |
 | `fly-island-media-diagnostics-dismissed`（字符串数组，每项为小写 sourceAppId + `\u001f` + 非 ok 的 status；损坏或旧格式回退空数组） | `features/media/storage.ts` |
-| `fly-island-settings-focus`（主窗口 → 设置窗口的跳转请求） | `windows/settings/storage.ts` |
+| `fly-island-settings-focus`（主窗口 → 设置窗口的跳转请求；沿用 `{section, requestedAt}`，section 额外支持 `plugin:<id>` 定位插件独立栏目，旧取值不变，无需迁移） | `windows/settings/storage.ts` |
 | `fly-island-detached-settings`（`"true"` / `"false"`：设置在独立窗口打开；2026-11-10 起没有或无效时默认独立窗口，已保存的 `"false"` 仍为岛上内嵌，不进外观预设） | `windows/settings/storage.ts` |
 | `fly-island-settings-legacy-ui`（`"true"` / `"false"`：设置侧栏改用旧版单色线条图标；只有 `"true"` 开启，缺失或其他值默认关闭、使用彩色分类图标，不进外观预设，随 `fly-island-` 前缀参与配置备份迁移） | `windows/settings/legacyUi.ts` |
 | `fly-island-position-reset`（设置窗口 → 主窗口：让岛回到主屏顶部居中，`{ requestedAt }`，超过 5 秒的请求忽略） | `windows/settings/storage.ts` |
@@ -105,8 +105,9 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-plugin-island-slot`（旧版收起岛偏好：开关、清单、日期窗口与优先级；仅当 `fly-island-plugin-view-default` 没有该插件条目时作为默认视图读取一次，首次写入默认视图时清除该插件条目；其余旧字段的读取规则同上） | `features/plugins/pluginViewDefault.ts`（兼容读取） |
 | `fly-island-holiday-overrides`（`{ [年份: string]: { breaks: { name, from, to? }[], workdays: string[] } }`：联网更新后的国务院放假安排，按年份整体覆盖内置表；年份 2020–2100、日期 YYYY-MM-DD，非法字段丢弃；清空对象恢复内置数据） | `features/todos/calendar-marks/holidayOverrides.ts` |
 | `fly-island-off-work-countdown`（`{ workStart, workEnd, workdayMode, bigWeekAnchor, payday, paydayAdjust, showCountdown, salaryEnabled, monthlySalary, holidayEnabled, customHolidays, customWorkdays }`；时间 HH:MM、日期 YYYY-MM-DD，工作模式 `double` / `single` / `alternate`，发薪日 1–31，`paydayAdjust` 为 `none` / `previous` / `next`，`showCountdown` 默认 true（旧 `paydayShift: true` 迁移为 `previous`）；缺失或非法字段回退默认值，日期数组去重并过滤非法值） | `features/off-work-countdown/storage.ts` |
-| `fly-island-clock-weather`（`{ showClock, showWeather, location: { name, latitude, longitude } | null }`；两个开关缺省为 true，非法位置为 null，坐标必须为有限数且在地理范围内；重装打开两个显示开关，设置更新从最新记录合并，选中有效城市或主动定位才更新城市） | `features/weather/storage.ts` |
+| `fly-island-clock-weather`（`{ showClock, showWeather, rainAlerts, location: { name, latitude, longitude } | null }`；时间和天气缺省为 true，降雨提醒缺省为 false，非法位置为 null，坐标必须为有限数且在地理范围内；重装打开两个显示开关，设置更新从最新记录合并，选中有效城市或主动定位才更新城市） | `features/weather/storage.ts` |
 | `fly-island-weather-cache`（`{ latitude, longitude, temperature, code, observedAt, fetchedAt }`；temperature 为摄氏数值，code 为 WMO 整数，时间均为 Unix 毫秒；只显示坐标匹配且观测/获取均未超过三小时的数据） | `features/weather/storage.ts` |
+| `fly-island-weather-forecast`（`{ latitude, longitude, fetchedAt, forecast: { current, hourly, daily, utcOffsetSeconds } }`：15 天预报缓存；`fetchedAt` 为 Unix 毫秒，`hourly` 最多 48 条，`daily` 最多 15 天，日期与时刻均为城市本地 ISO 字符串，降雨提醒使用返回的 UTC 偏移；只读取坐标匹配且字段齐全的数据） | `features/weather/storage.ts` |
 | `fly-island-centered-clock`（`{ showTime, showDate, showSeconds, showWeekday, hourCycle, dateFirst, dateFormat }`；格式值容错归一化，默认显示 24 小时制时间；停用或卸载时保留） | `features/centered-clock/storage.ts` |
 | `fly-island-wechat-message-preview-enabled`（字符串 `"true"` 开启，缺失或其他值关闭） | `features/messages/wechat/storage.ts` |
 | `fly-island-wechat-hide-minimized-taskbar`（字符串 `"true"` 开启，缺失或其他值关闭） | `features/messages/wechat/storage.ts` |
@@ -120,7 +121,6 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-locale` | `i18n/index.ts` |
 | `fly-island-community-invite-seen`（`"true"`：在「关于」里点开过用户交流群；没有或其他值时，岛屿的设置按钮、侧栏「关于」和交流群那一行显示红点。2026-11-12 起） | `features/updater/storage.ts` |
 | `fly-island-auto-update`（`"false"`：关闭自动更新，只在「关于」里手动检查；缺失或其他值都算开启。开启时启动检查、每 3 小时再查、失败退避重试，下载好后在小岛收起且 1 分钟无交互时自动安装。2026-11-13 起） | `features/updater/storage.ts` |
-| `fly-island-github-mirror`（`{ enabled, site }`：GitHub 加速，`enabled` 为 false 时更新、插件和截图模型只直连 GitHub；`site` 为 `null` 时每次下载竞速全部镜像，否则是固定的站点地址（如 `https://gh-proxy.com`，无结尾斜杠）。缺失、损坏或 `enabled` 不是布尔值时按 `{ enabled: true, site: null }`；原生端不认识的站点按 `null` 处理。主窗口启动时和设置改动时交给原生端，2026-12-04 起） | `features/updater/storage.ts` |
 | `fly-island-update-dot-seen`（2026-11-14 已移除：更新红点不再记录已看过，只要有待安装的更新（含安装失败）就显示，直到安装。旧数据不再被读取，可以残留） | 已删除 `features/updater/storage.ts` 中的读写 |
 | `fly-island-update-channel`（`"stable"` / `"beta"`；3.0.2 及更早的设置写入，现已不读，一律按稳定版检查） | — |
 
@@ -163,8 +163,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `island-hover-changed`（载荷为 `bool`：光标是否在岛屿形状内，供悬停展开使用） | `island/passthrough.rs` | 广播（通过主窗口对象调用 `emit`） |
 | `island-cursor-moved`（载荷 `{ x, y }`：光标在主窗口 CSS 像素中的位置，窗口外也有；只在 `set_island_cursor_tracking(true)` 后、光标移动时发，约 28 次/秒，供中心图案的眼睛跟随） | `island/passthrough.rs` | 广播（通过主窗口对象调用 `emit`） |
 | `foreground-fullscreen-changed`（载荷为 `{ active, onIslandMonitor, browserOnIslandMonitor }`：前台是否有全屏程序、是否占住岛所在的显示器、前台是否是浏览器且在岛所在的显示器，供游戏模式和浏览器自动贴边使用） | `system/fullscreen.rs` | 广播 |
-| `media-session-changed`（媒体会话变化后重读 `get_media_state`。常规通知无载荷，网易云的主动探测会附上 `{ sessionId, playing, observedAt }`，供主窗口先更新播放状态。`observedAt` 为 Unix 毫秒时间） | `media_control/watcher.rs` | 广播 |
-| `media-audio-spectrum`（五个 0–1 的频段幅度，设备丢失时为 `null`） | `media_control/spectrum.rs` | 主窗口 |
+| `media-session-changed`（无载荷：某个媒体会话的时间线、播放状态或歌曲变了，或会话增减；主窗口收到后立即重读 `get_media_state`。2026-11-11 起） | `media_control/watcher.rs` | 广播 |
 | `clipboard-history-changed` | `clipboard_history/service.rs`（常量在 `mod.rs`） | 广播 |
 | `clipboard-history-shortcut` | `clipboard_history/service.rs`（常量在 `hotkey.rs`） | 广播 |
 | `clipboard-history-shortcut-status`（载荷为字符串或 `null`：剪贴板快捷键注册失败的原因，成功或关闭时为 `null`；最近一次结果也可用 `get_clipboard_shortcut_error` 读取） | `clipboard_history/hotkey.rs` | 广播 |
@@ -193,10 +192,10 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - 新增 `save_todo_markdown_if_unchanged({ directory, date, content, expectedVersion, recoveryContent })`，返回 `{ saved, snapshot }`，snapshot 与读取命令同型。版本不符（包括文件不存在/被新建）时 `saved: false` 并返回新快照，不写入；在 Windows 写入/删除排他锁内比较和写入。`recoveryContent` 为 null 时普通写入，否则先在同一目录创建两侧冲突副本。恢复副本是 `YYYY-MM-DD.conflict-<Unix 纳秒>-island.md` / `-file.md`，不被当作每日文件读取。既有 `save_todo_markdown` 契约和关闭开关时的行为不变；本应用命令不需要额外插件权限。
 
 - 测试版通道（2026-11-18）：`updater_check` 新增可选参数 `allowDowngrade`（缺省 false，与旧版相同）；为 true 时清单里任何不同的版本都算更新，用于从测试版还原到正式版。`channel` 仍为 `"stable"` / `"beta"`。主窗口与设置窗口之间的 `fly-island-update-request` 新增 action `beta`、`restore`，`fly-island-update-state` 新增字段 `target`。无新增 localStorage key。
-- GitHub 加速（2026-12-04，PR #178）：新增命令 `github_mirror_sites()`（返回站点地址列表，无结尾斜杠）、`set_github_mirror_policy({ enabled, site })`（`site` 为 `null` 或列表中的站点，其他值按 `null`）、`github_mirror_probe({ proxy })`（返回 `[{ site, ms }]`，`ms` 为负表示 6 秒内没有响应）。策略只存在原生进程内存，前端从 `fly-island-github-mirror` 恢复。`tauri.conf.json` 的 updater `endpoints` 收敛为 GitHub 一条，镜像由 `system/github_sources.rs` 的 `SITES` 运行时展开；`latest.json` 格式不变。无新增事件，自有命令不需要额外权限。
 - 托盘（2026-11-19）：新增命令 `set_tray_language({ language })`（`"en"` 为英文，其余为中文）与 `set_tray_visible({ visible })`。托盘图标启动时先隐藏，主窗口同步 `fly-island-tray-visible` 后决定显示与否；3 秒内没有同步时兜底显示。托盘隐藏时再次启动 Fly Island 会额外打开设置。无新增应用数据文件。
 - 问题排查日志（2026-11-18）：新增命令 `get_app_log_state()`、`set_app_log_enabled({ enabled })`（都返回 `{ enabled, path, bytes }`）、`append_app_log({ entries: [{ level: "error" | "warn", message }] })`、`open_app_log_folder()`、`clear_app_log()`，事件 `app-log-changed`（payload 为是否开启）。应用数据目录新增 `app-log.json` 与 `logs/fly-island.log`、`logs/fly-island.1.log`。无新增 localStorage key。
 - `fly-island-settings` 的 behavior 块增加 `keepVisibleWhileAgentRunning`、`keepVisibleWhileLyrics`、`keepVisibleWhileTodoRunning`（2026-11-13）：三项独立布尔值，默认 false；缺失或非 boolean 回退 false。仅暂停收起态闲置贴边计时，不新增 key、命令或事件。
+- `fly-island-settings` 兼容新增 `keepVisibleWhileUnseenMessages`（布尔，默认 false，暂停闲置和浏览器自动贴边）与 `breatheTuckedLineForUnseen`（布尔，默认 true，细线状态提醒未查看消息）；缺失或非布尔值回退默认。未查看标记和最近到达时间只留在主窗口内存，重启清空；配置导入/导出仍转移整个设置对象，不新增 key、命令或事件。
 - `fly-island-settings` 新增 `topEdgeShoulders`（boolean，默认 false）和 `topEdgeShoulderSize`（整数 4–20px，默认 10）；无效或缺失回退默认，大小超界夹取，只影响贴顶的装饰外形，不增加原生点击区域。属于外观字段，恢复默认外观会一并复位。
 
 - DSH（issue #51）：新增只读命令 `get_dsh_usage()`，返回 `null` 或 `{ updatedAt, available, wallets: [{ currency, total, granted, toppedUp }], source: "dshApi" | "dshAccount" }`，金额为十进制字符串。`list_agent_sessions` 的 `provider` 新增 `dsh`；`focus_agent_window`、`agent_sessions_in_front` 接受 `dsh`，既有参数和返回结构不变。无新增事件，无新增 localStorage key；`fly-island-settings` 兼容新增 `agentShowDsh`（缺失时为 true）。`agent-status.json`、钩子安装状态仍只含 Claude/Codex。该命令是自有 Rust 命令，不增加 Tauri 插件/核心权限；现有 capabilities 足够。
@@ -223,7 +222,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - 在岛上审批（2026-11-06 起）：端点路径 `POST /claude/permission-request`、`POST /codex/permission-request`，以及 Claude Code `PreToolUse` 钩子的 `POST /claude/ask-user-question`（只接 AskUserQuestion，回答以 `updatedInput.answers` 返回），以及 Claude Code 动静钩子的 `POST /claude/activity`（2026-11-07 起；请求体是 `PostToolUse` / `PostToolUseFailure` / `PermissionDenied` / `Stop` / `SubagentStop` / `UserPromptSubmit` 的钩子输入，总是回 `{}`，用来撤掉已在终端答过的卡片，事件 `agent-approval-closed` 的 `reason` 为 `answeredElsewhere`）（`Authorization: Bearer <令牌>`，`Host` 须为本机端口，带 `Origin` 的请求拒绝），返回 Claude Code `PermissionRequest` 钩子的格式，空对象 `{}` 表示交还终端；`agent-approval.json` 字段 `port`、`token`；Tauri 命令 `set_agent_approval_enabled`、`agent_approval_decide`（`decision` 为 `allow` / `deny` / `allowAlways` / `terminal`；提问为 `answer` 加 `answers`（问题原文 → 回答）或 `terminal`）、`agent_approval_pending`；事件见上表。
 - 歌词缓存（2026-11-06 起）：应用数据目录下的 `lyrics-cache/<FNV-1a 哈希>.json`（`{ key, lrc, source?, translation?, wordTimes?, durationMs?, durations?, fetchedAt }`；`lrc` 可带增强 LRC 的逐字时间 `<mm:ss.xx>`（酷狗 KRC 转来）；`wordTimes` 为 true 的条目由保留逐字时间的版本写入，没有它的酷狗旧条目会重新下载；`durations` 为 true 的条目由记录歌曲时长的版本写入（`durationMs` 是来源给的时长，可为空），没有它的旧条目会重新查一次（2026-11-10）；`lrc` 为 null 表示所有在线来源都没有，7 天后重查；`source` 为 `lrclib` / `kugou` / `netease`，没有时是 LRCLIB 的旧条目；开着中文来源时 key 末尾多 `cn`；最多 2000 个文件）。设置项 `lyricsFolder`、`lyricsOnline`（2026-11-10 起默认开，保存过 false 的仍为关）、`lyricsChinese`（也查酷狗和网易云，同样默认开）、`lyricsOffsetMs`。每首歌自己的偏移存在 localStorage `fly-island-lyrics-offsets`（`{ <歌名歌手时长/2 秒>: 毫秒 }`，±10 秒，最多 500 首）。媒体状态多了 `trackId`：播放器插件写进流派的歌曲 ID（`NCM-<id>`、`QQ-<id>`），`get_lyrics` 的查询多了 `chinese`、`trackId`，返回值多了 `translation`，2026-11-10 起还有可选的 `durationMs`（来源给的歌曲时长，播放器不报告时长时用于进度条）。
 - 岛屿设置 `fly-island-settings` 的 `collapsedPriority`（`agent` / `lyrics` / `todo` / 可选插件 `centeredClock` 的展示优先级；旧设置缺少居中时钟时按默认顺序附加到末尾）、`collapsedShowCover`（布尔，默认 false）、`pageOrder`（展开岛顶栏页面圆点）与 `collapsedLayout`（折叠岛文字和状态图标的位置）；读取时去掉未知和重复项，缺的按默认顺序补在末尾。
-- `fly-island-settings.musicWaveformPlayingOnly` 为布尔值，缺失或非法值按 false。开启时，只在有未归档的可用媒体会话时显示折叠岛音乐波形，暂停时保持静止。关闭时没有会话也显示静止波形。
+- `fly-island-settings.musicWaveformPlayingOnly` 为布尔值，缺失或非法值按 false。开启时，只在有未归档的媒体会话正在播放时显示折叠岛音乐波形。无播放时隐藏设置行，保留已保存值。
 - 岛屿设置 `fly-island-settings` 的 `pageOrder` 2026-11-11 起多一个可选项 `"translation"`（翻译的页面胶囊），默认顺序 `["todo","music","clipboard","shelf","translation"]`；旧数据缺它时按上面的规则补在末尾，旧版本读到它会当未知项丢掉。
 - 岛屿设置 `fly-island-settings` 2026-11-11 新增 `autoCollapseSeconds`（整数秒 0–600，0 表示从不；鼠标离开展开的岛多少秒后收起）和 `tuckDelaySeconds`（整数秒 3–600，默认 30；收起的岛闲置多少秒后贴边成细线）。`autoCollapseSeconds` 最初只存 3 / 5 / 10 / 30 / 0，这些值照旧有效；非数字或旧数据没有这个字段时：`autoTuck` 为 true 读成 30，否则读成 0；超出范围按边界读。旧版本存过的 `autoTuckSeconds` 不再读取，`tuckDelaySeconds` 缺失时读成 30。
 - 岛屿设置 `fly-island-settings` 的 `expandedScale`（展开后的大小）2026-11-10 重新可以设置；2026-11-11 起是 0.85–1.2 之间的任意值（滑块，步长 0.01）。3.0.0 存的 0.9 / 1 / 1.1（小 / 中 / 大）原样保留；更早版本存的任意数（原范围 0.75–1.4）读取时限制到 0.85–1.2 并取到百分位，非数字按 1。字段名和类型不变。
@@ -242,7 +241,6 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - 重装保留开机自启（2026-12-04）：非更新卸载（例如手动安装新版本时默认的「先卸载再安装」）删除 `Fly Island` Run 值前，在 `HKCU\Software\flyisland\fly-island` 写 `RestoreLaunchAtStartup = "1"`；下一次安装读到它且 Run 值不存在时，按同样的值名和 `"<exe>" --autostart` 重新登记，然后删除标记。勾选「删除应用数据」时标记随键删除。Windows「启动应用」的启用状态保持不变。
 - 卸载清理（2026-11-17，3.2.6）：可执行文件新增命令行参数 `--remove-agent-hooks`，由卸载程序在勾选「Delete the application data」且不是更新卸载时调用（`src-tauri/nsis/installer-hooks.nsh` 的 `NSIS_HOOK_PREUNINSTALL`），只删 Codex 受管区块、Claude Code 里带 `fly-island-agent-` 签名的条目和回复标记规则文件，随后退出，不启动岛屿。
 - 新增 Tauri 命令 `set_island_game_quiet`（`quiet: boolean`，2026-11-17）：前端把游戏模式的 quiet 告诉原生侧，贴边的岛在游戏全屏时不再命中、不置顶、不抢焦点。
-- 跨窗口发送设置或更新请求前，调用内部 Tauri 命令 `wake_island_for_event()` 恢复主岛 WebView2 的脚本执行。外层窗口维持当前可见状态。
 - 展开面板（v3.4.7）：读取 `fly-island-settings` 时忽略旧图钉保存的 `islandPinned` 字段。面板收起与贴边继续由各自的设置控制。
 - 岛屿设置 `fly-island-settings` 新增 `positionLocked`（布尔，默认 false）：只在明确保存为 true 时禁止拖动。旧数据缺失或类型无效时保持可拖动。`set_island_interaction` 增加可选参数 `positionLocked`，缺失时按 false；`start_island_drag` 在锁定时不启动拖动。复位和贴边隐藏不受影响。
 - 同一设置对象新增 `expandedCtrlDrag`（布尔，默认 true），只在明确保存为 false 时关闭展开态的 Ctrl 拖动。`start_island_drag` 新增可选参数 `withCtrl`（Rust `with_ctrl`），用于让展开态的 Ctrl 手势启动原生拖动。已有 `fromHeader` 调用继续有效。
@@ -264,7 +262,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - 错误统一为 `{ kind, detail }`，kind 为 Unsupported / NeedsClose / LegacyConflict / HashMismatch / Network / UserDeclined / Busy / Io / Blocked（被安全软件拦截或文件被占用）/ DriveUnavailable（网易云在提权进程看不到的网络盘、映射盘或 subst 盘上）/ LoaderExists（提权期间目录里出现了别的 msimg32.dll）。
 - 事件 `media-plugin-progress`：`{ stage: downloading|verifying|copying|done|error, detail?: string|null }`。
 - 应用数据 `media-plugins.json`：`{ version: 1, files: [{ path, sha256 }], installedAt }`，installedAt 为 Unix 秒。仅记录本应用写入的文件；卸载只删除仍与记录哈希一致的文件，替换文件保留并返回路径；记录损坏或未知版本容错为空。
-- 应用数据 `media-plugins-auto.json`：`{ version: 1, optedOut, attempted: ["<网易云安装目录>|<版本>"] }`，最多保留 8 条；损坏或未知版本按空记录处理（会再自动尝试一次）。命令 `prepare_netease_manual_install` 返回 `{ staged, targetDir }`。
+- 命令 `prepare_netease_manual_install` 返回 `{ staged, targetDir }`（按需下载校验后准备手动放入目录）。旧版本留下的 `media-plugins-auto.json` 不再在启动时自动安装，仅在配置迁移校验中保持兼容。
 - 启动参数 `--media-plugin-copy <源> <目标> <sha256>`、`--media-plugin-remove <目标> <sha256>` 在 Tauri 和 single-instance 初始化前处理并退出。只接受固定清单的加载器哈希，目标必须为绝对路径 `msimg32.dll`，父目录须有 `cloudmusic.exe`，禁止 `..`、链接与特殊路径。复制前校验源文件，删除前校验目标文件；不启动正常应用窗口。可选的最后一个参数 `--report=<绝对路径>`：失败时 helper 把错误原文写进这个新文件（只接受 `fly-island-plugin-helper-*.txt` 且不覆盖已有文件），父进程读出后删除；管理员是另一个用户时写不进去，只剩退出码。退出码：0 成功，1 未知（也是旧版唯一的失败码），2 参数无效，3 目标目录在提权进程里不可见，4 目标无效，5 哈希不符，6 加载器已存在，7 拒绝访问，8 文件被占用，9 被杀毒软件拦截，10 网易云正在运行。临时文件名为 `<目标文件名>.<pid>-<纳秒>.fly-island-tmp`，复制前会清掉同目录里本应用留下的旧临时文件（含旧版固定名 `msimg32.fly-island-tmp`）。
 - 播放器诊断新增 `neteasePluginInactive`：已安装插件但仍无时间线，提示重启及可能不兼容。
 
@@ -304,6 +302,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - `search_weather_cities({ name, language }) → { name, latitude, longitude }[]`：name 为去空白后 2–100 字符的城市名，language 为 `zh` 或 `en`（其它值按 en）；最多八项，按行政级别与人口排序，过滤低质量同名点，显示名合并城市、行政区、国家并去重；Open-Meteo 结果质量不足时用 Nominatim 补充一项。
 - `locate_weather({ language }) → { location: { name, latitude, longitude }, source: "windows" | "ip" }`：只在用户点击时同时请求 Windows Geolocator 和 `ipwho.is` 网络粗定位；Windows 有坐标时用 Nominatim 反向解析城市，否则用 `ipwho.is` 返回的本地化城市名。坐标不写入 Rust 文件或独立位置记录，错误由前端显示可操作提示。
 - `get_current_weather({ latitude, longitude }) → { temperature, code, observedAt, fetchedAt }`：校验地理坐标；temperature 为摄氏数值，code 为 WMO weather_code，两个时间均为 Unix 毫秒。天气与地理编码命令异步请求固定 HTTPS 服务，不新增事件、Tauri 权限或原生持久化文件。
+- `get_weather_forecast({ latitude, longitude }) → { current: { temperature, feelsLike, humidity, windSpeed, code }, hourly: [{ time, probability, precipitation, code }], daily: [{ date, code, max, min, feelsMax, feelsMin, precipitationProbability, precipitationSum, windMax, uvMax, sunrise, sunset }] }`（2026-12-05）：一次请求 Open-Meteo 的当前读数、48 小时逐时降水与 16 天逐日（`timezone=auto`、`temperature_unit=celsius`、`wind_speed_unit=kmh`），校验坐标与每个字段；`hourly` 最多 48 条、`daily` 最多 16 条，日期与时刻为城市本地 ISO 字符串，`sunrise` / `sunset` 在无日出日落的日子为空串。前端展示今天加未来 14 天。不新增事件、Tauri 权限或原生持久化文件。
 
 - `fetch_holiday_json({ years }) → { [年份]: JSON 文本 }`（2026-11-30）：`years` 为 1–4 个 2020–2100 的整数，用系统 `curl.exe` 拉取 `NateScarlet/holiday-cn` 的年度 JSON，每项上限 512 KiB、20 秒超时；只下载原始文本，解析与校验在前端完成。不发送账号或设置数据，不新增事件、Tauri 权限或原生持久化文件；失败时保留内置节假日数据。
 
@@ -341,8 +340,15 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 - 长图 IPC 在 `features/screenshot/scroll/api.ts`。`screenshot_scroll_start({ captureId, rect, annotations })` 返回初始进度，不再接收 `delta`、`automatic`、`point`、`panel`；`screenshot_scroll_control({ captureId, action })` 接受 `edit`、`save`、`cancel`、`complete`，不再接受 `status`、`auto`、`pause`、`ocr`、`pin`。`captureId` 与 `ArmPayload.id` 相同。移除 `screenshot_scroll_panel` 与 `screenshot_scroll_active`。`screenshot-scroll-progress` 携带 `captureId`、`width`、`height`、`revision`、`previews`，不再携带 `automatic`、`status`、`edge`。`screenshot_document_info`、`screenshot_document_image`、`screenshot_document_export`、`screenshot_document_save`、`screenshot_document_copy`、`screenshot_document_ocr`、`screenshot_document_pin` 保留。`screenshot-document-recognition` 仍携带识别行、完成高度、总高度及 `requestId`。图块读取限于调用窗口所属会话。
 - `screenshot_activate` 和 `screenshot_dismiss` 支持可选 `id`（`ArmPayload.id`），`screenshot-escape` 也携带该 ID。`screenshot_failed({ id, title, message, diagnostic? })` 取消当前会话的失败启动并显示错误，随后销毁常驻覆盖层并在后台重建；可选 `diagnostic` 只带视口、DPR、显示器与冻结帧尺寸等数字，写入 `[screenshot] start_failed` 诊断日志。`screenshot_save_png_to` 兼容可选 `quality`，仅应用于 JPEG。长图保存另外支持可选导出宽高，JPEG 单轴上限为 65535 像素。
 - `fly-island-screenshot-settings` 增加兼容可选字段 `scrollEnabled`（默认 true）和 `actions`（撤销 Ctrl+Z、复制 Ctrl+C、保存 Ctrl+S、贴图 Ctrl+P、识别 Ctrl+O、翻译 Ctrl+Q）。操作键在截图界面内处理。
-- 录屏设置保存可选的 `recordingEnabled`、`recordingShortcut` 和 `recordingFolder`。独立热键或 `screenshot_start_task("recording")` 在 `screenshot-arm` 中携带 `recording: true`。I/O 在 `features/screenshot/recording/api.ts`；`screenshot-recording-status` 按覆盖层会话 ID 推送状态，预览与导出只接受当前已完成的会话 ID。
+- 录屏设置保存可选的 `recordingEnabled`、`recordingShortcut`、`recordingFolder`、`recordingCopyToShelf`（默认 `true`）和 `recordingPreferences`（记住上一次录屏参数与 GIF 导出选择，画质默认 `"original"`）。独立热键或 `screenshot_start_task("recording")` 在 `screenshot-arm` 中携带 `recording: true`。I/O 在 `features/screenshot/recording/api.ts`；`screenshot-recording-status` 按覆盖层会话 ID 推送状态，预览、复制（`screenshot_recording_copy`）与导出只接受当前已完成的会话 ID。`fly-island-settings-focus` 新增 `"shelf"`，用于直达设置 → 剪贴板与文件 → 文件中转。
 - `fly-island-settings.musicPageStyle` 是音乐页和设置页共用的样式字段，取值为 `"classic"`（经典）或 `"vinyl"`（唱片）。新用户默认 `"vinyl"`。升级后首次启动在共享设置初始化锁内将存档里的值设为 `"vinyl"`，保存成功后写入本地迁移标记，之后按存档选择读取；归一化仍为旧配置中的无效字段提供 `"classic"` 兼容回退。
-- `set_audio_spectrum_active({ active })` 控制收起岛可见时的 WASAPI 输出频谱采样。柱高通过 `media-audio-spectrum` 发送给主窗口，暂停采集时释放音频客户端。
 - 播放模式命令 `media_set_play_mode({ target, shuffle?, repeat? })` 接收当前媒体会话 ID 和要变更的绝对值。`shuffle` 为布尔值，`repeat` 为 `"none"`、`"list"` 或 `"track"`。返回 `{ shuffleRejected, repeatRejected }` 两个布尔值，表示对应请求被会话拒绝或能力已关闭。用它取代仅供旧音乐页使用的 `media_toggle_shuffle` 和 `media_cycle_repeat`。
 - `fly-island-settings` 新增 `collapsedAdditionalLyrics`、`lyricsLxEnabled`（布尔，默认 false，缺失或非布尔值回退 false）：前者控制各歌词来源在收起岛文字位的第二行翻译，后者控制是否读取 LX 本机接口。旧配置的 `lyricsLxPort`（1–65535，默认 23330）继续保留，但单有端口不等于启用。不新增存储 key、命令或事件。
+
+### 无线设备电量音频设置
+
+wireless-battery 清单新增非秘密 text 偏好 speaker-output / headset-output，默认空串，由现有 plugins-state.json 存储并通过 initialize.settings 交给插件，沿用现有插件配置备份/恢复与卸载。动作 audio-outputs / switch-speaker / switch-headset 复用 run_plugin_action，无新 Tauri 命令/事件、localStorage key、窗口 label 或 publish 字段。音频动作结果为 { devices: [{ id, name }], currentId: string|null, error: string|null }，宿主按不可信输入校验。旧插件无完整声明时不启用此适配，空绑定不自动选择或切换设备。
+
+无线设备电量 0.2.5 的展示回执沿用 API v1 通知的动态 `action` 和 `run_plugin_action(id, action)`：待展示事件使用 `ack-low-battery:<notification-id>`，确认后同一条事件改为 `shown-low-battery:<notification-id>`（宿主将其视为已确认标记，不提供点击动作）。宿主只对 wireless-battery/battery 的匹配事件应用此约定。通知形状、现有命令参数和 SDK 均不变；旧插件 action=null 的通知仍使用原预览通道。新插件在旧宿主上仍能显示通知，但自动展示确认需要新版宿主；旧宿主显式点击该通知也能发送既有动作。旧 alerts.json 字符串集合直接保留，无数据迁移。
+
+无线设备电量 0.2.6 由宿主 storage::runtime_settings 在 initialize.settings 中临时加入 `_host-wireless-battery-receipts: true`，只对 wireless-battery 生效，不进入清单设置或 plugins-state.json。插件仅在该能力明确为 true 时使用 ack/shown 展示回执；缺失或 false 时按旧版发现后一次性通知并持久化，action=null。既有命令、API v1 字段和 alerts.json 格式均不变，无数据迁移。

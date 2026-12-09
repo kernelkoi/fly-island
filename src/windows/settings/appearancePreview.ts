@@ -30,9 +30,8 @@ const FEATURE_PREVIEWS = [
   ["todoIcon", "showIdleTodoCount", "rotateTodos", "todoRotationMode", "todoScrollSpeed", "todoRotationSeconds"],
   ["agentsPanel", "agentVisibleRows", "agentSessionSort", "agentSessionGroup"],
   ["musicPanel", "musicPageStyle"],
-  ["musicWave", "musicWaveColor"],
   ["collapsed", "musicWaveformPlayingOnly", "agentTitleEnabled"],
-  ["lyrics", "lyricMarquee", "lyricWordFill", "lyricTextColor", "lyricFilledColor", "lyricUnfilledColor"],
+  ["lyrics", "lyricMarquee", "lyricWordFill"],
   ["message", "messageAutoExpand", "messageExpandMaxWidth", "messageExpandMaxHeight"],
 ] as const satisfies readonly (readonly [PanelPreviewMode, ...(keyof IslandSettings)[]])[];
 

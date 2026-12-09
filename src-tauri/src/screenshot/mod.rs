@@ -174,7 +174,7 @@ pub async fn screenshot_ocr_lines(app: tauri::AppHandle, png_base64: String) -> 
         .map(|line| (line.text, line.x, line.y, line.width, line.height))
         .collect())
 }
-/// 内置 OCR 模型的资源目录；没随包安装或尚未手动下载时返回 None，调用方退回系统 OCR。
+/// 内置 OCR 模型的资源目录；还没下载时返回 None，调用方使用系统 OCR（模型由用户在设置中手动下载）。
 fn resolve_engine_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
     ocr_resources::installed_dir(app).or_else(|| ocr_engine::resolve_dir(app.path().resource_dir().ok()))
@@ -273,7 +273,6 @@ pub(crate) async fn screenshot_pin_image(
     app.run_on_main_thread(move || {
         if let Err(error) = runtime::require_enabled() { let _ = sender.send(Err(error)); return; }
         let builder = WebviewWindowBuilder::new(&app_for_build, &label_for_build, WebviewUrl::App(url.into()))
-            .additional_browser_args(crate::webview_options::BROWSER_ARGS)
             .title("Fly Island")
             .inner_size(width, height)
             .decorations(false)
@@ -580,6 +579,7 @@ macro_rules! tauri_commands {
             crate::screenshot::recording::screenshot_recording_control,
             crate::screenshot::recording::export::screenshot_recording_preview,
             crate::screenshot::recording::export::screenshot_recording_export,
+            crate::screenshot::recording::export::screenshot_recording_copy,
             crate::screenshot::runtime::screenshot_capabilities,
             crate::screenshot::runtime::screenshot_start_task,
             crate::screenshot::window::screenshot_ready,

@@ -15,7 +15,7 @@
   .island__active-task,
   .island__agent-session,
   .island__todo-count,
-  .collapsed-lyric:not(.collapsed-lyric--additional),
+  .collapsed-lyric,
   .collapsed-clock,
   .collapsed-weather,
   .collapsed-centered-clock__time,
@@ -152,6 +152,7 @@
 
   .dot-button,
   .icon-button,
+  .island__quiet-button,
   .music-wave-button,
   .music-control-button,
   .island__collapse-target,

@@ -17,6 +17,8 @@
     <a href="README.en.md">English</a> · 中文
   </p>
 
+  <p><a href="CODE_SIGNING_POLICY.md">代码签名策略 / Code signing policy</a></p>
+
   <p>
     <img alt="Version" src="https://img.shields.io/github/v/release/flyl1u/fly-island?label=version">
     <img alt="Platform" src="https://img.shields.io/badge/platform-Windows-0078D4">
@@ -147,11 +149,17 @@ AI 要执行命令、改文件时，直接在岛上点「允许」或「拒绝�
 
 ## 用户交流群
 
-用微信扫码加入用户群，聊使用体验、反馈问题。应用里「设置 → 关于」也能找到这个二维码。
+用微信选择一个群扫码加入，聊使用体验、反馈问题。应用里「设置 → 关于」也能找到交流群二维码。
 
-<p align="center"><img src="docs/assets/wechat-community.jpg" alt="fly-island 微信交流群二维码" width="280"></p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/assets/wechat-community.jpg" alt="Fly Island 交流 3 群二维码" width="240"><br>交流 3 群</td>
+    <td align="center"><img src="docs/assets/wechat-community-2.jpg" alt="Fly Island 用户交流 2 群二维码" width="240"><br>用户交流 2 群</td>
+    <td align="center"><img src="docs/assets/wechat-community-1.jpg" alt="Fly Island 用户交流 1 群二维码" width="240"><br>用户交流 1 群</td>
+  </tr>
+</table>
 
-<p align="center"><sub>二维码 12 月 7 日前有效，失效了请在 <a href="https://github.com/flyl1u/fly-island/issues">Issue</a> 里说一声。</sub></p>
+<p align="center"><sub>二维码 12 月 15 日前有效，失效了请在 <a href="https://github.com/flyl1u/fly-island/issues">Issue</a> 里说一声。</sub></p>
 
 <details>
 <summary><b>参与开发</b></summary>

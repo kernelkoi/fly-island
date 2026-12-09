@@ -29,7 +29,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | Windows 通知捕获 | `notification-capture.json` 保存开关和各应用的过滤规则，`notification-history.json` 保存最近 200 条已选择应用的通知，自定义提示音保存为 `capture-sound.*`。文件位于本机应用数据目录 | `notification_capture/` |
 | 设置、预设、各功能开关、语言 | WebView2 的 `localStorage` | 前端各 feature 的 `storage.ts` |
 | 音乐全局快捷键 | 同一 localStorage：`fly-island-music-shortcuts` 保存 `{ playPause, previous, next }`，默认均为空；主窗口启动和修改后同步到 Rust，注册结果仅在原生内存保存 | `features/media/storage.ts`、`useMusicShortcuts.ts`；原生 `media_control/hotkeys.rs` |
-| 折叠岛波形显示 | `fly-island-settings.musicWaveformPlayingOnly`，默认关闭，沿用跨窗口同步 | `features/appearance/storage.ts`、`normalizeBehaviorSettings.ts` |
+| 折叠岛波形显示 | `fly-island-settings.musicWaveformPlayingOnly`，默认关闭，沿用跨窗口同步 | `features/appearance/storage.ts` |
 | 折叠岛歌词滚动 | `fly-island-settings.lyricMarquee`，默认关闭，缺失或非布尔值回退为 false，沿用跨窗口同步 | `features/media/lyrics/lyricsSettings.ts`、`features/appearance/storage.ts` |
 | 歌词显示时的岛屿宽度 | `fly-island-settings.collapsedLyricsWidth`，缩放前的逻辑像素，缺省 `null` 使用原有自适应规则，沿用跨窗口同步 | `features/appearance/normalizeLayoutSettings.ts`、`features/appearance/storage.ts` |
 | 托盘图标可见性 | 同一 localStorage：`fly-island-tray-visible`，默认显示；主窗口启动时同步到 Rust，托盘菜单隐藏时由事件回写 | `windows/settings/storage.ts`、`windows/island/useTrayIntegration.ts`；原生 `tray.rs` |
@@ -43,8 +43,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | 会话排序默认值迁移（已撤） | 2026-11-19 起不再读写 `fly-island-session-sort-recent-v1`：已存的 `agentSessionSort` 原样保留，不再把 `"status"` 改成 `"recent"` | `features/appearance/storage.ts` |
 | 颜色预设 | 同一 `localStorage`，沿用 `fly-island-color-presets`：数组项 `{ id, islandBackgroundColor, taskTextColor, pulseColor, pageTextColor? }`。2026-11-19 起新项保存四色，展开文字为大写 `#RRGGBB` 或 `""`（跟随背景）；旧项缺字段时不覆盖当前展开文字。四色组合去重、最多 8 项，应用前仍写原三色备份；删除确认只在组件内存中保持约 3 秒，不持久化 | `features/appearance/storage.ts`、`colorPresets.ts`、`ColorPresetRow.tsx` |
 | 自动更新开关 | 同一 `localStorage`：`fly-island-auto-update`，只有 `"false"` 表示关闭，缺失算开启。由打开「关于」的窗口写入；独立设置窗口再通过 `fly-island-update-request` 告诉主窗口，主窗口负责定时检查和安装 | `features/updater/storage.ts`、`updaterController.ts` |
-| GitHub 加速 | 同一 `localStorage`：`fly-island-github-mirror` 保存 `{ enabled, site }`，缺失按开启、竞速全部镜像。原生端只在内存里保存一份，由主窗口启动时和设置改动时下发；镜像站点列表写在 `system/github_sources.rs` 的 `SITES`，不落盘 | `features/updater/storage.ts`、`applyMirrorPolicy.ts`、`src-tauri/src/system/github_sources.rs` |
-| 交流群红点 | 同一 `localStorage`：`fly-island-community-invite-seen`，点开「关于」里的用户交流群后写 `"true"`，各窗口靠 storage 事件同步。群二维码不存本地，每次点开从官网 `island.flyliu.org/community/wechat-group.jpg` 加载（微信每周换码，换官网上的图即可） | `features/updater/storage.ts`、`useCommunityInvite.ts` |
+| 交流群红点 | 同一 `localStorage`：`fly-island-community-invite-seen`，点开「关于」里的用户交流群后写 `"true"`，各窗口靠 storage 事件同步。默认交流群二维码不存本地，每次点开从官网 `island.flyliu.org/community/wechat-group.jpg` 加载（微信每周换码，换官网同路径的图即可，无需发版；其他交流群的二维码见中英文 README） | `features/updater/storage.ts`、`useCommunityInvite.ts` |
 | 锁定小岛位置、独立设置窗口 | 同一 WebView2 `localStorage`：`fly-island-settings.positionLocked`（默认 false）、`fly-island-detached-settings`（缺失时默认 `"true"`，保留已保存的选择） | `features/appearance/storage.ts`、`windows/settings/storage.ts` |
 | 设置侧栏旧版图标 | 同一 WebView2 `localStorage`：`fly-island-settings-legacy-ui`（仅 `"true"` 开启，缺失或其他值默认关闭），随 `fly-island-` 前缀参与配置备份迁移 | `windows/settings/legacyUi.ts` |
 | 待办、以后的待办、每日笔记、归档、正在进行的待办、待办日期 | WebView2 的 `localStorage`（`fly-island-todos` 等 key，见 [contracts.md](contracts.md)） | `features/todos/storage.ts` |
@@ -76,7 +75,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 
 总览见 [overview.md](overview.md)。
 
-歌词缓存仍在应用数据目录 `lyrics-cache/*.json`，增加可缺省的 `schemaVersion`。旧缓存可作为在线升级查询失败的后备，新的行级缓存与未找到结果一周后重试逐字来源；新键附加原始歌名、播放器 AUMID 和歌曲 ID，防止不同版本混用。酷狗客户端 INI / KRC、汽水 `SodaMusic/LunaCacheV2/entries.db` 只读，不创建数据库锁或写入第三方文件；限制见 [歌词源说明](../lyrics-sources.md)。
+歌词缓存仍在应用数据目录 `lyrics-cache/*.json`，当前 `schemaVersion` 为 5（升级自动淘汰低于版本 5 的 `lrc: null` 负缓存，保留全部已命中的成功歌词缓存）。旧缓存可作为在线升级查询失败的后备，新的行级缓存与未找到结果一周后重试逐字来源；`duration_ms <= 0` 或任一在线源失败/超时时不写长期负缓存；新键附加原始歌名、播放器 AUMID 和歌曲 ID，防止不同版本混用。酷狗客户端 INI / KRC、汽水 `SodaMusic/LunaCacheV2/entries.db` 只读，不创建数据库锁或写入第三方文件；限制见 [歌词源说明](../lyrics-sources.md)。
 
 DSH（issue #51）：`agent_status/dsh_sessions.rs` 只读 `%APPDATA%/dsh-desktop/harness` 的 `storages/session_projcache/sessions/*.json`、对应 `sessions/*/session-*/session.v{3,4}.jsonl.zstd` 的存在性，以及 `profiles/web/desktop-storage.json` 的当前会话。同时读取共享 ~/.dsh、anywhere Beta ~/.dsh-beta 及社区端保存的绝对目录选择，按会话 ID 去重；不再要求 Desktop profile；DataElement harness 是社区独立根。`dsh_credentials.rs` 只在请求内存中读取该根目录的 `.credentials.yaml`；`dsh_usage.rs` 向固定官方 HTTPS 接口读余额，结果缓存 5 分钟，只在内存保存。不增加持久化余额或会话副本，设置只增加原有 key 下的 `agentShowDsh`。完整来源与限制见 [DSH 接入说明](../deepseek-harness.md)。
 
@@ -85,7 +84,7 @@ DSH（issue #51）：`agent_status/dsh_sessions.rs` 只读 `%APPDATA%/dsh-deskto
 `fly-island-media-diagnostics-dismissed` 保存在前端 localStorage，由 `src/features/media/storage.ts` 安全读写。格式是字符串数组，每项为小写播放器 `sourceAppId`、分隔符 `\u001f` 和状态（`noTimeline` / `needsUpdate` / `smtcOff` / `neteaseNeedsPlugin`）。只关闭同一播放器的同一问题，其他问题仍提示；非法 JSON、旧格式、非字符串或未知状态会忽略。播放器诊断结果、进程路径和版本不持久化；歌词校准只修改当前歌曲的内存秒表，切歌后重置。
 # 网易云精准进度插件
 
-应用数据目录下的 `media-plugins.json` 保存版本 1 的安装记录（文件路径、SHA256、Unix 秒安装时间）。`media-plugins/download/` 缓存固定版本的 BetterNCM 与 InfLink-rs，下载临时文件以 `.download` 结尾，失败时清理；缓存复用前重新校验大小和 SHA256。`media-plugins/manual/msimg32.dll` 是安全软件拦截时“手动放入”准备的加载器副本（校验过的固定版本），供用户在资源管理器里拖进网易云目录。`media-plugins-auto.json` 记录自动安装：`opted_out`（用户卸载过就不再自动装）和自动尝试过的 `<安装目录>|<版本>`。
+应用数据目录下的 `media-plugins.json` 保存版本 1 的安装记录（文件路径、SHA256、Unix 秒安装时间）。`media-plugins/download/` 缓存固定版本的 BetterNCM 与 InfLink-rs，下载临时文件以 `.download` 结尾，失败时清理；缓存复用前重新校验大小和 SHA256。`media-plugins/manual/msimg32.dll` 是安全软件拦截时“手动放入”准备的加载器副本（校验过的固定版本），供用户在资源管理器里拖进网易云目录。不再随安装包内置 DLL，也不在启动时自动安装。
 
 用户点击安装后才写入网易云目录的 `msimg32.dll` 和 `BETTERNCM_PROFILE`（默认 `C:\betterncm`）下的 `plugins/InfLink-rs.plugin`。卸载保留加载器生成的其他数据；只删除记录中且哈希未变化的文件。组件从 GitHub 运行时下载，不随安装包分发。
 
@@ -116,7 +115,7 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 ## 时间与天气（2026-11-19）
 
-前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage：`fly-island-clock-weather` 存两个显示开关和用户选择的城市名/经纬度，`fly-island-weather-cache` 存一条城市坐标、摄氏温度、WMO code、观测时间与获取时间（Unix 毫秒）。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id；卸载保留城市、显示偏好和缓存；重装只打开两个显示开关。开关与城市更新各自从最新记录合并，搜索本身不写入城市。缓存超过三小时不显示。
+前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示与降雨提醒开关和用户选择的城市名、经纬度。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒沿用用户选择。
 
 Rust `weather/` 只按显式城市搜索或已保存坐标请求 Open-Meteo；城市搜索结果质量不足时会向 `nominatim.openstreetmap.org` 补充一项。用户点击定位时才同时请求 Windows Geolocator 和 `ipwho.is` 的网络大致位置；Windows 坐标用 Nominatim 反向解析城市。坐标只发给这些地理编码/天气服务，不写应用数据文件、凭据或独立位置记录，也不在后台自动定位。前端订阅在关闭天气、关闭插件或卸载后停止刷新；同窗口共享请求和缓存。说明见 [时间与天气](../plugins/clock-weather.md)。
 护眼插件 `eye-care` 的非秘密配置复用 `plugins-state.json` 中对应插件的 settings（`period`、`rest-minutes`、`idle`、`allow-skip`、`pause-fullscreen`、`language`）。周期、剩余时间和本轮推迟标记仅在插件内存；重启 / 保存设置后从完整用眼周期开始。不保存输入记录，不新增文件或 localStorage key。
@@ -136,6 +135,10 @@ MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本
 
 - Tauri `app_cache_dir()` 下 `antigravity-quota.json`（原子写入用 `.tmp`）保存 Antigravity 最后成功的模型额度：`version: 1`、`updatedAt`、`plan`、`models: [{ name, used, resetsAt }]`。只保存额度与时间，不保存 CSRF token、账号或对话。读取上限 64 KiB，超过 7 天不恢复；保留原始时间，前端过滤已重置窗口。属于可丢弃缓存，不进入配置备份。
 
+## 无线设备电量外部插件
+
+无线设备电量外部插件使用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/`：`bundled/<读取器 SHA-256>/` 存放从插件 EXE 释放的读取器、对应源码、许可与元数据；`alerts.json` 保存最多 4096 个设备键 SHA-256，`alerts.pending` 为写入暂存，不保存名称、硬件路径或电量。读取上限 512 KiB，损坏文件忽略；旧版 `active.txt`/`versions/` 不再参与读取器选择。卸载保留这些用户文件，设备读数仅在内存与本机 stdio 中流转。
+
 ## 插件市场作者头像缓存（2026-11-26）
 
 插件市场作者头像从 GitHub 头像 CDN 加载，每个 URL 的并发请求合并，解码后保存为当前 WebView 内存中的 blob URL；离开、重新进入市场时直接复用。初次请求使用 HTTP 缓存且不发送凭据或 referrer，失败显示姓名首字母，下次进入可重试。不新增 localStorage key。
@@ -152,6 +155,10 @@ Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-l
 
 增强 OCR 资源仅在显式下载后写入 `app_data_dir()/screenshot-ocr/ppocr-v4-ort-1.22/`，固定模型、字典、DLL 和许可证；`.download` 是未完成的暂存目录，完整校验后一次改名生效。卸载插件保留下载，模型不进入安装包，识别图片不上传。截图贴图临时 PNG 沿用 `app_data_dir()/pinned-images/`，关闭窗口清理。
 
-录制边编码边写入本机应用数据目录 `recording-cache/session-<随机 ID>/`。停止后直接预览。完整另存复用已编码文件，剪切优先重封装。只有用户选择位置并成功保存后才写出正式 MP4 或 GIF。保存成功或放弃后清理会话，异常退出遗留的会话在下次启动清理。缓存盘接近 512 MiB 保留线时停止录制。
+录制边编码边写入本机应用数据目录 `recording-cache/session-<随机 ID>/`。停止后直接预览。完整另存复用已编码文件，剪切优先重封装。只有用户选择位置并成功保存后才写出正式 MP4 或 GIF；点复制时将当前片段硬链接（或拷贝）到私有暂存目录 `recording-cache/staged/` 并写入系统剪贴板（可选加入文件中转站），不写入用户视频目录。保存成功或放弃后清理会话目录；暂存目录中的条目在文件中转站、剪贴板历史和当前系统剪贴板都不再引用时自动删除，未被引用的条目最多保留 8 个并在下次启动时清理。缓存盘接近 512 MiB 保留线时停止录制。
 
 长截图扩展上线后，`fly-island-screenshot-settings` 增加可选的 `scrollEnabled` 和 `actions`，读取旧配置时逐项补默认值。原图分块、采集缩略图、固定区域参考和按需生成的导出文件位于 `app_cache_dir()/screenshot-documents/<随机会话 ID>/`。取消、关闭长图窗口或停用插件会释放会话。异常退出可能留下缓存。前端按调用窗口读取会话内已知图块，保存目标由系统对话框或保存面板选定。
+
+无线设备电量 0.2.4 的 speaker-output / headset-output 是清单声明的非秘密 text 偏好，值为 Windows 活动 render 端点 ID，由宿主既有 plugins-state.json 和插件配置备份保存；默认空串，不自动绑定。设备名称只用于显示，不另写文件；音频快照、错误与 COM 接口仅在插件进程内存中，停用后释放。不新增 localStorage key、用户文件或秘密。
+
+无线设备电量 0.2.5 沿用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/alerts.json` 的 SHA-256 字符串集合（最多 4096 项、读取上限 512 KiB）。新事件只在宿主实际展示并回传匹配回执、文件写入成功后加入集合；临时文件仍为 alerts.pending。未展示的待提醒批次只在插件内存中，重启后从当前读数重新发现，不写入已提醒记录。原有文件直接兼容读取并保留历史标记，无格式迁移或新增用户文件。充电或回升至阈值 +5% 清除对应标记。宿主不新增 localStorage 去重副本。

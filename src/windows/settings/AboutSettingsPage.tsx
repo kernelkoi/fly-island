@@ -4,7 +4,6 @@ import { SettingsRow } from "../../components/settings/SettingsRow";
 import { ProjectIdentitySection, ProjectLinksSection } from "../../features/updater/ProjectSettingsSection";
 import { ChangelogSection } from "../../features/updater/ChangelogSection";
 import { UpdateSettingsSection } from "../../features/updater/UpdateSettingsSection";
-import { GithubMirrorSettingsSection } from "../../features/updater/GithubMirrorSettingsSection";
 import { AppLogSettingsSection } from "../../features/diagnostics/AppLogSettingsSection";
 import { useTranslation } from "../../i18n";
 import { quitIsland } from "./api";
@@ -17,7 +16,6 @@ export function AboutSettingsPage() {
     <>
       <ProjectIdentitySection />
       <UpdateSettingsSection />
-      <GithubMirrorSettingsSection />
       <ProjectLinksSection />
       <AppLogSettingsSection />
       <ChangelogSection />

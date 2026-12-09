@@ -27,6 +27,8 @@ export type PluginSettingsPlacement = {
   category?: "clockWeather" | "devices" | "battery" | "centeredClock" | "screenshot";
   /** Where the action buttons go when they belong on another page than the settings. */
   actionsPlacement?: PluginSettingsPlacementName;
+  /** Host-owned selector for declared audio bindings; not a plugin manifest extension. */
+  audioOutputs?: boolean;
 };
 
 export type NativePlugin = {
@@ -74,10 +76,13 @@ export const PACKAGED_MARKET_PLUGINS = [
   // Quota and sessions sit with the other Agents; connecting the approval hooks with the other hooks.
   { id: "minimax", accent: "#0f9ef0", authors: contributed("YTC0408"),
     settings: { placement: "agentSessions", actionsPlacement: "agentConnect" } },
+  { id: "doubao-sessions", accent: "#64a8ff", authors: contributed("Xiaoye450"), settings: AGENT_SESSIONS },
   { id: "device-battery", accent: "#54bbaf", authors: contributed("Anobod1119"),
     settings: { placement: "standalone", category: "devices" } },
   { id: "eye-care", accent: "#e796a8", authors: contributed("zloghs"),
     settings: { placement: "standalone" } },
+  { id: "wireless-battery", accent: "#4ea7c1", authors: contributed("zloghs"),
+    settings: { placement: "standalone", audioOutputs: true } },
 ] as const satisfies readonly { id: string; accent: string; authors: readonly PluginAuthor[]; settings: PluginSettingsPlacement | null }[];
 
 export type PackagedMarketId = (typeof PACKAGED_MARKET_PLUGINS)[number]["id"];
@@ -107,6 +112,9 @@ export function hasPluginDefaultViewPreferences(pluginId: string): boolean {
 export function hasPluginIslandSlotPreferences(pluginId: string): boolean {
   return EXTERNAL_PLUGIN_PLACEMENTS.some((plugin) => plugin.id === pluginId && plugin.islandSlot === true);
 }
+
+// Temporarily keep these listed without offering new installations in v3.6.8.
+export const COMING_SOON_MARKET_IDS: readonly PackagedMarketId[] = ["doubao-sessions", "wireless-battery"];
 
 const approvedPackages = new Set(marketPackageIds);
 export const MARKET_PACKAGES = PACKAGED_MARKET_PLUGINS.filter(({ id }) => approvedPackages.has(id));

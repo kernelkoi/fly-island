@@ -2,6 +2,7 @@
 
 use base64::Engine;
 use std::{
+    cell::RefCell,
     sync::{Mutex, OnceLock},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -23,7 +24,7 @@ use windows::{
 
 use super::audio::{read_master_volume, read_system_audio_peak, AUDIO_ACTIVE_THRESHOLD};
 use super::service::*;
-use super::timeline::{self, TimelineSample};
+use super::timeline::{self, TimelineSample, TimelineTrack};
 use crate::win32;
 
 /// Covers are shrunk before they reach the page (`cover.rs`), so a large original is read once
@@ -88,6 +89,25 @@ pub(super) fn request_manager() -> Result<MediaSessionManager, String> {
     })?;
     pollster::block_on(operation)
         .map_err(|error| media_error("Failed to open the Windows media session manager", error))
+}
+
+thread_local! {
+    static POLL_MANAGER: RefCell<Option<MediaSessionManager>> = const { RefCell::new(None) };
+}
+
+fn poll_manager() -> Result<MediaSessionManager, String> {
+    POLL_MANAGER.with(|cached| {
+        if let Some(manager) = cached.borrow().as_ref() {
+            return Ok(manager.clone());
+        }
+        let manager = request_manager()?;
+        cached.replace(Some(manager.clone()));
+        Ok(manager)
+    })
+}
+
+pub(super) fn release_poll_manager() {
+    POLL_MANAGER.with(|cached| cached.replace(None));
 }
 
 pub(super) fn resolve_session(
@@ -238,8 +258,9 @@ pub(super) fn set_play_mode(
     repeat: Option<RepeatMode>,
 ) -> Result<PlayModeRejections, String> {
     on_media_thread(move || {
-        let manager = request_manager()?;
-        let session = session_by_id(&manager, &target)?
+        let manager = poll_manager()?;
+        let session = session_by_id(&manager, &target)
+            .inspect_err(|_| release_poll_manager())?
             .ok_or_else(|| "The selected media source is no longer available.".to_string())?;
         let controls = session.GetPlaybackInfo().and_then(|info| info.Controls())
             .map_err(|error| media_error("Failed to read media controls", error))?;
@@ -249,6 +270,11 @@ pub(super) fn set_play_mode(
                 || !pollster::block_on(session.TryChangeShuffleActiveAsync(shuffle)
                     .map_err(|error| media_error("Failed to request shuffle", error))?)
                     .map_err(|error| media_error("Failed to change shuffle", error))?;
+            if repeat.is_some() && !rejected.shuffle_rejected {
+                // Give players with mutually-exclusive play modes a moment to apply shuffle=false
+                // before sending the follow-up repeat mode, avoiding dropped back-to-back IPCs.
+                thread::sleep(Duration::from_millis(50));
+            }
         }
         if let Some(repeat) = repeat {
             rejected.repeat_rejected = !controls.IsRepeatEnabled().unwrap_or(false)
@@ -288,10 +314,9 @@ pub(super) fn send_media_key(key: VIRTUAL_KEY) {
 }
 
 pub(super) fn read_media_state(target: Option<&str>) -> Result<MediaState, String> {
-    // The manager and its sessions can keep the snapshot from RequestAsync for seconds
-    // (observed with NetEase), even after a fresh manager already reports the new state.
-    match request_manager() {
-        Ok(manager) => read_media_state_from_manager(&manager, target),
+    match poll_manager() {
+        Ok(manager) => read_media_state_from_manager(&manager, target)
+            .inspect_err(|_| release_poll_manager()),
         Err(_) => read_media_state_without_session(),
     }
 }
@@ -370,12 +395,10 @@ pub(super) fn read_media_state_from_manager(
         .and_then(|value| value.Value().ok())
         .unwrap_or(1.0);
 
-    let now_ms = current_unix_millis();
-    let sample = timeline_sample(&session).filter(|sample| sample.has_timeline(now_ms));
-    let (position_ms, duration_ms) = sample.map_or((0, 0), |sample| {
-        timeline::observe(source_app.as_deref().unwrap_or_default(), sample, is_playing, playback_rate, now_ms)
-    });
     let Metadata { title, artist, album, thumbnail, track_id } = read_metadata(&session, source_app.as_deref());
+    let now_ms = current_unix_millis();
+    let track = TimelineTrack { title: title.clone(), artist: artist.clone(), track_id: track_id.clone() };
+    let (position_ms, duration_ms, has_timeline) = read_timeline(&session, &track, is_playing, playback_rate, now_ms);
 
     Ok(MediaState {
         available: true,
@@ -391,7 +414,7 @@ pub(super) fn read_media_state_from_manager(
         track_id,
         position_ms,
         duration_ms,
-        has_timeline: sample.is_some(),
+        has_timeline,
         can_seek,
         can_next,
         can_previous,
@@ -400,8 +423,8 @@ pub(super) fn read_media_state_from_manager(
         repeat_mode,
         can_repeat,
         volume,
-        active_session_id: source_app.clone(),
         source_app,
+        active_session_id: session_id(&session),
         sessions,
         // The time the position is for, not when the metadata read finished.
         updated_at: now_ms,
@@ -454,6 +477,23 @@ impl MediaState {
             sessions: Vec::new(),
             updated_at: current_unix_millis(),
         }
+    }
+}
+
+/// The elapsed time, length, and whether the session has a usable timeline for `track` at `now_ms`.
+pub(super) fn read_timeline(
+    session: &MediaSession,
+    track: &TimelineTrack,
+    is_playing: bool,
+    playback_rate: f64,
+    now_ms: i64,
+) -> (i64, i64, bool) {
+    let Some(sample) = timeline_sample(session) else { return (0, 0, false); };
+    if !sample.has_timeline(now_ms) { return (0, 0, false); }
+    let key = session_id(session).unwrap_or_default();
+    match timeline::observe(&key, track, sample, is_playing, playback_rate, now_ms) {
+        Some((position_ms, duration_ms)) => (position_ms, duration_ms, true),
+        None => (0, 0, false),
     }
 }
 

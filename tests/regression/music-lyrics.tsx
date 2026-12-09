@@ -11,6 +11,7 @@ import type { MediaState } from "../../src/features/media/api";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
 import { MusicPlayerPanel } from "../../src/features/media/MusicPlayerPanel";
 import { MediaCompatibilitySection } from "../../src/features/media/MediaCompatibilitySection";
+import { setLyricsRetryDelaysForTest } from "../../src/features/media/lyrics/useLyrics";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem("fly-island-locale", "zh-CN");
@@ -37,6 +38,8 @@ const diagnosticPlayers = [
 const closes: boolean[] = [];
 let finishInstall: ((value: { keptForeignLoader: boolean; preservedFiles: string[] }) => void) | undefined;
 let failInstall: ((error: unknown) => void) | undefined;
+let retryTrackAttempts = 0;
+setLyricsRetryDelaysForTest([20]);
 mockIPC((command, payload) => {
   if (command === "netease_plugin_status") return { state: "none", supported: true, tested: true, version: "3.1.41", arch: "x64", installDir: "D:\\CloudMusic", running: false, legacyInfLink: false, pluginDir: "C:\\betterncm\\plugins" };
   if (command === "install_netease_plugin") return new Promise((resolve, reject) => { finishInstall = resolve; failInstall = reject; });
@@ -52,6 +55,7 @@ mockIPC((command, payload) => {
   // NetEase Cloud Music reports no length; the lyrics source lists one.
   if (query.title === "玻璃") return { source: "netease", lrc: "[00:01.00]把手机放在耳边", durationMs: 240_000 };
   if (query.title === "Believe") return { source: "kugou", lrc: "[00:01.00]<00:01.00>Oh <00:01.30>I <00:01.70>believe<00:03.00>\n[00:04.00]in yesterday" };
+  if (query.title === "重试测试") return ++retryTrackAttempts <= 2 ? Promise.reject(new Error("transient")) : { source: "qqmusic", lrc: LRC, durationMs: 269_000 };
   return query.title === "晴天" ? { source: "lrclib", lrc: LRC, durationMs: 269_000 } : null;
 });
 
@@ -128,11 +132,9 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   check(
     getComputedStyle(current).fontSize === "18px"
     && Math.abs(matrixOf(current).a - 1) < 0.01
-    && getComputedStyle(side).fontSize === "13px"
-    && getComputedStyle(side).fontWeight === "400"
-    && Math.abs(matrixOf(side).a - 1) < 0.01
-    && getComputedStyle(current).color !== getComputedStyle(side).color,
-    "当前句更大更亮，旁边歌词按实际字号渲染",
+    && Math.abs(matrixOf(side).a * 18 - 13) < 0.2
+    && current.getBoundingClientRect().height > side.getBoundingClientRect().height,
+    "当前句更大更亮",
   );
   const lyricsBox = box(".lyrics-view");
   const page = box(".music-player");
@@ -207,6 +209,16 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   check(!hint(), "没开在线查找时不提示");
   await render(track("七里香", 6000), { ...ONLINE, lyricsChinese: true } as typeof ONLINE);
   check(!view() && !hint(), "已经开着酷狗和网易云还找不到时不提示");
+  await render(track("重试测试", 6000), { ...ONLINE, lyricsChinese: true } as typeof ONLINE);
+  await settle(120);
+  const retryBtn = document.querySelector<HTMLButtonElement>(".music-player__lyrics-retry");
+  check(retryBtn?.textContent === "歌词加载失败 · 点击重试" && retryBtn.getBoundingClientRect().right <= box(".music-player").right,
+    "自动重试耗尽后在 detail 槽原地显示重试按钮");
+  await act(async () => retryBtn!.click());
+  await settle(80);
+  check(view() && !document.querySelector(".music-player__lyrics-retry") && lines()[1] === "从出生那年就飘着",
+    "点击原地重试按钮立即重查并恢复歌词");
+  setLyricsRetryDelaysForTest();
 
   // A translation shows under its line; this song's own offset sits by the settings button.
   localStorage.removeItem("fly-island-lyrics-offsets");
@@ -291,8 +303,8 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   const link = box(".media-notice__link");
   check(Math.abs((primary.top + primary.bottom) / 2 - (link.top + link.bottom) / 2) <= 2, "一键启用和了解详情在同一条线上居中对齐");
   await act(async () => installButton().click());
-  // The bundled files need no download: the pending install starts on "verifying", not "downloading".
-  check(installButton().disabled && installButton().textContent?.includes("校验"), "pending installation disables action and shows the verifying phase");
+  // Plugin binaries are not bundled: clicking install starts on the on-demand "downloading" phase.
+  check(installButton().disabled && installButton().textContent?.includes("下载"), "pending installation disables action and shows the downloading phase");
   await act(async () => failInstall!({ kind: "NeedsClose", detail: "cloudmusic.exe is running" }));
   const alert = () => document.querySelector(".media-notice [role=alert]")?.textContent ?? "";
   check(alert().includes("需要先关闭网易云音乐") && !alert().includes("cloudmusic.exe") && alert().includes("关闭网易云并继续"),

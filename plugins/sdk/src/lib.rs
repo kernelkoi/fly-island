@@ -243,8 +243,24 @@ pub fn run_with_action_refresh(
 /// SDK acknowledges the action at once and the worker publishes the result itself, so a long
 /// refresh never eats the host's reply window.
 pub fn run_with_background_refresh(
+    interval: Duration,
+    poll: impl FnMut(&Value) -> Result<Value, String>,
+    action: impl FnMut(&str, &Value) -> Result<Value, String>,
+    background: impl Fn(&str) -> Option<Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>>,
+    refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
+) -> Result<(), String> {
+    run_loop(interval, move |settings| poll(settings).map(Some), action, background, refresh)
+}
+
+/// Asynchronous adapters publish under their own state lock. The SDK does not send an
+/// additional snapshot after the callback returns, which could overwrite a worker's update.
+pub fn run_manual_publish(interval: Duration, mut poll: impl FnMut(&Value) -> Result<(), String>, action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+    run_loop(interval, move |settings| poll(settings).map(|()| None), action, |_| None, |_, _| ActionRefresh::Now)
+}
+
+fn run_loop(
     mut interval: Duration,
-    mut poll: impl FnMut(&Value) -> Result<Value, String>,
+    mut poll: impl FnMut(&Value) -> Result<Option<Value>, String>,
     mut action: impl FnMut(&str, &Value) -> Result<Value, String>,
     background: impl Fn(&str) -> Option<Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>>,
     mut refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
@@ -337,12 +353,14 @@ pub fn run_with_background_refresh(
         }
         if ready && Instant::now() >= next {
             match poll(&settings) {
-                Ok(data) => publish(data),
+                Ok(Some(params)) => publish(params).map_err(|e| e.to_string())?,
+                // A manual publisher already sent its own snapshot; the SDK must not overwrite it.
+                Ok(None) => {}
                 Err(_) => {
                     eprintln!("Plugin refresh unavailable; check local sign-in");
-                    resend_stale()
+                    resend_stale().map_err(|e| e.to_string())?;
                 }
-            }.map_err(|e| e.to_string())?;
+            }
             next = Instant::now() + interval;
         }
     }

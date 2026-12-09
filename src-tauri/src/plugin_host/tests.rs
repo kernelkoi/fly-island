@@ -97,6 +97,15 @@ fn failed_list_metadata_is_bounded_and_ignored_without_a_cache() {
     assert!(first.failed_task_lists.is_empty());
 }
 
+
+#[test]
+fn wireless_battery_receipt_capability_is_transient_and_plugin_scoped() {
+    let mut plugin = super::storage::Installed { manifest: manifest(), enabled: true, directory: Default::default(), development: true, settings: Default::default() };
+    assert!(super::storage::runtime_settings(&plugin).unwrap().get("_host-wireless-battery-receipts").is_none());
+    plugin.manifest.id = "wireless-battery".into();
+    assert_eq!(super::storage::runtime_settings(&plugin).unwrap()["_host-wireless-battery-receipts"], true);
+    assert!(!plugin.settings.contains_key("_host-wireless-battery-receipts"));
+}
 #[test]
 fn validates_manifest_and_protocol() {
     for (field, value) in [("id", json!("../escape")), ("id", json!("con")), ("apiVersion", json!(2)), ("permissions", json!(["webview"]))] {
@@ -662,13 +671,22 @@ fn built_artifacts_index_installs_and_runs() {
                     host.uninstall(id).unwrap();
                     assert!(host.device_battery().is_err());
                 }
-                "minimax" => {
+                "doubao-sessions" | "minimax" | "wireless-battery" => {
                     host.enable(id, true).unwrap();
                     let until = Instant::now() + Duration::from_secs(8);
                     while !host.snapshot().live.get(id).is_some_and(|entry| entry.status == "running") && Instant::now() < until {
                         std::thread::sleep(Duration::from_millis(20));
                     }
                     assert_eq!(host.snapshot().live[id].status, "running");
+                    if id == "wireless-battery" {
+                        let audio = host.action(id, "audio-outputs").unwrap();
+                        assert!(audio["devices"].is_array(), "audio action uses an ordinary v1 result");
+                        assert!(audio["currentId"].is_null() || audio["currentId"].is_string());
+                        let snapshot = host.snapshot();
+                        let panel = snapshot.live[id].data.panel.as_ref().unwrap();
+                        assert!(panel.rows.len() <= 16 && panel.actions.len() <= 4);
+                        assert!(panel.rows.iter().any(|row| row.id == "audio-output"));
+                    }
                     host.uninstall(id).unwrap();
                 }
                 _ => panic!("Unexpected package in the selected market: {id}"),
@@ -863,6 +881,62 @@ fn market_host_only_exposes_approved_non_development_packages() {
     assert!(host.uninstall("minimax").is_err());
     assert_eq!(host.snapshot().registry.installed.len(), 3);
     drop(host);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn source_resolution_respects_market_boundary_and_dev_priority() {
+    let root = temporary("source-priority");
+    let exe_dir = root.join("bin");
+    let local_dir = exe_dir.join("local-plugins");
+    let local_index = local_dir.join("plugins-index.json");
+    std::fs::create_dir_all(&local_dir).unwrap();
+    std::fs::write(&local_index, b"[]").unwrap();
+
+    // Production market host must never load env, manual, or sibling local indexes.
+    let market = Host::market(root.join("market-data"), None).unwrap();
+    let mut market_registry = market.snapshot().registry;
+    market_registry.developer_mode = true;
+    market_registry.index_url = "http://127.0.0.1:8080/manual.json".into();
+    market.persist(market_registry).unwrap();
+    let (url, local) = market.source_with(Some("http://127.0.0.1:8080/env.json".into()), Some(&exe_dir));
+    assert!(!local && url.ends_with("/releases/download/plugins-channel/plugins-index.json"));
+
+    // Dev/preview host: env > manual index_url (when developer_mode on) > sibling local-plugins > default.
+    let dev = Host::new(root.join("dev-data"), None, true).unwrap();
+    let mut dev_registry = dev.snapshot().registry;
+    dev_registry.developer_mode = true;
+    dev_registry.index_url = "http://127.0.0.1:8080/manual.json".into();
+    dev.persist(dev_registry.clone()).unwrap();
+
+    assert_eq!(
+        dev.source_with(Some("http://127.0.0.1:8080/env.json".into()), Some(&exe_dir)),
+        ("http://127.0.0.1:8080/env.json".into(), true)
+    );
+    assert_eq!(
+        dev.source_with(None, Some(&exe_dir)),
+        ("http://127.0.0.1:8080/manual.json".into(), true)
+    );
+
+    // Without developer_mode (typical double-click preview), sibling local-plugins/plugins-index.json wins.
+    dev_registry.developer_mode = false;
+    dev.persist(dev_registry).unwrap();
+    assert_eq!(
+        dev.source_with(None, Some(&exe_dir)),
+        (local_index.to_string_lossy().into_owned(), true)
+    );
+
+    // A directory at the index path is ignored, and missing file falls back to DEFAULT_INDEX.
+    std::fs::remove_file(&local_index).unwrap();
+    std::fs::create_dir(&local_index).unwrap();
+    let (fallback_dir_url, fallback_dir_local) = dev.source_with(None, Some(&exe_dir));
+    assert!(!fallback_dir_local && fallback_dir_url.ends_with("/releases/download/plugins-channel/plugins-index.json"));
+
+    let (fallback_url, fallback_local) = dev.source_with(None, Some(&root.join("missing-bin")));
+    assert!(!fallback_local && fallback_url.ends_with("/releases/download/plugins-channel/plugins-index.json"));
+
+    drop(market);
+    drop(dev);
     std::fs::remove_dir_all(root).unwrap();
 }
 

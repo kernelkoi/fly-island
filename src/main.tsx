@@ -17,7 +17,6 @@ import { logStartupSettings } from "./features/diagnostics/islandSettings";
 import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
 import { PluginFocusProvider } from "./features/plugins/PluginFocusContext";
 import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
-import { applySavedGithubMirrorPolicy } from "./features/updater/applyMirrorPolicy";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
 const TranslationWindow = React.lazy(() => import("./windows/translation/TranslationWindow").then((module) => ({ default: module.TranslationWindow })));
@@ -71,8 +70,6 @@ async function mountApp() {
     trackIslandTopEdge();
     // Settings can be shown inside the island, which then shares this window with it.
     installSameWindowStorageEvents();
-    // The native side keeps the mirror policy for the whole process; one window hands it over.
-    applySavedGithubMirrorPolicy();
   }
 
   window.addEventListener(

@@ -19,7 +19,11 @@ export type MessagePreview = {
   wechatMessageId?: string;
   telegramId?: string;
   otpCode?: string | null;
+  pluginReceipt?: { pluginId: string; action: string };
 };
+
+/** A new preview candidate, even when the island cannot display it (e.g. game mode). */
+export type MessageArrivalListener = (receivedAt: MessagePreview["receivedAt"]) => void;
 
 export const MESSAGE_SOURCE_LABELS: Record<MessageSource, string> = zhCN.messages.sourceLabels;
 

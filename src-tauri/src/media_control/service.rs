@@ -95,7 +95,8 @@ pub(crate) fn run_command(
             let session = session_by_id(&manager, id)?
                 .ok_or_else(|| "The selected media source is no longer available.".to_string())?;
             if run_session_command(&session, command)? {
-                return read_media_state(Some(id));
+                thread::sleep(Duration::from_millis(40));
+                return read_media_state_from_manager(&manager, Some(id));
             }
             return Err("The selected media source did not accept the command.".to_string());
         }
@@ -105,7 +106,8 @@ pub(crate) fn run_command(
         if let Ok(manager) = request_manager() {
             if let Ok(Some(session)) = target_session(&manager) {
                 if run_session_command(&session, command).unwrap_or(false) {
-                    return read_media_state(None);
+                    thread::sleep(Duration::from_millis(40));
+                    return read_media_state_from_manager(&manager, None);
                 }
             }
         }
@@ -178,7 +180,8 @@ pub(crate) fn seek(position_ms: i64, target: Option<String>) -> Result<MediaStat
         if let Some(id) = session_id(&session) {
             timeline::seeked(&id, elapsed_ms, current_unix_millis());
         }
-        read_media_state(target.as_deref())
+        thread::sleep(Duration::from_millis(40));
+        read_media_state_from_manager(&manager, target.as_deref())
     })
 }
 

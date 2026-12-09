@@ -56,7 +56,6 @@ pub(crate) fn open(app: &AppHandle) -> Result<(), String> {
     config.height = size.height.max(min.height);
     let window = WebviewWindowBuilder::from_config(app, &config)
         .map_err(|error| error.to_string())?
-        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
         .visible(false)
         .build()
         .map_err(|error| error.to_string())?;
@@ -103,10 +102,9 @@ fn reveal(window: &WebviewWindow) -> Result<(), String> {
     crate::system::window_focus::focus_window(window)
 }
 
-pub(crate) fn remember_bounds(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
-        bounds::save(&window);
-    }
+/// None when the clipboard window is closed, otherwise whether its bounds were saved.
+pub(crate) fn remember_bounds(app: &AppHandle) -> Option<bool> {
+    app.get_webview_window(WINDOW_LABEL).map(|window| bounds::save(&window))
 }
 
 #[tauri::command]

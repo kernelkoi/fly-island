@@ -18,6 +18,7 @@ import eyeCare from "../../plugins/eye-care/fly-island-plugin.json";
 import minimax from "../../plugins/minimax/fly-island-plugin.json";
 import deviceBattery from "../../plugins/device-battery/fly-island-plugin.json";
 import dida365 from "../../plugins/dida365/fly-island-plugin.json";
+import wirelessBattery from "../../plugins/wireless-battery/fly-island-plugin.json";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -36,7 +37,7 @@ for (const key of [NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, PLUGIN_TASK_
 const t = TRANSLATIONS[locale].settings;
 const market = t.plugins.market;
 const testAction = { id: "check", label: { "zh-CN": "检查配置", en: "Check setup" } };
-const manifests = [eyeCare, minimax, deviceBattery, dida365].map((raw) => ({
+const manifests = [eyeCare, minimax, deviceBattery, dida365, wirelessBattery].map((raw) => ({
   actions: [], ...raw,
   // Eye care gets one action and no panel here only, to check that a standalone page keeps
   // actions and settings in cards of their own.
@@ -274,6 +275,26 @@ if (!query.has("test")) {
   } finally {
     otherWindow.remove();
   }
+
+  // Unlisted packages may be loaded locally without being offered in the market.
+  pluginMock.handle("install_plugin", { id: "wireless-battery", enable: true });
+  await act(async () => { await emit(PLUGINS_EVENT); });
+  await wait();
+  check(features().join() === `${fixed},plugin:wireless-battery` && !group("wireless-battery"),
+    "Wireless battery adds a device feature page instead of a Messages settings group");
+  await open("plugins");
+  check(appIcon(cardIcon("wireless-battery"), "wireless-battery"), "Wireless battery has its colour icon on the installed card");
+  await open("plugin:wireless-battery");
+  check(title() === wirelessBattery.name[locale] && field(label(manifests[4], "alert-percent"))
+    && appIcon(one(".settings-sidebar__item[data-category='plugin:wireless-battery'] .settings-category-icon"), "wireless-battery")
+    && group("wireless-battery"),
+    "Wireless battery has its sidebar colour icon and its own settings with the threshold");
+  installed["wireless-battery"].enabled = false;
+  await act(async () => { await emit(PLUGINS_EVENT); });
+  await wait();
+  check(title() === t.categories.plugins && features().join() === fixed,
+    "Disabling wireless battery removes its page and returns to Plugins");
+  delete installed["wireless-battery"];
 
   await act(async () => root.unmount());
   document.getElementById("results")!.textContent = [...messages, "ALL PASS"].join("\n");

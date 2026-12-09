@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { setMediaPlayMode, setMediaVolume, type MediaState, type PlayModeChange, type PlayModeRejections } from "./api";
+import { setMediaPlayMode, setMediaVolume, type MediaRepeatMode, type MediaState, type PlayModeRejections } from "./api";
 import { playModeChange, type PlayMode } from "./playMode";
 import { createTrailingThrottle, subscribeVolumeSync } from "./volumeThrottle";
 import { normalizeVolume } from "./volumeWheel";
 
 export type VolumeIntent = { volume: number; expiresAt: number };
-export type PlayModeIntent = { target: string; change: PlayModeChange; expiresAt: number };
+export type PlayModeIntent = {
+  target: string;
+  shuffle?: boolean;
+  repeat?: MediaRepeatMode;
+  expiresAt: number;
+};
 
-export function reconcilePlayMode(state: MediaState, intent: PlayModeIntent | null, now: number) {
-  if (!intent || state.activeSessionId !== intent.target || now >= intent.expiresAt) return null;
-  const { shuffle, repeat } = intent.change;
-  return (shuffle === undefined || shuffle === state.shuffleActive)
-    && (repeat === undefined || repeat === state.repeatMode) ? null : intent;
-}
+const PLAY_MODE_SETTLE_MS = 1500;
+const PLAY_MODE_REFRESH_DELAY_MS = 80;
 
 /** Optimistic volume and session-scoped play mode controls for `useMediaState`. */
 export function useMediaControls(
@@ -22,12 +23,12 @@ export function useMediaControls(
   playModeIntent: MutableRefObject<PlayModeIntent | null>,
   setMediaState: Dispatch<SetStateAction<MediaState>>,
   setMediaCommandError: Dispatch<SetStateAction<string | null>>,
-  invalidateReads: () => void,
-  refreshAfterCommand: () => void,
+  refreshMediaState: () => Promise<void>,
 ) {
   const volumeGeneration = useRef(0);
   const volumeRollback = useRef<number | null>(null);
-  const playModePending = useRef(false);
+  const playModeGeneration = useRef(0);
+  const playModeRefreshTimer = useRef<number | undefined>(undefined);
   const [rejections, setRejections] = useState<(PlayModeRejections & { target: string }) | null>(null);
   const stateWithCapabilities = useMemo(() => {
     if (!rejections || rejections.target !== mediaState.activeSessionId) return mediaState;
@@ -63,6 +64,7 @@ export function useMediaControls(
     return () => {
       unsubscribe();
       throttle.cancel();
+      window.clearTimeout(playModeRefreshTimer.current);
     };
   }, [setMediaState, volumeIntent]);
 
@@ -78,25 +80,31 @@ export function useMediaControls(
 
   const setPlayMode = useCallback(async (mode: PlayMode) => {
     const target = stateWithCapabilities.activeSessionId;
-    if (!target || playModePending.current) return;
+    if (!target) return;
     const change = playModeChange(stateWithCapabilities, mode);
     if (change.shuffle === undefined && change.repeat === undefined) return;
-    playModePending.current = true;
-    const intent: PlayModeIntent = { target, change, expiresAt: Infinity };
-    playModeIntent.current = intent;
-    invalidateReads();
+    const gen = ++playModeGeneration.current;
+    window.clearTimeout(playModeRefreshTimer.current);
+    playModeIntent.current = {
+      target,
+      shuffle: change.shuffle,
+      repeat: change.repeat,
+      expiresAt: Date.now() + PLAY_MODE_SETTLE_MS,
+    };
     setMediaCommandError(null);
-    setMediaState((current) => current.activeSessionId === target ? {
-      ...current,
-      shuffleActive: change.shuffle ?? current.shuffleActive,
-      repeatMode: change.repeat ?? current.repeatMode,
-    } : current);
+    setMediaState((current) => {
+      if (current.activeSessionId !== target) return current;
+      return {
+        ...current,
+        shuffleActive: change.shuffle !== undefined ? change.shuffle : current.shuffleActive,
+        repeatMode: change.repeat !== undefined ? change.repeat : current.repeatMode,
+      };
+    });
     try {
       const result = await setMediaPlayMode(target, change);
-      intent.expiresAt = Date.now() + 1_200;
+      if (gen !== playModeGeneration.current) return;
       if (result.shuffleRejected || result.repeatRejected) {
-        if (result.shuffleRejected) delete intent.change.shuffle;
-        if (result.repeatRejected) delete intent.change.repeat;
+        playModeIntent.current = null;
         setRejections((previous) => ({
           target,
           shuffleRejected: result.shuffleRejected || (previous?.target === target && previous.shuffleRejected),
@@ -105,16 +113,20 @@ export function useMediaControls(
         if (mediaStateRef.current.activeSessionId === target) {
           setMediaCommandError("The media session rejected the play mode change.");
         }
+        await refreshMediaState();
+        return;
       }
+      playModeRefreshTimer.current = window.setTimeout(() => {
+        if (gen === playModeGeneration.current) void refreshMediaState();
+      }, PLAY_MODE_REFRESH_DELAY_MS);
     } catch (error) {
       console.error("Failed to change play mode", error);
-      if (playModeIntent.current === intent) playModeIntent.current = null;
+      if (gen !== playModeGeneration.current) return;
+      playModeIntent.current = null;
       if (mediaStateRef.current.activeSessionId === target) setMediaCommandError(String(error));
-    } finally {
-      playModePending.current = false;
-      refreshAfterCommand();
+      await refreshMediaState();
     }
-  }, [invalidateReads, mediaStateRef, playModeIntent, refreshAfterCommand, setMediaCommandError, setMediaState, stateWithCapabilities]);
+  }, [mediaStateRef, playModeIntent, refreshMediaState, setMediaCommandError, setMediaState, stateWithCapabilities]);
 
   return { setVolume, setPlayMode, stateWithCapabilities };
 }

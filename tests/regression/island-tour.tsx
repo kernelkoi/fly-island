@@ -25,6 +25,7 @@ const empty = query.has("empty");
 let media = (query.get("media") ?? "playing") as TourMedia;
 const customNotch = query.has("notch");
 const fontPercent = Number(query.get("font")) || 100;
+// ?theme=dark|light|system picks the colour scheme; ?bg=FFFFFF sets the background and ?material=classic|liquidGlass|frostedGlass the material.
 const tuckStyle = query.get("tuck") ?? "edge";
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: automated });
 
@@ -43,7 +44,6 @@ localStorage.setItem(LOCALE_STORAGE_KEY, query.get("lang") === "en" ? "en" : "zh
 localStorage.setItem("fly-island-current-date", date);
 // This tour exercises the embedded settings page even though new users get a separate window.
 localStorage.setItem("fly-island-detached-settings", "false");
-// Exercise the explicitly selected style after the one-time default migration.
 installTourPlugins();
 localStorage.setItem("fly-island-todos", JSON.stringify(empty ? [] : TOUR_TODOS));
 localStorage.setItem("fly-island-qq-notification-access-requested", "true");
@@ -76,11 +76,12 @@ if (query.has("detached")) localStorage.setItem("fly-island-position", JSON.stri
 
 let revision = 0;
 const windowDrags: Record<string, unknown>[] = [];
-let interaction: Record<string, unknown> = {}, spectrumActive = false;
+let interaction: Record<string, unknown> = {};
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   switch (command) {
     case "get_current_weather": return clockWeatherMock.current();
+    case "get_weather_forecast": return clockWeatherMock.forecast();
     case "get_workbuddy_usage": return { status: "signedOut" };
     case "get_office_im_state": case "set_office_im_enabled": case "clear_office_im": return tourOffice(empty);
     case "plugin:app|version": return "3.0.9";
@@ -103,7 +104,6 @@ mockIPC((command, payload) => {
     case "media_next":
     case "media_previous": return tourMediaState(empty ? "none" : media, query.has("musicWaveform"));
     case "get_audio_level": return { active: media !== "paused" && media !== "none" && !empty, peak: 0.4 + Math.random() * 0.4, updatedAt: Date.now() };
-    case "set_audio_spectrum_active": spectrumActive = args.active === true; return null;
     case "get_lyrics": return (args.query as { title?: string } | undefined)?.title === "晴天" ? { source: "lrclib", lrc: TOUR_LRC, translation: query.has("musicWaveform") ? TOUR_TRANSLATION : null } : null;
     case "get_foreground_fullscreen": return { active: false, onIslandMonitor: false };
     case "set_island_interaction": interaction = args; return "disabled";
@@ -191,7 +191,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
 } else if (query.has("autoWidth") || query.has("musicWaveform")) {
   try {
-    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; }, spectrumActive: () => spectrumActive });
+    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; } });
     else await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check });
     results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed";
   }
@@ -203,7 +203,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     if (query.has("cycle")) await checkCollapsedItemSwitch(check, settle);
     const island = () => document.querySelector<HTMLElement>(".island")!;
     const panel = () => document.querySelector<HTMLElement>(".island__expanded")!;
-    if (query.has("clockWeather") || query.has("centeredClock")) await checkClockWeatherIsland(check, settle);
+    if (query.has("clockWeather") || query.has("centeredClock")) await checkClockWeatherIsland(check, settle, windowDrags);
     const collapsed = island().getBoundingClientRect();
     const collapsedRadius = Number.parseFloat(getComputedStyle(island()).borderBottomLeftRadius);
     const expectedHeight = customNotch ? 32 : 38;
@@ -256,7 +256,8 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     };
     await drag(".dot-button--todo", ".dot-button--clipboard");
     const savedOrder = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageOrder as string[] | undefined;
-    check(dotOrder().join() === "music,clipboard,todo,shelf,translation,qq" && savedOrder?.join() === "music,clipboard,todo,shelf,translation,qq,battery,offWorkCountdown,history" && island().className === pageBefore,
+    const visibleOrder = `music,clipboard,todo,shelf,translation,qq${query.has("clockWeather") ? ",forecast" : ""}`;
+    check(dotOrder().join() === visibleOrder && savedOrder?.join() === "music,clipboard,todo,shelf,translation,qq,battery,offWorkCountdown,forecast,history" && island().className === pageBefore,
       `拖动页面圆点可以调整顺序并保存，拖完不切页（${dotOrder().join()}）`);
     await drag(".dot-button--todo", ".dot-button--music");
     check(dotOrder()[0] === "todo", "圆点可以拖回原来的位置");
@@ -272,9 +273,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     check([".island__surface", ".island__expanded", ".island__content"].every((selector) => document.querySelector(selector)!.scrollTop === 0),
       "打开翻译页聚焦输入框时不滚动岛屿，不会往下冲");
 
-    // The shelf's three files make one row of tiles with an open slot, and the page is only as
-    // tall as that row (getShelfExpandedHeight).
-    await act(async () => { document.querySelector<HTMLElement>(".dot-button--shelf")!.click(); });
+    act(() => { document.querySelector<HTMLElement>(".dot-button--shelf")!.click(); });
     check(document.querySelector<HTMLElement>(".island__content")!.getAnimations().some((animation) =>
       animation.effect?.getTiming().duration === 220), "翻页保留 220ms 面板淡入动画");
     await settle(700);
@@ -343,11 +342,12 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     // Appearance → Collapsed island: three items in order, moved with the arrow keys on a handle.
     await click(".settings-sidebar__item[data-category='appearance']");
     const capsule = document.querySelector<HTMLButtonElement>('[aria-label="页面按钮"] button:first-child')!;
-    check(capsule.getAttribute("aria-pressed") === "true" && document.querySelectorAll(".dot-button--capsule").length === 6, "已保存为胶囊的页面按钮保持胶囊（含消息）");
+    const forecastButtonCount = query.has("clockWeather") ? 1 : 0;
+    check(capsule.getAttribute("aria-pressed") === "true" && document.querySelectorAll(".dot-button--capsule").length === 6 + forecastButtonCount, "已保存为胶囊的页面按钮保持胶囊（含消息）");
     await click('[aria-label="页面按钮"] button:nth-child(2)');
     const savedStyle = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageButtonStyle;
-    check(document.querySelectorAll(".dot-button--icon svg, .island__agent-button svg.lucide-bot").length === 7 &&
-      document.querySelectorAll(".agent-page-preview__dots svg").length === 7 && savedStyle === "icon", "七个入口切换为图标，外观预览和保存同步");
+    check(document.querySelectorAll(".dot-button--icon svg, .island__agent-button svg.lucide-bot").length === 7 + forecastButtonCount &&
+      document.querySelectorAll(".agent-page-preview__dots svg").length === 7 + forecastButtonCount && savedStyle === "icon", "入口切换为图标，外观预览和保存同步");
     await click('[aria-label="页面按钮"] button:first-child');
     const priority = () => [...document.querySelectorAll<HTMLElement>(".reorder-list__item")].map((item) => item.dataset.reorderId);
     check(priority().join() === (query.has("centeredClock") ? "centeredClock,agent,lyrics,todo" : "agent,lyrics,todo"), `外观页列出优先级（${priority().join()}；安装=${localStorage.getItem("fly-island-native-plugins")}）`);

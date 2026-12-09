@@ -5,6 +5,8 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { PluginIcon } from "../../features/plugins/PluginIcon";
 import { PluginSettingRow } from "../../features/plugins/PluginSettingRow";
+import { PluginAudioOutputSettings } from "../../features/plugins/PluginAudioOutputSettings";
+import { AUDIO_SETTING_KEYS, hasAudioOutputSettings } from "../../features/plugins/audioOutputs";
 import { runPluginAction, setPluginSetting, type InstalledPlugin, type Localized, type PluginManifest } from "../../features/plugins/api";
 import { pluginFailureCode, pluginFailureDetail } from "../../features/plugins/errors";
 import { visiblePluginSettings } from "../../features/plugins/pluginSettings";
@@ -71,7 +73,9 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
   const home = plugin.category === page;
   // A plugin with its own island page offers its actions there.
   const actions = plugin.actionsCategory === page && !manifest.contributes.includes("panel") ? manifest.actions : [];
-  const settings = home ? visiblePluginSettings(manifest.settings, external.settings) : [];
+  const audioOutputs = home && hasAudioOutputSettings(plugin.id, manifest);
+  const settings = home ? visiblePluginSettings(manifest.settings, external.settings).filter((setting) =>
+    !audioOutputs || !AUDIO_SETTING_KEYS.some((key) => key === setting.key)) : [];
   // A group that would only repeat the version belongs to the plugin's main page.
   if (!home && actions.length === 0) return null;
   const status = live[plugin.id]?.status ?? "stopped";
@@ -90,6 +94,9 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
   const feedbackNode = (scope?: Feedback["scope"]) => feedback && (scope === undefined || feedback.scope === scope)
     ? <span className="plugins-settings__error" role={feedback.error ? "alert" : "status"}>{feedback.text}</span>
     : undefined;
+  // Wireless battery's speaker / headset bindings are a host control, not a manifest setting row.
+  const audioOutputsNode = audioOutputs && <PluginAudioOutputSettings plugin={external} active={external.enabled && live[plugin.id]?.status === "running"} disabled={busy}
+    onSave={(key, value) => { void perform(() => setPluginSetting(plugin.id, key, value), true, "settings"); }} />;
   const previews = live[plugin.id]?.settingsPreviews;
   const settingRow = (setting: PluginManifest["settings"][number], scope: string) => <PluginSettingRow
     key={`${plugin.id}/${setting.key}/${setting.type === "number" ? "number" : JSON.stringify(external.settings[setting.key])}`}
@@ -128,6 +135,7 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
       </SettingsGroup>;
     })}
     {actionRows.length > 0 && <SettingsGroup title={t.actions} footer={feedbackNode("actions")}>{actionRows}</SettingsGroup>}
+    {audioOutputsNode}
     {defaultView}
     {islandSlot}
     {taskControls}
@@ -137,6 +145,7 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
     <SettingsGroup anchor={plugin.id} title={name}
       icon={<PluginIcon id={plugin.id} size={16} panelIcon={manifest.panel?.icon} />} footer={feedbackNode()}>
       {settingsRows}
+      {audioOutputsNode}
       {actions.map((action) => actionRow(action, "actions"))}
       {home && <SettingsRow description={`${manifest.version} · ${t.status[status] ?? ""}`}
         title={<span className="plugin-group__permissions"><ShieldCheck size={14} aria-hidden="true" />{t.permissions}</span>}>

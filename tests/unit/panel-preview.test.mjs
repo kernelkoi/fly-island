@@ -5,7 +5,7 @@ import { panelPreviewPage, previewCollapsedWidth, previewTarget, shouldRestorePr
 import { appearancePreviewMode, featurePreviewMode } from "../../src/windows/settings/appearancePreview.ts";
 import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 
-const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true };
+const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true, peekRetractDelayMs: 500 };
 const idle = { hovering: false, interacted: false, blocked: false };
 const pageModes = { todoPanel: "todo", agentsPanel: "agents", batteryPanel: "battery", offWorkCountdownPanel: "offWorkCountdown", musicPanel: "music" };
 const modes = ["expanded", "collapsed", "tucked", "lyrics", "todoIcon", "collapsedMin", "collapsedMax", "centeredClock", "message", ...Object.keys(pageModes)];
@@ -65,8 +65,7 @@ test("feature appearance requests target their own content without duplicating l
     ["todoScrollSpeed", DEFAULT_SETTINGS.todoScrollSpeed + 1, "todoIcon"],
     ["agentVisibleRows", DEFAULT_SETTINGS.agentVisibleRows + 1, "agentsPanel"],
     ["musicPageStyle", "vinyl", "musicPanel"],
-    ["musicWaveColor", "#60A5FA", "musicWave"],
-    ["musicWaveformPlayingOnly", true, "collapsed"],
+    ["musicWaveformPlayingOnly", !DEFAULT_SETTINGS.musicWaveformPlayingOnly, "collapsed"],
     ["lyricMarquee", !DEFAULT_SETTINGS.lyricMarquee, "lyrics"],
     ["messageExpandMaxWidth", DEFAULT_SETTINGS.messageExpandMaxWidth + 20, "message"],
     ["collapsedLyricsWidth", 340, undefined],

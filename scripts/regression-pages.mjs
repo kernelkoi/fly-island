@@ -3,6 +3,14 @@ import { SCREENSHOT_SCALING_PAGES } from "./screenshot-scaling-cases.mjs";
 
 /** Each page with the query that starts its automated checks. */
 export const PAGES = [
+  "wireless-battery-alerts.html",
+  "wireless-battery-alerts.html?lang=en",
+  "wireless-battery-dashboard.html",
+  "wireless-battery-dashboard.html?lang=en&theme=light",
+  "wireless-battery-dashboard.html?lang=en&theme=light&narrow=1&viewportWidth=400&viewportHeight=700&dpr=1.5",
+  "wireless-battery-audio.html",
+  "wireless-battery-audio.html?lang=en&theme=light",
+  "wireless-battery-audio.html?lang=en&theme=light&viewportWidth=400&viewportHeight=700&dpr=1.5",
   ...SCREENSHOT_SCALING_PAGES,
   "screenshot-preview.html?dpr=2",
   "screenshot-preview.html?lang=en&dpr=1.25",
@@ -87,6 +95,7 @@ export const PAGES = [
   "island-tour.html?test=1&theme=light",
   "island-tour.html?test=1&clockWeather=1&notch=1&font=120&features=enabled",
   "island-tour.html?test=1&clockWeather=1&theme=light&features=enabled",
+  "island-tour.html?test=1&clockWeather=1&scale=0.85&font=120&features=enabled",
   "island-tour.html?test=1&bg=FFFFFF",
   "island-tour.html?test=1&material=liquidGlass",
   "island-tour.html?test=1&material=liquidGlass&shoulders=1&glassBackdrop=1",
@@ -109,6 +118,7 @@ export const PAGES = [
   "message-clear.html",
   "message-clear.html?lang=en",
   "message-preview-duration.html",
+  "unseen-message-tuck.html",
   "notice-reader.html",
   "notice-reader.html?scale=1.4&theme=light&lang=en",
   "lyric-clock.html",
@@ -116,7 +126,6 @@ export const PAGES = [
   "music-lyrics.html",
   "music-vinyl.html",
   "music-volume.html",
-  "music-sync.html",
   "notification-startup.html",
   "panel-preview.html",
   "release-features.html",

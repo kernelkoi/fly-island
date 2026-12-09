@@ -59,7 +59,7 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  */
 export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown" | "dida365";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history";
+export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast";
 /** A header dot of the expanded island: a built-in page, the messages entry, the shared plugin tasks page, or a plugin's own page. */
 export type HeaderPage = PageDot | "qq" | "plugins" | `plugin:${string}`;
 
@@ -225,9 +225,13 @@ export type IslandSettings = BatteryPreferences & {
   hoverCollapseDelayMs: number;
   minimizeAction: MinimizeAction;
   tuckedHoverAction: TuckedHoverAction;
-  // Keep the collapsed island visible during selected activities (idle timer B only).
+  // Keep the collapsed island visible during selected activities (idle timer B).
   keepVisibleWhileAgentRunning: boolean;
   keepVisibleWhileLyrics: boolean;
+  /** Also holds off browser auto-tuck, until a new message has been seen. */
+  keepVisibleWhileUnseenMessages: boolean;
+  /** Remind with the tucked line's opacity when a message has not been seen. */
+  breatheTuckedLineForUnseen: boolean;
   keepVisibleWhileTodoRunning: boolean;
   /**
    * Module switches. Off hides the module on the island and stops its background work;
@@ -235,7 +239,6 @@ export type IslandSettings = BatteryPreferences & {
    */
   todoEnabled: boolean;
   musicEnabled: boolean;
-  /** Hide the collapsed waveform while there is no available media session. */
   musicWaveformPlayingOnly: boolean;
   /** Optional custom hex color for the music waveform bars; "" follows the theme ink. */
   musicWaveColor: string;
@@ -266,12 +269,6 @@ export type IslandSettings = BatteryPreferences & {
   lyricsChinese: boolean;
   /** Fill word-timed lyrics as they are sung, in both island states. */
   lyricWordFill: boolean;
-  /** Optional custom hex color for lyrics text; "" follows the island text color. */
-  lyricTextColor: string;
-  /** Optional custom hex color for the filled/sung part of word-timed lyrics. */
-  lyricFilledColor: string;
-  /** Optional custom hex color for the unfilled/unsung part of word-timed lyrics. */
-  lyricUnfilledColor: string;
   /** Scroll collapsed lyric lines that overflow the lyric slot. */
   lyricMarquee: boolean;
   /** Show a translated second lyric line on the collapsed island when available. */

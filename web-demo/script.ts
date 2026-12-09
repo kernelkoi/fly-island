@@ -19,6 +19,7 @@ export const PAGE_BUTTONS: Record<IslandPage, string> = {
   agents: ".island__agent-button",
   battery: ".dot-button--battery",
   offWorkCountdown: ".dot-button--offWorkCountdown",
+  forecast: ".dot-button--forecast",
   history: ".dot-button--history",
   settings: ".island-settings-button",
 };
