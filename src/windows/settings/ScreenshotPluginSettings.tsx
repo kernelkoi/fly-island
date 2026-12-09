@@ -126,7 +126,7 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
           <ShortcutResetButton label={all.settings.shortcuts.reset(DEFAULT_SCREENSHOT_SETTINGS.shortcut)} isDefault={config.shortcut === DEFAULT_SCREENSHOT_SETTINGS.shortcut}
             disabled={busy || !config.shortcutEnabled} onReset={() => apply({ shortcut: DEFAULT_SCREENSHOT_SETTINGS.shortcut })} />
           <ShortcutRecordButton shortcut={config.shortcut} pressKeysLabel={all.translator.pressShortcut} disabled={busy || !config.shortcutEnabled}
-            toShortcut={buildShortcutFromEvent} onRecord={(shortcut) => apply({ shortcut })} onInterrupted={() => setError(all.settings.shortcuts.takenElsewhere)} />
+            toShortcut={(keys) => buildShortcutFromEvent(keys, { allowFunctionKey: true })} onRecord={(shortcut) => apply({ shortcut })} onInterrupted={() => setError(all.settings.shortcuts.takenElsewhere)} />
         </div>
       </div></div>
     </SettingsGroup>
@@ -148,7 +148,7 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
             <ShortcutResetButton label={r.noShortcut} isDefault={!config.recordingShortcut}
               disabled={busy} onReset={() => applyRecording(true, "")} />
             <ShortcutRecordButton shortcut={config.recordingShortcut} pressKeysLabel={all.translator.pressShortcut}
-              disabled={busy} toShortcut={buildShortcutFromEvent} onRecord={(key) => applyRecording(true, key)}
+              disabled={busy} toShortcut={(keys) => buildShortcutFromEvent(keys, { allowFunctionKey: true })} onRecord={(key) => applyRecording(true, key)}
               onInterrupted={() => setError(all.settings.shortcuts.takenElsewhere)} />
           </div>
         } />}

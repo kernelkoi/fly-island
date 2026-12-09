@@ -68,7 +68,13 @@ export function normalizeShortcutKeyLabel(key: string) {
   }
 }
 
-export function buildShortcutFromEvent(event: ShortcutKeyboardEvent) {
+/** F1–F24, the only keys a global shortcut may use without a modifier. */
+const FUNCTION_KEY = /^F(?:[1-9]|1[0-9]|2[0-4])$/;
+
+export function buildShortcutFromEvent(
+  event: ShortcutKeyboardEvent,
+  { allowFunctionKey = false }: { allowFunctionKey?: boolean } = {},
+) {
   if (MODIFIER_KEY_NAMES.has(event.key)) {
     return null;
   }
@@ -92,7 +98,7 @@ export function buildShortcutFromEvent(event: ShortcutKeyboardEvent) {
   }
 
   if (parts.length === 0) {
-    return null;
+    return allowFunctionKey ? functionKeyLabel(event) : null;
   }
 
   const key = shortcutKeyName(event);
@@ -102,6 +108,12 @@ export function buildShortcutFromEvent(event: ShortcutKeyboardEvent) {
 
   parts.push(normalizeShortcutKeyLabel(key));
   return parts.join("+");
+}
+
+function functionKeyLabel(event: ShortcutKeyboardEvent) {
+  const code = event.code ?? "";
+  const label = FUNCTION_KEY.test(code) ? code : normalizeShortcutKeyLabel(event.key).toUpperCase();
+  return FUNCTION_KEY.test(label) ? label : null;
 }
 
 export function normalizeClipboardShortcut(shortcut: string | undefined, fallback = DEFAULT_CLIPBOARD_SHORTCUT) {

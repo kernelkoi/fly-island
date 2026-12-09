@@ -88,7 +88,8 @@ export function ShortcutRecordButton({ shortcut, pressKeysLabel, disabled, toSho
         metaKey: event.metaKey || lastModifiers.metaKey,
       };
       // Shift alone is not enough for a release: it may be left over from typing.
-      if (!held.ctrlKey && !held.altKey && !held.metaKey) return;
+      // A function key may be recorded alone, so its swallowed press still counts.
+      if (!held.ctrlKey && !held.altKey && !held.metaKey && !/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(event.code)) return;
       const next = latest.current.toShortcut(withModifiers(event, held));
       if (next) finish(next);
     };

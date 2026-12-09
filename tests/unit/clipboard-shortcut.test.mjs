@@ -28,6 +28,15 @@ test("shortcuts are built from key events in a fixed modifier order", () => {
   assert.equal(buildShortcutFromEvent(key("Control", { ctrlKey: true })), null, "a lone modifier is not a shortcut");
 });
 
+test("function keys may be recorded alone, other keys may not", () => {
+  assert.equal(buildShortcutFromEvent({ ...key("F1"), code: "F1" }, { allowFunctionKey: true }), "F1");
+  assert.equal(buildShortcutFromEvent({ ...key("f9"), code: "F9" }, { allowFunctionKey: true }), "F9");
+  assert.equal(buildShortcutFromEvent({ ...key("F24"), code: "" }, { allowFunctionKey: true }), "F24");
+  assert.equal(buildShortcutFromEvent({ ...key("F1"), code: "F1" }), null, "other shortcuts still need a modifier");
+  assert.equal(buildShortcutFromEvent({ ...key("a"), code: "KeyA" }, { allowFunctionKey: true }), null, "a lone letter would swallow typing");
+  assert.equal(buildShortcutFromEvent({ ...key("F25"), code: "F25" }, { allowFunctionKey: true }), null);
+});
+
 test("shortcuts name the physical key, whatever Shift, the layout or an input method made of it", () => {
   assert.equal(buildShortcutFromEvent({ ...key("!", { ctrlKey: true, shiftKey: true }), code: "Digit1" }), "Ctrl+Shift+1");
   assert.equal(buildShortcutFromEvent({ ...key("Process", { ctrlKey: true, altKey: true }), code: "KeyT" }), "Ctrl+Alt+T");

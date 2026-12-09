@@ -150,7 +150,12 @@ pub(crate) fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> 
         }
     }
 
-    if !(has_ctrl || has_alt || has_shift || has_win) {
+    // A lone key would swallow that key everywhere, so only function keys may be
+    // registered without a modifier (the settings recorder offers F1–F24 alone).
+    let key_label = key_label?;
+    let key_code = key_code?;
+    let function_key = (0x70..=0x87).contains(&key_code);
+    if !(has_ctrl || has_alt || has_shift || has_win) && !function_key {
         return None;
     }
 
@@ -177,8 +182,7 @@ pub(crate) fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> 
         modifiers |= MOD_WIN.0;
     }
 
-    label_parts.push(key_label?);
-    let key_code = key_code?;
+    label_parts.push(key_label);
     if is_system_shortcut(modifiers, key_code) {
         return None;
     }
@@ -297,6 +301,18 @@ mod tests {
         }
         for shortcut in ["Ctrl+Tab", "Ctrl+Shift+Tab", "Alt+F5", "Ctrl+L", "Alt+L"] {
             assert!(parse_shortcut_binding(shortcut).is_some(), "{shortcut} is an ordinary shortcut");
+        }
+    }
+
+    #[test]
+    fn only_function_keys_register_without_a_modifier() {
+        let binding = parse_shortcut_binding("F1").expect("a lone function key is valid");
+        assert_eq!(binding.label, "F1");
+        assert_eq!(binding.modifiers, 0);
+        assert_eq!(binding.key_code, 0x70);
+        assert_eq!(parse_shortcut_binding("F24").map(|binding| binding.key_code), Some(0x87));
+        for shortcut in ["A", "1", "Space", "Esc", "F25"] {
+            assert!(parse_shortcut_binding(shortcut).is_none(), "{shortcut} needs a modifier");
         }
     }
 
