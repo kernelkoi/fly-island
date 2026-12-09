@@ -97,9 +97,10 @@ const settle = async () => {
 const slot = () => document.querySelector<HTMLElement>(".dida365-slot");
 const slotText = () => slot()?.querySelector("span")?.textContent ?? "";
 const bar = () => document.querySelector<HTMLElement>(".island__collapsed")!;
-const barOrder = () => [...bar().children]
-  .filter((node) => (node as HTMLElement).dataset.collapsedPresence !== "leaving")
-  .map((node) => (node.classList.contains("island__status-slot") ? node.firstElementChild : node)?.classList[0]).join();
+// The bar's children are the clock-side lanes; the slots sit inside them.
+const barOrder = () => [...bar().querySelectorAll<HTMLElement>(".island__status-slot")]
+  .filter((node) => node.dataset.collapsedPresence !== "leaving")
+  .map((node) => node.firstElementChild?.classList[0]).join();
 
 try {
   await act(async () => root.render(
@@ -205,9 +206,14 @@ try {
   document.documentElement.dataset.theme = "light";
   await act(async () => buttons[0].click());
   const menu = settings.querySelector<HTMLElement>(".plugin-default-view-filters__choices")!;
-  const firstBox = menu.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-  await act(async () => firstBox.click());
-  const pickedLabel = firstBox.closest("label")!;
+  const dateBoxes = [...menu.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+  check(dateBoxes.length === 5 && dateBoxes[0].checked
+    && dateBoxes[0].closest("label")?.textContent === "不限日期", "日期筛选含默认选中的「不限日期」");
+  await act(async () => dateBoxes[1].click());
+  const pickedBox = [...menu.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')][1];
+  check(pickedBox.checked && !menu.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked,
+    "选择具体日期窗口后取消「不限日期」");
+  const pickedLabel = pickedBox.closest("label")!;
   const checkMark = pickedLabel.querySelector<HTMLElement>(".plugin-default-view-filters__check");
   check(getComputedStyle(menu).backgroundColor === "rgb(255, 255, 255)", "浅色主题下展开选项使用浅色菜单底色");
   check(getComputedStyle(buttons[0]).color === "rgb(26, 26, 32)", "浅色主题下筛选入口使用深色文字");

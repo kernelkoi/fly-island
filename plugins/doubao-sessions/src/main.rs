@@ -640,6 +640,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
             status,
             entry.changed,
             Some(&format!("focus:{}", entry.id)),
+            None,
         ));
     }
     sessions.sort_by_key(|item| std::cmp::Reverse(item["updatedAt"].as_i64().unwrap_or(0)));

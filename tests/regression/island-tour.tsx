@@ -256,9 +256,9 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     };
     await drag(".dot-button--todo", ".dot-button--clipboard");
     const savedOrder = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageOrder as string[] | undefined;
-    const visibleOrder = `music,clipboard,todo,shelf,translation,qq${query.has("clockWeather") ? ",forecast" : ""}`;
-    check(dotOrder().join() === visibleOrder && savedOrder?.join() === "music,clipboard,todo,shelf,translation,qq,battery,offWorkCountdown,forecast,history" && island().className === pageBefore,
-      `拖动页面圆点可以调整顺序并保存，拖完不切页（${dotOrder().join()}）`);
+    // forecast follows the page dots; qq is not a dot and stays after them.
+    const visibleOrder = `music,clipboard,todo,shelf,translation${query.has("clockWeather") ? ",forecast" : ""},qq`;
+    check(dotOrder().join() === visibleOrder && savedOrder?.join() === (query.has("clockWeather") ? "music,clipboard,todo,shelf,translation,forecast,qq,battery,offWorkCountdown,history" : "music,clipboard,todo,shelf,translation,qq,battery,offWorkCountdown,history,forecast") && island().className === pageBefore, `拖动页面圆点可以调整顺序并保存，拖完不切页（${dotOrder().join()}）`);
     await drag(".dot-button--todo", ".dot-button--music");
     check(dotOrder()[0] === "todo", "圆点可以拖回原来的位置");
     // Translation is one of the page capsules on the left; the header's old button is gone.
