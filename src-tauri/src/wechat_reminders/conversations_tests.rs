@@ -112,6 +112,38 @@ fn ignores_own_replies_muted_chats_and_repeated_flashes() {
 }
 
 #[test]
+fn english_mute_label_keeps_a_chat_quiet() {
+    let chat = |summary: &str| {
+        [row(
+            "g",
+            &format!("Book club\n{summary}\n10:30\nMute Notifications"),
+        )]
+    };
+    let before = chat("[3条]\nAnn: hello");
+    let after = chat("[4条]\nAnn: ordinary");
+    assert!(before[0].muted);
+    assert!(new_previews(&before, &after, ReadTrigger::Poll, 20).is_empty());
+    assert_eq!(
+        conversation_changes(&before, &after),
+        ConversationChanges::SuppressedOnly
+    );
+}
+
+#[test]
+fn english_pinned_label_is_recognized() {
+    assert!(row("p", "Mom\nHi\n10:30\nPinned to top").pinned);
+}
+
+#[test]
+fn english_weekday_is_a_time_label() {
+    let dm = row("1", "Alex\nHello\nMonday");
+    assert_eq!(
+        (dm.preview.body.as_str(), dm.time.as_str()),
+        ("Hello", "Monday")
+    );
+}
+
+#[test]
 fn a_stale_mention_does_not_let_later_muted_messages_through() {
     let group = |summary: &str| {
         [row(

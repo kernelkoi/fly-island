@@ -41,13 +41,21 @@ impl Conversation {
     }
 }
 
-const MUTED: &[&str] = &["消息免打扰", "免打扰", "静音", "Muted", "Do Not Disturb"];
+const MUTED: &[&str] = &[
+    "消息免打扰",
+    "免打扰",
+    "静音",
+    "Muted",
+    "Mute Notifications",
+    "Muted Notifications",
+    "Do Not Disturb",
+];
 /// Only muted chats can be folded. The folder's own row carries no muted label, so it counts as
 /// muted here, whether its name heads the row or appears as one of its labels.
 const FOLDED: &[&str] = &["折叠的聊天", "折叠的群聊", "Folded Chats", "Folded chats"];
 /// WeChat's internal name for the folder, which may appear in its row's automation id.
 const FOLDED_KEY: &str = "foldgroup";
-const PINNED: &[&str] = &["已置顶", "置顶聊天", "Pinned"];
+const PINNED: &[&str] = &["已置顶", "置顶聊天", "Pinned", "Pinned to top"];
 /// Stable automation ids used by WeChat's official-account and notification rows.
 const OFFICIAL_KEYS: &[&str] = &[
     "brandsessionholder",
@@ -255,6 +263,14 @@ fn is_time_label(line: &str) -> bool {
                 "Fri",
                 "Sat",
                 "Sun",
+                // WeChat writes full weekday names in its English UI.
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday",
             ]
             .contains(&part)
             || part
