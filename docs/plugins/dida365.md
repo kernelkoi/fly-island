@@ -805,7 +805,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 
 判据：R01–R41 的手工步骤全过 + 自动项全绿，才算一次「需求完整交付」；只过自动项不算。
 
-注意：release 构建把前端资源**编译时嵌入** `fly-island.exe`，改完前端只跑 `pnpm build` 不会进到已安装的岛里，手工验收前必须重跑 `pnpm tauri build --no-bundle`（或改用 `pnpm tauri dev`）。插件同理——`plugins/dida365/dida365.exe` 要重新编译（`cargo build --release --manifest-path plugins/dida365/Cargo.toml`）并覆盖到开发目录，且宿主会立刻用旧镜像重启，替换前得先结束运行中的插件进程。**跳过这一步的最常见症状是快添丢失「无日期」、回落默认今天**：三方握手里插件一侧停在旧版，见 R40 的说明（2026-12-10 用户要求写明）。
+注意：release 构建把前端资源**编译时嵌入** `fly-island.exe`，改完前端只跑 `pnpm build` 不会进到已安装的岛里，手工验收前必须重跑 `pnpm tauri build --no-bundle`（或改用 `pnpm tauri dev`）。插件同理——`plugins/dida365/dida365.exe` 要重新编译（`cargo build --release --manifest-path plugins/dida365/Cargo.toml`）并覆盖到开发目录，且宿主会立刻用旧镜像重启，替换前得先结束运行中的插件进程。**产物在 `plugins/target/release/dida365.exe`**：`plugins/` 是独立 workspace，全部插件共用这一个 target 目录；`plugins/dida365/target/` 里的 exe 是目录重组前的残留，从那里拷等于把旧版装回去（2026-12-10 的事故正是拷了那份 12-01 的旧产物，覆盖前可先 `grep -a composerUndated` 之类确认特征字符串在文件里）。**跳过这一步的最常见症状是快添丢失「无日期」、回落默认今天**：三方握手里插件一侧停在旧版，见 R40 的说明（2026-12-10 用户要求写明）。
 
 ---
 
