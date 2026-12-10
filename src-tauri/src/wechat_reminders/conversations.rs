@@ -341,9 +341,18 @@ pub(super) fn new_previews(
         .collect()
 }
 
-/// True when only muted chats that did not mention the user or official-account rows changed. A
-/// flash that only these suppressed rows explain is not worth a plain "new reminder".
-pub(super) fn only_muted_changed(before: &[Conversation], after: &[Conversation]) -> bool {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum ConversationChanges {
+    Unchanged,
+    SuppressedOnly,
+    Other,
+}
+
+/// Distinguish a flash explained by suppressed rows from a flash with no visible change.
+pub(super) fn conversation_changes(
+    before: &[Conversation],
+    after: &[Conversation],
+) -> ConversationChanges {
     let previous: HashMap<_, _> = before
         .iter()
         .map(|row| (row.preview.key.as_str(), row))
@@ -361,10 +370,14 @@ pub(super) fn only_muted_changed(before: &[Conversation], after: &[Conversation]
         if row.official_account || (row.muted && !row.mentions_me) {
             muted_changed = true;
         } else {
-            return false;
+            return ConversationChanges::Other;
         }
     }
-    muted_changed
+    if muted_changed {
+        ConversationChanges::SuppressedOnly
+    } else {
+        ConversationChanges::Unchanged
+    }
 }
 
 #[cfg(test)]

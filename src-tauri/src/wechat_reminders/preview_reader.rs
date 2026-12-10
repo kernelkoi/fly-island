@@ -10,7 +10,7 @@ use crate::win32::{caption_close::CaptionCloseHook, process::window_process_id, 
 
 use super::{
     accessibility::{self, AccessibilityFlag},
-    conversations::{self, ChatPreview, Conversation, ReadTrigger},
+    conversations::{self, ChatPreview, Conversation, ConversationChanges, ReadTrigger},
     source::{executable_for_process, existing_wechat_windows, preferred_window},
     PreviewStatus, ProcessIdentity, MAX_PREVIEWS,
 };
@@ -25,7 +25,7 @@ const ACTIVATE_RETRY: Duration = Duration::from_secs(15);
 const SETTLE: Duration = Duration::from_millis(400);
 const RETRY: Duration = Duration::from_millis(650);
 const READ_ATTEMPTS: u8 = 3;
-const SELECTED_CHANGE_WINDOW: Duration = Duration::from_secs(5);
+const RECENT_CHANGE_WINDOW: Duration = Duration::from_secs(5);
 
 pub(super) enum ReadOutcome {
     Plain,
@@ -46,6 +46,7 @@ struct FlashRead {
 struct ReadSchedule {
     baseline: Option<Vec<Conversation>>,
     pending_selected: Option<(Instant, ChatPreview)>,
+    pending_suppressed: Option<Instant>,
     flash: Option<FlashRead>,
     next_poll: Instant,
     foreground: bool,
@@ -57,6 +58,7 @@ impl ReadSchedule {
         Self {
             baseline: None,
             pending_selected: None,
+            pending_suppressed: None,
             flash: None,
             next_poll: now,
             foreground: false,
@@ -78,6 +80,7 @@ impl ReadSchedule {
         if foreground && !self.foreground {
             self.flash = None;
             self.pending_selected = None;
+            self.pending_suppressed = None;
             self.visited_since_baseline = true;
         }
         self.foreground = foreground;
@@ -100,7 +103,7 @@ impl ReadSchedule {
         now: Instant,
     ) -> Option<Vec<ChatPreview>> {
         let mut previews = Vec::new();
-        let mut muted_only = false;
+        let mut changes = None;
         if let Some((before, after)) = self
             .baseline
             .as_deref()
@@ -109,7 +112,7 @@ impl ReadSchedule {
         {
             previews = conversations::new_previews(before, after, trigger, MAX_PREVIEWS);
             let pending = self.pending_selected.take().filter(|(at, preview)| {
-                now.duration_since(*at) <= SELECTED_CHANGE_WINDOW
+                now.duration_since(*at) <= RECENT_CHANGE_WINDOW
                     && after
                         .iter()
                         .any(|row| row.matches_selected_preview(preview))
@@ -133,13 +136,25 @@ impl ReadSchedule {
                 }
                 _ => {}
             }
-            muted_only = previews.is_empty()
-                && matches!(trigger, ReadTrigger::Flash { .. })
-                && conversations::only_muted_changed(before, after);
+            changes = Some(conversations::conversation_changes(before, after));
         }
-        if muted_only {
-            // The flash came from a muted chat: no plain reminder for it.
+        match changes {
+            // A poll can rebase the list before the corresponding taskbar flash arrives.
+            Some(ConversationChanges::SuppressedOnly) if matches!(trigger, ReadTrigger::Poll) => {
+                self.pending_suppressed = Some(now);
+            }
+            Some(ConversationChanges::Other) => self.pending_suppressed = None,
+            _ => {}
+        }
+        if !previews.is_empty() {
+            self.pending_suppressed = None;
+        }
+        if matches!(trigger, ReadTrigger::Flash { .. })
+            && previews.is_empty()
+            && changes == Some(ConversationChanges::SuppressedOnly)
+        {
             self.flash = None;
+            self.pending_suppressed = None;
         }
         if let Some(flash) = self.flash.as_mut() {
             if previews.is_empty() && self.baseline.is_some() && flash.remaining > 1 {
@@ -149,6 +164,13 @@ impl ReadSchedule {
             }
         }
         let flashing = self.flash.take().is_some();
+        // Give a concurrent normal message all read attempts before suppressing the fallback.
+        let suppressed = flashing
+            && self
+                .pending_suppressed
+                .take()
+                .is_some_and(|at| now.duration_since(at) <= RECENT_CHANGE_WINDOW)
+            && changes == Some(ConversationChanges::Unchanged);
         self.next_poll = now
             + if rows.is_some() {
                 BACKGROUND_POLL
@@ -160,13 +182,14 @@ impl ReadSchedule {
             self.baseline = Some(rows);
             self.visited_since_baseline = self.foreground;
         }
-        (flashing || !previews.is_empty()).then_some(previews)
+        ((flashing && !suppressed) || !previews.is_empty()).then_some(previews)
     }
 
     fn plain_if_due(&mut self, now: Instant) -> Option<ReadOutcome> {
         if self.flash.as_ref().is_some_and(|flash| flash.due <= now) {
             self.flash = None;
             self.pending_selected = None;
+            self.pending_suppressed = None;
             return Some(ReadOutcome::Plain);
         }
         None
@@ -291,6 +314,7 @@ impl PreviewReader {
         }
         self.schedule.baseline = None;
         self.schedule.pending_selected = None;
+        self.schedule.pending_suppressed = None;
         self.schedule.next_poll = now;
     }
 
@@ -424,6 +448,10 @@ impl Drop for PreviewReader {
 }
 
 #[cfg(test)]
+#[path = "preview_reader_poll_tests.rs"]
+mod poll_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::win32::uia_list::ListRow;
@@ -473,7 +501,7 @@ mod tests {
                 schedule.focus(false, updated + SETTLE);
                 updated + SETTLE
             } else {
-                updated + SELECTED_CHANGE_WINDOW
+                updated + RECENT_CHANGE_WINDOW
             };
             schedule.attention(flash);
             let due = flash + SETTLE;

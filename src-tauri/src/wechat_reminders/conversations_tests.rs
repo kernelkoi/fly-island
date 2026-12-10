@@ -79,7 +79,10 @@ fn an_official_only_change_is_explained_like_a_muted_change() {
             &format!("{contact}\n[2条]\n新通知\n12:01"),
         )];
         assert!(new_previews(&before, &after, ReadTrigger::Poll, 20).is_empty());
-        assert!(only_muted_changed(&before, &after));
+        assert_eq!(
+            conversation_changes(&before, &after),
+            ConversationChanges::SuppressedOnly
+        );
     }
 }
 
@@ -119,12 +122,21 @@ fn muted_chats_pass_only_a_mention_of_me_and_explain_their_own_flashes() {
     let before = rows("上午好", "张三: 早");
     let everyone = rows("上午好", "[@所有人] 群主: 通知");
     assert!(new_previews(&before, &everyone, ReadTrigger::Poll, 20).is_empty());
-    assert!(only_muted_changed(&before, &everyone));
+    assert_eq!(
+        conversation_changes(&before, &everyone),
+        ConversationChanges::SuppressedOnly
+    );
     let me = rows("上午好", "[有人@我] 李四: 看下");
     assert_eq!(new_previews(&everyone, &me, ReadTrigger::Poll, 20).len(), 1);
-    assert!(!only_muted_changed(&everyone, &me));
-    assert!(!only_muted_changed(&everyone, &rows("[1条]\n在吗", "王五: 好")));
-    assert!(!only_muted_changed(&before, &before));
+    assert_eq!(conversation_changes(&everyone, &me), ConversationChanges::Other);
+    assert_eq!(
+        conversation_changes(&everyone, &rows("[1条]\n在吗", "王五: 好")),
+        ConversationChanges::Other
+    );
+    assert_eq!(
+        conversation_changes(&before, &before),
+        ConversationChanges::Unchanged
+    );
 }
 
 #[test]
@@ -199,7 +211,10 @@ fn the_folded_chats_row_stays_quiet_like_a_muted_chat() {
             allow_selected: true,
         };
         assert!(new_previews(&before, &after, flash, 20).is_empty());
-        assert!(only_muted_changed(&before, &after));
+        assert_eq!(
+            conversation_changes(&before, &after),
+            ConversationChanges::SuppressedOnly
+        );
         let me = rows("[4条]", "[有人@我] 大群: 王五: 看下");
         assert_eq!(new_previews(&after, &me, ReadTrigger::Poll, 20).len(), 1);
     }
