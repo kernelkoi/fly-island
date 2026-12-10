@@ -206,7 +206,7 @@ fn main() {
 | `run_manual_publish(interval,poll,action)` | 生命周期同 run；poll 返回 Result<(), String>，插件自行在状态锁内调用 publish，SDK 不再额外发布旧快照。适合后台读取器；不增加硬件轮询频率 / Same lifecycle; poll returns Result<(), String> and publishes under the adapter's state lock, without an additional SDK snapshot. For asynchronous readers; does not increase hardware polling. |
 | `empty()` / `now()` | 空三数组 / Unix 毫秒 / Empty three arrays / Unix milliseconds |
 | `quota(id,label,percent,balance,reset)` | secondary 为 null、updatedAt 为 now，percent 夹到 0–100 / Null secondary, current updatedAt, clamped percentage |
-| `session(id,title,cwd,status,updated,action)` | 使用传入真实时间 / Uses supplied real timestamp |
+| `session(id,title,cwd,status,updated,action,detail)` | 使用传入真实时间；`detail` 是可选的第二行说明 / Uses supplied real timestamp; `detail` is an optional second line |
 | `notification(id,source_id,app_name,icon,title,body,action)` | 每次取 now；重发须缓存对象或设置原时间 / Takes now each call; cache the object or restore original time on republish |
 | `publish(data)` | 握手前不输出；去重、限制条数/文本/总大小，会话按时间排序；不代替宿主校验 / Silent before handshake; deduplicates/bounds output and sorts sessions by time; not a substitute for validation |
 | `send(value)` | 序列化单行、flush，不自动校验边界 / Serializes and flushes a line without automatic bounds checks |
@@ -214,7 +214,7 @@ fn main() {
 | `file_timestamp(path)` / `timestamp_or_file(value,path)` | 文件修改时间；缺失时间回退文件时间，小的秒值转毫秒 / File mtime; fallback for missing times, small second values convert to milliseconds |
 | `credentials::load/save` | 共享宿主凭据命名空间，见[安全规范](specification.md) / Shares host credential namespace; see security specification |
 
-SDK 还提供 SHA-256、AES-GCM、DPAPI、Chromium v10 辅助函数，签名见源码；不授予额外权限。poll Err 会输出通用诊断并 publish 空快照，action 后立即再 poll；需要仍有效缓存时由插件显式返回。不要依赖自动截断满足资源审核或伪称完整历史。
+SDK 还提供 SHA-256、AES-GCM、DPAPI、Chromium v10 辅助函数，签名见源码；不授予额外权限。poll Err 会输出通用诊断并重发最近一次成功快照（带 `stale`）；从未成功发布过时发空快照。`run` 在 action 后立即再 poll，`run_with_action_refresh` / `run_with_background_refresh` 由插件的 refresh 回调决定下一轮排期。不要依赖自动截断满足资源审核或伪称完整历史。
 
 The SDK also has SHA-256, AES-GCM, DPAPI and Chromium v10 helpers; see source for signatures. They grant no additional permissions. A poll error produces a generic diagnostic and empty snapshot; an action schedules an immediate poll. Return still-valid cache explicitly when needed. Automatic truncation does not replace bounded collection or justify claims of complete history.
 
