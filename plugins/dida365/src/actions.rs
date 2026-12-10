@@ -229,11 +229,13 @@ pub(crate) fn parse_save_action(action_id: &str) -> Option<(&str, &str, Option<&
     if project_id.is_empty() || task_id.is_empty() || project_id.len() > 4096 || task_id.len() > 4096 {
         return None;
     }
-    let body = body.trim();
+    let trimmed = body.trim();
     if body.chars().count() > BODY_MAX_CHARS {
         return None;
     }
-    let body = (!body.is_empty()).then_some(body);
+    // Only emptiness is decided on the trimmed text: the provider stores the body verbatim, so
+    // leading blank lines and trailing spaces survive a save like any other character.
+    let body = (!trimmed.is_empty()).then_some(body);
     Some((project_id, task_id, body))
 }
 
@@ -631,6 +633,14 @@ pub(crate) fn handle(
         return Err("Invalid TickTick delete action".to_owned());
     }
     if let Some((project_id, task_id, target)) = parse_move_action(action_id) {
+        // The page only offers sensible targets; a stale or forged action still has to fail
+        // instead of moving the task to an unknown list or onto itself.
+        if target == project_id {
+            return Err("TickTick task is already in that list".to_owned());
+        }
+        if target != "inbox" && !state.lists.iter().any(|list| list.id == target) {
+            return Err("TickTick target list not found".to_owned());
+        }
         move_task(api, project_id, task_id, target)?;
         // The row moves in memory too: its key and list change now, so the page shows the
         // destination without waiting for the next poll of both lists.

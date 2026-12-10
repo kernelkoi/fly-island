@@ -122,11 +122,13 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
             .collect()
     });
     // A row the user reopened or deleted here can stay in the provider's completed list for a
-    // moment. Drop the memory entry only once the provider stops naming it, so it cannot come
-    // back through the completed list in between. Without an answer nothing can re-add the row,
-    // so the whole set goes.
+    // moment. Keep the guard while the provider still names it, or while the reopened row is
+    // still open in memory: the provider may drop it from the completed list a round before its
+    // open list (and the single-task answer) catch up. Without an answer nothing can re-add the
+    // row, so the whole set goes.
+    let still_open = &state.last_open;
     match &completed_keys {
-        Some(keys) => state.ignored_done.retain(|key| keys.contains(key)),
+        Some(keys) => state.ignored_done.retain(|key| keys.contains(key) || still_open.contains_key(key)),
         None => state.ignored_done.clear(),
     }
     // A row that vanished from the open list either completed or was deleted, and only the
@@ -177,10 +179,14 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
             }
         };
         match verified_task(&task, today) {
-            Verified::Completed(completed_at) => state.done.push(DoneEntry::from_task(known, completed_at)),
+            // A row the user reopened or deleted here must not come back through an answer the
+            // provider has not caught up with; wait it out like a row it still calls open.
+            Verified::Completed(completed_at) if !state.ignored_done.contains(key) => {
+                state.done.push(DoneEntry::from_task(known, completed_at))
+            }
             // The list hid the row but the provider still calls it open: the two may simply be
             // catching up. Retry a few rounds before forgetting it, so a completion is not lost.
-            Verified::StillOpen => {
+            Verified::Completed(_) | Verified::StillOpen => {
                 if parse_epoch_millis(&task["modifiedTime"]).is_some_and(|at| at != known.modified_at) {
                     state.detail.remove(key);
                 }

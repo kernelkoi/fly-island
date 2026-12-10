@@ -383,7 +383,7 @@
 - **授权**：`sync` 是 manifest 声明的动作（同 `test` 的授权方式，service.rs 的 `p.manifest.actions` 白名单），不依赖行级 `actionPrefixes`。
 - **边界**：未配置（`configured === false`）的插件块不显示按钮；插件不在 `running` 状态时按钮禁用；同步失败时快照由 SDK 按轮询失败规则重发 `stale`，行保持不变；同步动作本身走宿主 16 秒通用 action 超时，插件立即回执。消失任务的单轮复核最多 12 秒，剩余行留到下一轮，避免一次手动同步长期占用插件进程。
 - **验收**：在滴答客户端改一条任务标题 → 点同步 → ≤3 秒页面更新；点同步期间按钮禁用、图标旋转；未配置插件块无按钮；清空 token 后点同步 → 快照保留（stale 提示路径兜底）。
-- **落点**：`plugins/dida365/fly-island-plugin.json` 声明 `sync`，`actions.rs` 执行一轮 `poll_ticktick`，`main.rs` 将下一轮定时刷新排到一个间隔之后。搜索和详情读取不改变原刷新计划。同步按钮及等待状态位于 `src/features/plugins/PluginTasksToolbar.tsx`，由 `tests/regression/plugin-tasks.tsx` 覆盖。
+- **落点**：`plugins/dida365/fly-island-plugin.json` 声明 `sync`，`actions.rs` 执行一轮 `poll_ticktick`，`main.rs` 在后台线程独立执行它、不改变原有的定时刷新计划；已有轮询或同步正在运行时直接跳过，不排队第二轮全量拉取。搜索和详情读取不改变原刷新计划。同步按钮及等待状态位于 `src/features/plugins/PluginTasksToolbar.tsx`，由 `tests/regression/plugin-tasks.tsx` 覆盖。
 
 ### R33 日历视图也可打开详情框（2026-12-01）
 

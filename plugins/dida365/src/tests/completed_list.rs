@@ -69,6 +69,28 @@ fn a_reopened_row_is_not_put_back_by_the_completed_list() {
 }
 
 #[test]
+fn a_reopened_row_is_not_brought_back_by_the_single_task_lookup() {
+    // The provider's batch list has already dropped the row, yet the single-task lookup still
+    // calls it completed. It must wait for the provider to catch up, not re-enter the group.
+    let row = completed_row("p1", "t9", "刚撤销的", now_millis());
+    let task: &'static str = Box::leak(row.into_boxed_str());
+    let server = Server::new(move |request| Some(match request {
+        "GET /project" => ("200 OK", r#"[{"id":"p1","name":"计划","kind":"TASK"}]"#),
+        "GET /project/p1/data" | "GET /project/inbox/data" => ("200 OK", r#"{"tasks":[]}"#),
+        "POST /task/completed" => ("200 OK", "[]"),
+        "GET /project/p1/task/t9" => ("200 OK", task),
+        _ => ("404 Not Found", ""),
+    }));
+    let mut state = PluginState::default();
+    state.last_open.insert("p1:t9".into(), open_task("t9", "刚撤销的", None, now_millis()));
+    state.published.insert("p1:t9".into());
+    state.ignored_done.insert("p1:t9".into());
+    poll::poll_ticktick(&server.api(), &mut state).unwrap();
+    assert!(state.done.is_empty(), "a reopened row must not re-enter the done group");
+    assert!(state.last_open.contains_key("p1:t9"), "the row waits for the provider instead of vanishing");
+}
+
+#[test]
 fn a_completion_the_provider_has_not_listed_yet_keeps_its_row() {
     let server = Server::new(|request| Some(match request {
         "GET /project" => ("200 OK", r#"[{"id":"p1","name":"计划","kind":"TASK"}]"#),

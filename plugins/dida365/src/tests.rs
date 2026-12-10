@@ -5,7 +5,7 @@ use crate::actions::{detail_payload, parse_create_action, parse_delete_action, p
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_local_due_datetime,
-    parse_priority, task_bucket_at, DoneEntry, PluginState, TaskEntry,
+    parse_priority, task_bucket_at, DoneEntry, PluginState, ProjectList, TaskEntry,
 };
 use crate::poll::{verified_task, Verified};
 use crate::sessions::{append_done, build_sessions, done_row, snapshot_from_memory, ROW_CAP};
@@ -437,6 +437,8 @@ fn save_actions_carry_the_whole_body_and_an_empty_one_clears_it() {
     assert_eq!(parse_save_action("save.p1.t9.第一段.第二段"), Some(("p1", "t9", Some("第一段.第二段"))));
     assert_eq!(parse_save_action("save.p1.t9.写完.save:x.fetch"), Some(("p1", "t9", Some("写完.save:x.fetch"))));
     assert_eq!(parse_save_action("save.p1.t9.抓一条大的\n晾起来"), Some(("p1", "t9", Some("抓一条大的\n晾起来"))));
+    // Only emptiness ignores the edges; a body with content keeps its blank lines and spaces.
+    assert_eq!(parse_save_action("save.p1.t9.\n  第一段  \n"), Some(("p1", "t9", Some("\n  第一段  \n"))));
     // An empty (or blank) body clears the provider's text.
     assert_eq!(parse_save_action("save.p1.t9."), Some(("p1", "t9", None)));
     assert_eq!(parse_save_action("save.p1.t9.   "), Some(("p1", "t9", None)));
@@ -446,6 +448,49 @@ fn save_actions_carry_the_whole_body_and_an_empty_one_clears_it() {
     for bad in ["save.p1", "save.p1.t9", "detail.p1.t9.fetch", "save..t9.x"] {
         assert_eq!(parse_save_action(bad), None, "{bad}");
     }
+}
+
+#[test]
+fn a_move_target_must_be_a_known_list_and_a_different_one() {
+    let server = Server::new(|_| Some(("204 No Content", "")));
+    let state = Mutex::new(PluginState::default());
+    {
+        let mut state = state.lock().unwrap_or_else(|error| error.into_inner());
+        state.lists = vec![
+            ProjectList { id: "p1".into(), name: "计划".into() },
+            ProjectList { id: "p2".into(), name: "工作".into() },
+        ];
+    }
+    for action in ["move.p1.t1.p9", "move.p1.t1.p1"] {
+        let (result, _) = run_action(action, &server, &state);
+        assert!(result.is_err(), "{action}");
+    }
+    assert!(server.requests().is_empty(), "a rejected move must not reach the provider");
+    for action in ["move.p1.t1.p2", "move.p1.t1.inbox"] {
+        let (result, _) = run_action(action, &server, &state);
+        assert_eq!(result, Ok(json!(true)), "{action}");
+    }
+}
+
+#[test]
+fn only_an_action_that_could_not_publish_forces_an_immediate_poll() {
+    use crate::next_refresh;
+    use fly_island_plugin_sdk::ActionRefresh;
+    let ok = Ok(json!(true));
+    // A write that republished its row from memory does not need a full pull.
+    assert!(matches!(next_refresh("complete.p1.t1", true, &ok), ActionRefresh::KeepScheduled));
+    // A write that had no row to show still falls back to one.
+    assert!(matches!(next_refresh("complete.p1.t1", false, &ok), ActionRefresh::Now));
+    // Reads and the background sync never change the plan.
+    for id in ["sync", "test", "search.牛奶", "detail.p1.t1.fetch"] {
+        assert!(matches!(next_refresh(id, true, &ok), ActionRefresh::KeepScheduled), "{id}");
+    }
+    // A failed write leaves the next scheduled poll as it was; an unconfirmed one asks for a pull
+    // so the page can find out what the provider actually stored.
+    let failed = Err("TickTick API token is missing".to_owned());
+    assert!(matches!(next_refresh("complete.p1.t1", false, &failed), ActionRefresh::KeepScheduled));
+    let unconfirmed = Err("plugin_action_unconfirmed".to_owned());
+    assert!(matches!(next_refresh("complete.p1.t1", false, &unconfirmed), ActionRefresh::Now));
 }
 
 #[test]
