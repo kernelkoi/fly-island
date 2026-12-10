@@ -430,6 +430,7 @@
 - **边界**：无日期任务不排序到逾期组（rank 2，见 4.2）、不进日历（见 4.4），与滴答里无日期任务的表现一致；关闭快添日期选择（R38）时没有可选日期，仍按无日期提交。
 - **验收**：见第 7.2 第 43 步；浏览器自动检查在 `pluginTaskControlChecks.ts`（无日期默认、选今天后带日期、成功后复位）与 `plugin-tasks.tsx` / `pluginListChecks.ts`（`create.none` 断言、旧插件回落今天）。
 - **落点**：`src/features/plugins/PluginQuickAdd.tsx`（`undated` / `UNDATED`）、`src/features/todos/TodoDatePicker.tsx`（`nullLabel` / `exactDate`）、`src-tauri/src/plugin_host/protocol.rs`（`composerUndated`）、`plugins/dida365/src/actions.rs` / `api.rs` / `sessions.rs`、`src/i18n/sections/plugins.ts`（`noDate`）。
+- **为什么每次只重建岛之后「无日期」会消失（2026-12-10 用户要求写明）**：这个功能是三方握手——宿主在初始化设置里注入 `_host-task-actions-v3`，插件看到它才在快照里回 `composerUndated: true`，前端看到这个字段才显示「无日期」。插件是独立编译的二进制（`plugins/dida365/dida365.exe`），只重跑 `pnpm tauri build --no-bundle` **不会**更新它；宿主每次启动都会用开发目录里的旧 exe 拉起插件，旧插件不发 `composerUndated`，前端就按旧契约回落「默认今天」并隐藏「无日期」选项。这是有意的兼容行为（见上文「协议」），不是功能被删：插件 exe 重新编译覆盖后，下一轮快照带回字段，功能原样恢复。所以每次重建岛之后，验收前先按第 7.1 的注意事项把插件 exe 一并重编覆盖。
 
 ### R41 行操作收敛进 ⋯ 菜单（2026-12-08）
 
@@ -804,7 +805,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 
 判据：R01–R41 的手工步骤全过 + 自动项全绿，才算一次「需求完整交付」；只过自动项不算。
 
-注意：release 构建把前端资源**编译时嵌入** `fly-island.exe`，改完前端只跑 `pnpm build` 不会进到已安装的岛里，手工验收前必须重跑 `pnpm tauri build --no-bundle`（或改用 `pnpm tauri dev`）。插件同理——`plugins/dida365/dida365.exe` 要重新编译并覆盖，且宿主会立刻用旧镜像重启，替换前得先结束运行中的插件进程。
+注意：release 构建把前端资源**编译时嵌入** `fly-island.exe`，改完前端只跑 `pnpm build` 不会进到已安装的岛里，手工验收前必须重跑 `pnpm tauri build --no-bundle`（或改用 `pnpm tauri dev`）。插件同理——`plugins/dida365/dida365.exe` 要重新编译（`cargo build --release --manifest-path plugins/dida365/Cargo.toml`）并覆盖到开发目录，且宿主会立刻用旧镜像重启，替换前得先结束运行中的插件进程。**跳过这一步的最常见症状是快添丢失「无日期」、回落默认今天**：三方握手里插件一侧停在旧版，见 R40 的说明（2026-12-10 用户要求写明）。
 
 ---
 
