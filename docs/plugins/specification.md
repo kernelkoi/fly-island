@@ -172,6 +172,10 @@ See the [API](api.md) for enforced byte/count limits, timeouts and restart polic
 
 插件 `version` 与 Cargo 版本保持一致；manifest、initialize 与索引的 apiVersion 均为 1。包内 id/version/apiVersion 必须与索引一致。修改清单后目录插件须卸载注册再加载；宿主不会静默接受清单变化。更新设置保留仍匹配 key/type 的非 secret 值；id 或 secret key 改名无自动凭据迁移，变更前需制定兼容方案。
 
+已收录的独立插件源码、资源或影响构建的共享库/SDK 有改动时，须先提升每个受影响的插件版本，同步相关清单、Cargo 版本和锁文件再提 PR；仅更新插件无需改主程序版本。
+
+For listed independent plugins, bump every affected plugin version before submitting a PR when source, resources or shared libraries/SDKs that affect the package change. Synchronize manifests, Cargo versions and lockfiles; plugin-only updates do not need an app version bump.
+
 Keep manifest and Cargo versions aligned. Manifest, initialize and index use API version 1. Package ID/version/API must match the index. Unregister and reload a development directory after changing its manifest; the host rejects silent manifest changes. Updates retain nonsecret values still accepted by the corresponding key/type. ID/secret-key renames have no automatic credential migration and require a compatibility plan.
 
 索引是最多 200 项、下载最多 1 MiB 的 JSON 数组，每项**所有字段必填**：
@@ -187,21 +191,21 @@ The index is a JSON array of at most 200 entries, with a 1 MiB download limit. *
 | `size` | ZIP 字节数，1–104857600（最大 100 MiB）/ ZIP byte size, 1–104857600 (maximum 100 MiB) |
 | `minAppVersion` | 最低宿主 SemVer；更高于当前宿主的条目隐藏 / Minimum host SemVer; entries requiring a newer host are hidden |
 
-默认源为 `https://github.com/flyl1u/fly-island/releases/latest/download/plugins-index.json`。优先级：`FLY_ISLAND_PLUGINS_INDEX` 环境变量 → 开发者模式中非空的自定义索引 → 默认源。变量/开发索引允许绝对本地路径、file URL 和 localhost/127.0.0.1/[::1] 的 HTTP；通常仅 HTTPS。每次重定向也校验（最多 5 跳），网络 URL 禁止用户名密码。
+正式市场固定使用 `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json`，不读取开发索引。开发/预览构建选源优先级：`FLY_ISLAND_PLUGINS_INDEX` 环境变量 → 开发者模式中非空的自定义索引 → exe 同目录存在的 `local-plugins/plugins-index.json` → 官方源。明确选中的开发索引（包括远程 HTTPS）无需发行签名。开发索引读取或解析失败时，原因记入 `plugin-logs/catalog.log`，回退官方源（有效的空索引不回退）。变量/开发索引及其包允许绝对本地路径、file URL 和 localhost/127.0.0.1/[::1] 的 HTTP；正式市场及回退后的包仅 HTTPS。每次重定向也校验（最多 5 跳），网络 URL 禁止用户名密码。官方源无论通过 GitHub 直连、代理还是镜像获取，都必须先用内置更新公钥验签；镜像均不可达或镜像验签失败后回退直连并再次验签，直连验签失败、签名缺失或构建缺公钥则拒绝使用索引。
 
-The default source is the URL above. Priority: `FLY_ISLAND_PLUGINS_INDEX` → nonempty custom index in developer mode → default. The override/local-index path permits absolute filesystem paths, file URLs and loopback HTTP on localhost/127.0.0.1/[::1]; otherwise HTTPS is required. Redirects are checked too (up to five); network URLs cannot contain username/password credentials.
+The production market uses only the official URL above and ignores all development indexes. Development/preview builds prefer `FLY_ISLAND_PLUGINS_INDEX` → nonempty custom index in developer mode → existing `local-plugins/plugins-index.json` beside the exe → official source. Explicit development sources (including remote HTTPS sources) do not require the release signature. A read or parse failure is logged in `plugin-logs/catalog.log` and falls back to the official source (a valid empty index does not). Development sources and their packages permit absolute filesystem paths, file URLs and loopback HTTP on localhost/127.0.0.1/[::1]; production and fallback downloads require HTTPS. Redirects are checked too (up to five); network URLs cannot contain username/password credentials. Official indexes from every route (GitHub directly, proxy, or mirror) must pass signature verification with the embedded updater public key. Unreachable mirrors or a mirror's invalid signature trigger a direct retry with the same verification; a missing or invalid signature at the origin or a missing embedded key prevents use of the index.
 
-ZIP 根直接放 manifest 与 exe；最大压缩包 100 MiB、展开 200 MiB、256 项，拒绝穿越、符号链接、大小写重复路径、Windows 路径别名与 ADS。校验大小/哈希后暂存解压，停旧进程、替换目录，应用安装事务失败时尝试回滚。SHA-256 是完整性校验，不是数字签名；信任来源是 flyl1u 审核发布的索引和 GitHub HTTPS。
+ZIP 根直接放 manifest 与 exe；最大压缩包 100 MiB、展开 200 MiB、256 项，拒绝穿越、符号链接、大小写重复路径、Windows 路径别名与 ADS。校验大小/哈希后暂存解压，停旧进程、替换目录，应用安装事务失败时尝试回滚。SHA-256 是完整性校验，不是数字签名；正式包的哈希和大小来自通过发行公钥验签的索引，开发包来自明确选择的开发索引。
 
-Put the manifest and executable directly at the ZIP root. Limits are 100 MiB compressed, 200 MiB expanded and 256 entries. Traversal, symlinks, case-insensitive duplicate paths, Windows path aliases and ADS are rejected. After size/hash verification, the host extracts to staging, stops the old process and replaces its directory, attempting rollback if applying the install transaction fails. SHA-256 checks integrity, not a digital signature; trust rests on flyl1u's reviewed index and GitHub HTTPS.
+Put the manifest and executable directly at the ZIP root. Limits are 100 MiB compressed, 200 MiB expanded and 256 entries. Traversal, symlinks, case-insensitive duplicate paths, Windows path aliases and ADS are rejected. After size/hash verification, the host extracts to staging, stops the old process and replaces its directory, attempting rollback if applying the install transaction fails. SHA-256 checks integrity, not a digital signature: official package hashes and sizes come from the signature-verified official index, while development packages use the explicitly selected development index.
 
 **上架图标：** 清单里不放图标；申请上架时在 PR 里附一个 64×64 全彩 SVG 应用图标（圆角 14 的渐变底色 + 白色主体图形），由维护者登记进宿主。插件会在设置侧栏新开独立页面时这是硬性要求，图标同时用在卡片、分组标题和侧栏栏目，要和侧栏内置页面的彩色方块风格一致。要求与示例见 [design.md 的「上架图标」](design.md#图标与视觉状态--icons-and-visual-states)。
 
 **Listing icon:** The manifest carries no icon. When asking to be listed, attach a 64×64 full-colour SVG app icon (gradient tile with 14px corners and a white main mark) to the PR; the maintainer registers it in the host. It is required for plugins that open their own settings sidebar page, and the same file is used on the card, the group title and the sidebar entry, matching the built-in colour tiles. See "Listing icon" in [design.md](design.md#图标与视觉状态--icons-and-visual-states).
 
-维护者合并后用 `scripts/release/build-plugins.ps1` 构建并发布 ZIP 与索引，不改变主程序 latest.json 协议。普通用户只按索引 id 安装；插件不能自行扩展安装源、下载新版本或修改主程序。
+维护者按 [Git 与协作规则](../../AGENTS.md#git-与协作)经 `check` 成功的 PR squash 合入 `main` 后，按[发布流程](../updater.md#可下载功能插件)从最新、干净且 CI 全绿的 `main` 运行 `pnpm release:plugins` 构建并发布 ZIP 与索引，不改变主程序 latest.json 协议。`scripts/release/build-plugins.ps1` 仅用于本地打包。普通用户只按索引 id 安装；插件不能自行扩展安装源、下载新版本或修改主程序。
 
-After merge, the maintainer builds and publishes ZIPs/index with `scripts/release/build-plugins.ps1`, without changing the application's latest.json protocol. Users install by indexed ID. Plugins must not extend installation sources, self-update or modify the host.
+After squash-merging a PR with a successful `check` under the [Git collaboration rules](../../AGENTS.md#git-与协作), the maintainer builds and publishes ZIPs/index with `pnpm release:plugins` from clean, up-to-date main with green CI (see [release guide](../updater.md#可下载功能插件)), without changing the application's latest.json protocol. `scripts/release/build-plugins.ps1` packages locally only. Users install by indexed ID. Plugins must not extend installation sources, self-update or modify the host.
 
 ## 本分支新增 schema / Additional schema in this branch
 

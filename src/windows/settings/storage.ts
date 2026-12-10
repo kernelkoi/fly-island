@@ -40,7 +40,8 @@ export function saveTrayVisible(visible: boolean): boolean {
 // Main island -> settings window request to reveal a section; survives the window being created.
 export const SETTINGS_FOCUS_STORAGE_KEY = "fly-island-settings-focus";
 
-const FOCUS_SECTIONS = ["savePath", "translation", "music", "mail", "updates", "plugins", "devices", "shelf"] as const;
+const FOCUS_SECTIONS = ["savePath", "translation", "music", "mail", "updates", "plugins", "devices", "shelf",
+  "agents", "agentConnect", "agentAlerts", "sounds", "agentApprovals"] as const;
 
 /** A fixed page, or a plugin's own page (`plugin:<id>`) when the island asks for its settings. */
 export type SettingsFocusSection = (typeof FOCUS_SECTIONS)[number] | `plugin:${string}`;

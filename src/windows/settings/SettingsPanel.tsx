@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { AppearanceSettingsPage } from "./AppearanceSettingsPage";
-import { DEFAULT_SETTINGS_CATEGORY, settingsCategoryFor, settingsGroups, type SettingsCategory } from "./categories";
+import { DEFAULT_SETTINGS_CATEGORY, settingsGroups, type SettingsCategory } from "./categories";
 import { GeneralSettingsPage } from "./GeneralSettingsPage";
 import { AgentSettingsPage } from "./AgentSettingsPage";
-import { AgentConnectSettingsPage } from "./AgentConnectSettingsPage";
 import { ClipboardSettingsPage } from "./ClipboardSettingsPage";
 import { LayoutEditor } from "./LayoutEditor";
 import { MusicSettingsPage } from "./MusicSettingsPage";
@@ -19,7 +18,7 @@ import { CenteredClockSettingsPage } from "./CenteredClockSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { BatterySettings } from "../../features/battery/BatterySettings";
-import { SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
+import { isPluginSettingsFocus, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
 import { useSettingsPanelPreview } from "./useSettingsPanelPreview";
 import { appearancePreviewMode, featurePreviewMode } from "./appearancePreview";
 import type { RequestPanelPreview } from "./panelPreview";
@@ -36,6 +35,7 @@ import { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySe
 import { useLocale, useTranslation } from "../../i18n";
 import { useCategoryTitle } from "./useCategoryTitle";
 import { useSettingsSearch, type SettingsSearchTarget } from "./useSettingsSearch";
+import { builtinToolAnchor, hookRepairTarget, pluginToolAnchor } from "./agentToolPlacement";
 
 type PluginSettingsPageProps = {
   settings: IslandSettings;
@@ -102,9 +102,13 @@ export function SettingsPanel({
     () => settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory)).flatMap((group) => group.categories),
     [pluginPages],
   );
-  const openPluginSettings = useOpenPluginSettings(setCategory);
+  const revealSetting = useCallback((target: SettingsSearchTarget) => {
+    setSearchTarget(target);
+    setCategory(target.category);
+  }, []);
+  const openPluginSettings = useOpenPluginSettings(setCategory, revealSetting);
 
-  const pageFor = (entry: SettingsCategory) => {
+  const pageFor = (entry: SettingsCategory, indexing = false) => {
     const pluginPage = pluginPages.find((plugin) => plugin.category === entry);
     const CustomPage = STANDALONE_SETTINGS_PAGES[entry];
     return (
@@ -136,25 +140,28 @@ export function SettingsPanel({
         {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={setSettings} />}
         {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={setSettings} />}
         {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} standalone={standalone} />}
-        {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} onOpenConnect={() => setCategory("agentConnect")} />}
-        {entry === "agentConnect" && <AgentConnectSettingsPage />}
+        {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings}
+          placed={placed} target={indexing ? null : searchTarget} indexing={indexing}
+          onReveal={revealSetting} onOpenMarket={() => changeCategory("plugins")} />}
         {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} />}
-        {pluginPage && <PluginPageGroups page={pluginPage.category} onPreview={() => onPreview("collapsed")} />}
+        {pluginPage && <PluginPageGroups page={pluginPage.category} />}
         {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings} />}
         {entry === "about" && <AboutSettingsPage />}
       </>
     );
   };
 
+  // Live status changes do not invalidate the search index; installation and manifest changes do.
+  const pluginRevision = JSON.stringify(placed.map((plugin) => [plugin.id, plugin.category, plugin.native,
+    plugin.external?.manifest, plugin.external?.enabled]));
+  const searchRevision = useMemo(() => ({ settings, pluginRevision }), [settings, pluginRevision]);
   const search = useSettingsSearch({
     renderPage: pageFor,
     categories: categoryList,
     titleFor: categoryTitle,
-    revision: settings,
-    onOpen: (target) => {
-      setSearchTarget(target);
-      setCategory(target.category);
-    },
+    revision: searchRevision,
+    pageKeywords: { agents: [t.settings.agent.tools.legacySessions, t.settings.agent.tools.legacyConnect] },
+    onOpen: revealSetting,
   });
   const clearSearch = search.clear;
 
@@ -175,7 +182,6 @@ export function SettingsPanel({
   // A part of the island (or the translation window) asked for one of the pages.
   const focusRequestedSection = useCallback(() => {
     const section = takeFocusRequest();
-    if (section === null) return;
     if (section === "savePath") focusSavePath();
     if (section === "translation") changeCategory("translation");
     if (section === "music") changeCategory("music");
@@ -183,15 +189,29 @@ export function SettingsPanel({
     if (section === "mail") changeCategory("messages");
     if (section === "updates") changeCategory("about");
     if (section === "plugins") changeCategory("plugins");
+    if (section === "agents") changeCategory("agents");
+    if (section === "agentConnect") {
+      clearSearch();
+      revealSetting({ category: "agents", kind: "row", title: t.settings.agent.tools.hooks,
+        anchor: builtinToolAnchor(hookRepairTarget(settings)), rowAnchor: "hooks" });
+    }
+    if (section === "agentAlerts" || section === "sounds" || section === "agentApprovals") {
+      clearSearch();
+      revealSetting({ category: "agents", kind: "group", title: t.settings.agent.tools.alertsApproval, anchor: "ai:alerts" });
+    }
     if (section === "shelf") {
       clearSearch();
       setSearchTarget({ category: "clipboard", kind: "group", title: t.settings.categories.shelf });
       setCategory("clipboard");
     }
-    // A plugin's own page, asked for from its island page's settings button.
-    const pluginPage = settingsCategoryFor(section);
-    if (pluginPage?.startsWith("plugin:")) changeCategory(pluginPage);
-  }, [changeCategory, clearSearch, focusSavePath, t.settings.categories.shelf]);
+    if (isPluginSettingsFocus(section)) {
+      const tool = placed.find((plugin) => plugin.category === "agents" && plugin.id === section.slice("plugin:".length));
+      if (tool) {
+        clearSearch();
+        revealSetting({ category: "agents", kind: "group", title: tool.id, anchor: pluginToolAnchor(tool) });
+      } else changeCategory(section);
+    }
+  }, [changeCategory, clearSearch, focusSavePath, t.settings.categories.shelf, t.settings.agent.tools, revealSetting, placed, settings]);
 
   useEffect(() => {
     focusRequestedSection();
