@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cargoJobs, machine, parallelCargo, yieldToDesktop } from "./machine-budget.mjs";
+import { windowsShim } from "./spawn-shim.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const pnpm = process.env.npm_execpath;
@@ -26,11 +27,11 @@ const desktopEnv = { ...cargoEnv, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR
 const testsEnv = { ...cargoEnv, CARGO_TARGET_DIR: targetDirectory("native", "src-tauri", "target") };
 const pluginsEnv = { ...cargoEnv, CARGO_TARGET_DIR: targetDirectory("plugins", "plugins", "target") };
 
-function run(label, command, args, env = process.env) {
+function run(label, command, args, env = process.env, spawnOptions = {}) {
   return new Promise((resolve) => {
     const started = Date.now();
     console.log(`[${label}] Starting`);
-    const child = spawn(command, args, { cwd: root, env, stdio: "inherit" });
+    const child = spawn(command, args, { cwd: root, env, stdio: "inherit", ...spawnOptions });
     child.once("error", (error) => {
       console.error(`[${label}] ${error.message}`);
       resolve({ label, passed: false });
@@ -48,7 +49,10 @@ const runPnpm = (label, args, env) => {
   // npm_execpath is a JS entrypoint under Corepack, but pnpm.exe (or a .cmd shim) when pnpm
   // is installed globally; only the JS file can be handed to node.
   if (/\.(c|m)?js$/i.test(pnpm)) return run(label, process.execPath, [pnpm, ...args], env);
-  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(pnpm)) return run(label, process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", pnpm, ...args], env);
+  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(pnpm)) {
+    const call = windowsShim(pnpm, args);
+    return run(label, call.command, call.args, env, { windowsVerbatimArguments: call.windowsVerbatimArguments });
+  }
   return run(label, pnpm, args, env);
 };
 const runCargo = (label, args) => run(label, "cargo", args, testsEnv);
