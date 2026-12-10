@@ -280,6 +280,9 @@ fn promoted_to_top<'a>(before: &[Conversation], after: &'a [Conversation]) -> Op
 fn selected_changed(row: &Conversation, old: &Conversation, promoted: Option<&str>) -> bool {
     row.selected
         && old.selected
+        // A muted chat keeps an unread mention marker until it is opened; only a fresh mention
+        // may reveal later messages of that chat.
+        && !(row.muted && old.mentions_me)
         && (old.preview.body != row.preview.body
             || old.time != row.time
             || promoted == Some(row.preview.key.as_str()))
@@ -317,9 +320,16 @@ pub(super) fn new_previews(
             }
             let key = row.preview.key.as_str();
             let old = previous.get(key).copied();
-            let changed_unread = row.unread > old.map_or(0, |row| row.unread)
-                || row.mentioned && old.is_none_or(|old| !old.mentioned)
-                || row.mentions_me && old.is_none_or(|old| !old.mentions_me);
+            let new_mention = row.mentions_me && old.is_none_or(|old| !old.mentions_me);
+            let changed_unread = if row.muted {
+                // An unread mention stays on the row until the chat is opened, so only a new
+                // mention explains newer messages of a muted chat.
+                new_mention
+            } else {
+                row.unread > old.map_or(0, |row| row.unread)
+                    || row.mentioned && old.is_none_or(|old| !old.mentioned)
+                    || new_mention
+            };
             if changed_unread
                 && (old.is_some()
                     || promoted == Some(key)
@@ -359,7 +369,8 @@ pub(super) fn conversation_changes(
         .collect();
     let mut muted_changed = false;
     for row in after {
-        let changed = previous.get(row.preview.key.as_str()).is_none_or(|old| {
+        let old = previous.get(row.preview.key.as_str()).copied();
+        let changed = old.is_none_or(|old| {
             old.preview.body != row.preview.body
                 || old.time != row.time
                 || old.unread != row.unread
@@ -367,7 +378,8 @@ pub(super) fn conversation_changes(
         if !changed {
             continue;
         }
-        if row.official_account || (row.muted && !row.mentions_me) {
+        let new_mention = row.mentions_me && old.is_none_or(|old| !old.mentions_me);
+        if row.official_account || (row.muted && !new_mention) {
             muted_changed = true;
         } else {
             return ConversationChanges::Other;

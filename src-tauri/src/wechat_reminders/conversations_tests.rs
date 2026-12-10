@@ -112,6 +112,65 @@ fn ignores_own_replies_muted_chats_and_repeated_flashes() {
 }
 
 #[test]
+fn a_stale_mention_does_not_let_later_muted_messages_through() {
+    let group = |summary: &str| {
+        [row(
+            "g",
+            &format!("项目群\n{summary}\n8:19\n消息免打扰"),
+        )]
+    };
+    // WeChat keeps an unread mention marker on the row until the chat is opened.
+    let before = group("[3条]\n[有人@我] 李四: 看下");
+    let after = group("[4条]\n[有人@我] 王五: 普通消息");
+    assert!(new_previews(&before, &after, ReadTrigger::Poll, 20).is_empty());
+    assert!(new_previews(
+        &before,
+        &after,
+        ReadTrigger::Flash {
+            allow_selected: false
+        },
+        20
+    )
+    .is_empty());
+    assert_eq!(
+        conversation_changes(&before, &after),
+        ConversationChanges::SuppressedOnly
+    );
+}
+
+#[test]
+fn a_new_mention_in_a_muted_chat_still_arrives() {
+    let group = |summary: &str| {
+        [row(
+            "g",
+            &format!("项目群\n{summary}\n8:19\n消息免打扰"),
+        )]
+    };
+    let before = group("[3条]\n李四: 看下");
+    let after = group("[4条]\n[有人@我] 王五: 请确认");
+    assert_eq!(new_previews(&before, &after, ReadTrigger::Poll, 20).len(), 1);
+    assert_eq!(
+        conversation_changes(&before, &after),
+        ConversationChanges::Other
+    );
+}
+
+#[test]
+fn a_stale_mention_does_not_preview_the_open_muted_chat() {
+    let open = |summary: &str| {
+        [parse_row(ListRow {
+            key: "g".into(),
+            name: format!("书友群\n{summary}\n8:19\n消息免打扰"),
+            selected: true,
+        })
+        .unwrap()]
+    };
+    let before = open("[3条]\n[有人@我] 李四: 看下");
+    let after = open("[4条]\n[有人@我] 王五: 普通消息");
+    assert!(selected_change(&before, &after).is_none());
+}
+
+#[test]
 fn muted_chats_pass_only_a_mention_of_me_and_explain_their_own_flashes() {
     let rows = |dm: &str, group: &str| {
         [
