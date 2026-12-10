@@ -354,8 +354,8 @@ try {
       await act(async () => option.click()); await wait();
     };
     await pickSort(t.sortModes.updated.label);
-    check(titles().slice(0, 6).join("|") === "重复的活|逾期的活|收件箱的活|学习清单的活|今天要做的活|生活清单的活",
-      "最近改动把刚改的放前面，逾期仍在最前");
+    check(titles().slice(0, 6).join("|") === "重复的活|收件箱的活|学习清单的活|今天要做的活|逾期的活|生活清单的活",
+      "最近改动忽略逾期/有日期分层，纯按改动时间降序");
     await pickSort(t.sortModes.list.label);
     // List names collate differently per language, so assert the order is sorted rather than a fixed string.
     const listNameOf: Record<string, string> = { "今天要做的活": "工作", "学习清单的活": "学习",

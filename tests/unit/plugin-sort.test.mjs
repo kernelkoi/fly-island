@@ -38,15 +38,17 @@ test("the plugin's bucket ranks overdue, and a row without one falls back to its
   assert.equal(ids(sort([task("dated", "Dated", "2026-11-17", 1)], "due")), "dated");
 });
 
-test("updated reads the rest newest first, the same frame around it", () => {
+test("updated ignores the rank frame entirely and sorts strictly newest first", () => {
   const rows = [
     task("nodue", "No day", null, 99),
     task("old", "Old", "2026-11-19", 10),
     task("new", "New", "2026-11-20", 50),
     task("late", "Late", "2026-11-17", 1),
+    task("fresh-undated", "Fresh undated", null, 200),
     agent("agent", 999),
   ];
-  assert.equal(ids(sort(rows, "updated")), "late,new,old,nodue,agent");
+  // Agent rows are not in the frame either; only updatedAt decides the order here.
+  assert.equal(ids(sort(rows, "updated")), "agent,fresh-undated,nodue,new,old,late");
 });
 
 test("list reads by list name, then due day; an undated task still comes last", () => {

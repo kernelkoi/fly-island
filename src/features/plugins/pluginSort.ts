@@ -31,9 +31,13 @@ const rankOf = (session: PluginSession, today: string) => {
 /**
  * Open rows: overdue first, then tasks, then agent sessions; inside each, the chosen mode.
  *
- * Within a rank the three modes differ only in their first key — `due` reads the day, `updated`
- * reads the last edit, `list` reads the list name — and every mode breaks a full tie by the most
- * recent edit, so two rows that tie on the mode's key still have one stable order.
+ * `updated` is the one mode that skips the rank frame — it orders strictly by last-edit time so a
+ * freshly created task appears at the top regardless of whether it has a day or is overdue. The
+ * other three keep the frame so overdue work stays visible.
+ *
+ * Within a rank the three non-updated modes differ only in their first key — `due` reads the day,
+ * `list` reads the list name, `priority` reads the level — and every mode breaks a full tie by
+ * the most recent edit, so two rows that tie on the mode's key still have one stable order.
  */
 export function sortOpenSessions(
   sessions: PluginSession[],
@@ -50,6 +54,9 @@ export function sortOpenSessions(
     priority: (a: PluginSession, b: PluginSession) =>
       priorityRank(b) - priorityRank(a) || compareDue(a, b),
   }[mode];
+  if (mode === "updated") {
+    return [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);
+  }
   return [...sessions].sort(
     (a, b) => rankOf(a, today) - rankOf(b, today) || byMode(a, b) || b.updatedAt - a.updatedAt,
   );
