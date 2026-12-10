@@ -10,6 +10,21 @@ export const PLUGIN_DATE_WINDOWS: PluginDateFilter[] = ["today", "tomorrow", "we
 export const PLUGIN_DATE_FILTERS: PluginDateFilter[] = ["all", ...PLUGIN_DATE_WINDOWS];
 
 /**
+ * Adds or removes one window in a date-filter pick. "all" is the empty pick (the window is off),
+ * and clearing the last window lands there too; the result keeps the chip order so two picks with
+ * the same windows compare equal.
+ */
+export function toggleDateWindow(
+  filters: readonly PluginDateFilter[],
+  window: PluginDateFilter,
+  enabled: boolean,
+): PluginDateFilter[] {
+  if (window === "all") return [];
+  const picked = enabled ? [...filters, window] : filters.filter((value) => value !== window);
+  return PLUGIN_DATE_WINDOWS.filter((value) => picked.includes(value));
+}
+
+/**
  * The local day `offset` days after `today` (YYYY-MM-DD). Noon keeps a DST switch at midnight
  * from turning the result into the previous or next day.
  */

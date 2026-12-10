@@ -5,7 +5,7 @@ import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import type { PluginSession } from "../../features/plugins/api";
 import { pluginTaskLists } from "../../features/plugins/pluginTaskLists";
-import { PLUGIN_DATE_WINDOWS, type PluginDateFilter } from "../../features/plugins/pluginDateFilter";
+import { PLUGIN_DATE_WINDOWS, toggleDateWindow, type PluginDateFilter } from "../../features/plugins/pluginDateFilter";
 import { PLUGIN_PRIORITY_FILTERS, type PluginPriority } from "../../features/plugins/pluginPriority";
 import { setPluginViewDefault, usePluginViewDefault } from "../../features/plugins/usePluginViewDefault";
 import { viewListKey, type PluginViewDefault, type PluginViewList } from "../../features/plugins/pluginViewDefault";
@@ -14,7 +14,7 @@ import { useLocale, useTranslation } from "../../i18n";
 import { holdIslandPicker } from "../../lib/islandPicker";
 import "./PluginDefaultViewSettings.css";
 
-type FilterChoice = { key: string; label: string; checked: boolean; toggle: (checked: boolean) => void };
+type FilterChoice = { key: string; label: string; checked: boolean; toggle: (checked: boolean) => void; /** A choice that means "no narrowing", kept out of the collapsed summary. */ summary?: boolean };
 type FilterGroup = { key: string; label: string; choices: FilterChoice[] };
 type ListChoice = { key: string; list: PluginViewList; label: string };
 
@@ -44,7 +44,8 @@ function ViewFilters({ groups }: { groups: FilterGroup[] }) {
   }}>
     <div className="plugin-default-view-filters__bar">
       {groups.map(({ key, label, choices }) => {
-        const summary = choices.filter((choice) => choice.checked).map((choice) => choice.label).join(separator);
+        const summary = choices.filter((choice) => choice.checked && choice.summary !== false)
+          .map((choice) => choice.label).join(separator);
         return <button key={key} id={`${id}-${key}`} type="button" disabled={!choices.length}
           aria-expanded={open === key} aria-controls={open === key ? id : undefined}
           title={summary || undefined} onClick={() => setOpen(open === key ? null : key)}>
@@ -106,8 +107,7 @@ export function PluginDefaultViewSettings({ pluginId, onPreview }: { pluginId: s
     update({ lists: listChoices.filter((item) => keys.has(item.key)).map((item) => item.list) });
   };
   const toggleDate = (window: PluginDateFilter, checked: boolean) => {
-    const picked = checked ? [...view.dateFilters, window] : view.dateFilters.filter((value) => value !== window);
-    update({ dateFilters: PLUGIN_DATE_WINDOWS.filter((value) => picked.includes(value)) });
+    update({ dateFilters: toggleDateWindow(view.dateFilters, window, checked) });
   };
   const togglePriority = (level: PluginPriority, checked: boolean) => {
     const priorities = checked ? [...view.priorities, level] : view.priorities.filter((picked) => picked !== level);
@@ -121,10 +121,16 @@ export function PluginDefaultViewSettings({ pluginId, onPreview }: { pluginId: s
       ]} onChange={(next) => update({ view: next })} />
     } />
     <ViewFilters groups={[
-      { key: "date", label: t.date, choices: PLUGIN_DATE_WINDOWS.map((window) => ({
-        key: window, label: plugins.dateFilters[window], checked: view.dateFilters.includes(window),
-        toggle: (checked) => toggleDate(window, checked),
-      })) },
+      { key: "date", label: t.date, choices: [
+        // "Any date" is the empty pick, so it stays checked until a window is chosen; clicking it
+        // while specific windows are picked clears them.
+        { key: "all", label: plugins.dateFilters.all, checked: view.dateFilters.length === 0,
+          summary: false, toggle: () => update({ dateFilters: [] }) },
+        ...PLUGIN_DATE_WINDOWS.map((window) => ({
+          key: window, label: plugins.dateFilters[window], checked: view.dateFilters.includes(window),
+          toggle: (checked: boolean) => toggleDate(window, checked),
+        })),
+      ] },
       { key: "priority", label: t.priority, choices: PLUGIN_PRIORITY_FILTERS.map((level) => ({
         key: level, label: plugins.priorities[level], checked: view.priorities.includes(level),
         toggle: (checked) => togglePriority(level, checked),

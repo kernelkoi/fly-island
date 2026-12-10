@@ -277,6 +277,8 @@ if (!query.has("test")) {
   }
 
   // Unlisted packages may be loaded locally without being offered in the market.
+  // TickTick's page from the checks above is removed first, so the feature list below is the fixed one plus the battery.
+  pluginMock.handle("uninstall_plugin", { id: dida365.id });
   pluginMock.handle("install_plugin", { id: "wireless-battery", enable: true });
   await act(async () => { await emit(PLUGINS_EVENT); });
   await wait();

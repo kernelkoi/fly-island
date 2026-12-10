@@ -244,7 +244,7 @@ pub fn run_with_action_refresh(
 /// refresh never eats the host's reply window.
 pub fn run_with_background_refresh(
     interval: Duration,
-    poll: impl FnMut(&Value) -> Result<Value, String>,
+    mut poll: impl FnMut(&Value) -> Result<Value, String>,
     action: impl FnMut(&str, &Value) -> Result<Value, String>,
     background: impl Fn(&str) -> Option<Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>>,
     refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,

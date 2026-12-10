@@ -1,3 +1,4 @@
+mod completed_list;
 mod write_consistency;
 
 use crate::actions::{detail_payload, parse_create_action, parse_delete_action, parse_detail_action, parse_due_action, parse_id_action, parse_list_create_action, parse_list_delete_action, parse_list_rename_action, parse_move_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};

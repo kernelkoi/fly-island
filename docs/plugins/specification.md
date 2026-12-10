@@ -85,9 +85,9 @@ Unique option values and nonempty labels are review requirements, not additional
 
 `showWhen.key` must name another non-secret setting in the same manifest, and `showWhen.value` must be a value that setting accepts; anything else rejects the manifest. A hidden row is removed from the page rather than disabled — Eye Care's notify mode hides the break length and the skip switch — and its saved value is kept and still reaches the plugin.
 
-`card`（可选的本地化卡片标题）把相关的设置和动作放进同一张卡片：同名 `card` 的条目按首次出现的顺序合成一张卡，卡片里先列设置、再列动作；没有 `card` 的设置仍在默认卡片，没有 `card` 的动作仍在独立的「操作」卡片。动作还可以带 `done` 和 `failed`（本地化文本）：成功时显示 `done` 而不是通用的「操作成功」，失败时以 `failed` 开头再接宿主或服务的错误详情。secret 设置只会把掩码预览（前 4 位 + `****` + 后 4 位）交给界面，真实值仍留在系统凭据库。
+`card`（可选的本地化卡片标题）把相关的设置和动作放进同一张卡片：同名 `card` 的条目按首次出现的顺序合成一张卡，卡片里先列设置、再列动作；没有 `card` 的设置仍在默认卡片，没有 `card` 的动作仍在独立的「操作」卡片。动作还可以带 `done` 和 `failed`（本地化文本）：成功时显示 `done` 而不是通用的「操作成功」，失败时以 `failed` 开头再接宿主或服务的错误详情。secret 设置只会把掩码预览（前 4 位 + `****` + 后 4 位）交给界面，真实值仍留在系统凭据库；过短、无法遮住中间的口令不生成预览，界面显示通用的「已保存」。
 
-`card` (an optional localized card title) pairs related settings and actions on one card: entries with the same `card` join the card in first-seen order, settings before actions. Settings without `card` keep the default card; actions without one keep the separate Actions card. An action may also carry `done` and `failed` (localized): a successful run shows `done` instead of the generic “Done”, and a failure starts with `failed` followed by the host's or service's detail. Secret settings only send a masked preview (first 4 + `****` + last 4) to the UI; the value itself stays in the OS credential store.
+`card` (an optional localized card title) pairs related settings and actions on one card: entries with the same `card` join the card in first-seen order, settings before actions. Settings without `card` keep the default card; actions without one keep the separate Actions card. An action may also carry `done` and `failed` (localized): a successful run shows `done` instead of the generic “Done”, and a failure starts with `failed` followed by the host's or service's detail. Secret settings only send a masked preview (first 4 + `****` + last 4) to the UI; the value itself stays in the OS credential store. A value too short to hide its middle gets no preview, and the UI shows a neutral “Saved”.
 
 ```json
 {

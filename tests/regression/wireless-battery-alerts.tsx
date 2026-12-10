@@ -41,7 +41,7 @@ let messageList = false;
 function Harness() {
   const notices = usePluginNotifications();
   const preview = useDeferredBatteryNotice(notices, allowed && !occupied && !cards, 1.8);
-  ordinaryPreview = Boolean(usePluginPreview(notices, allowed));
+  ordinaryPreview = Boolean(usePluginPreview(notices, allowed).preview);
   const visible = painted && allowed && !occupied && !cards ? preview : null;
   usePluginNoticeReceipt(visible?.pluginReceipt, Boolean(visible));
   return messageList ? <PluginMessagesPanel navigation={null} />

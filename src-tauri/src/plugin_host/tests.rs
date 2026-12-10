@@ -1022,7 +1022,7 @@ fn a_choice_offers_two_or_three_options_and_conditional_rows_name_a_real_value()
 
 #[test]
 fn a_secret_preview_keeps_only_its_ends() {
-    assert_eq!(super::storage::mask_secret("abcdefghij"), "abcd****ghij");
-    assert_eq!(super::storage::mask_secret("short"), "********");
-    assert_eq!(super::storage::mask_secret("八个字符刚好而已"), "********");
+    assert_eq!(super::storage::mask_secret("abcdefghij"), Some("abcd****ghij".into()));
+    assert_eq!(super::storage::mask_secret("short"), None, "too short to hide a middle, so no made-up mask");
+    assert_eq!(super::storage::mask_secret("八个字符刚好而已"), None);
 }

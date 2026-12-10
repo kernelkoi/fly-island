@@ -22,8 +22,8 @@ import { MessageNoticeReader } from "../../features/messages/MessageNoticeReader
 import { MessagePreviewDismiss } from "../../features/messages/MessagePreviewDismiss";
 // After CollapsedMessageContent, matching the original stylesheet order.
 import { MusicWaveButton } from "../../features/media/MusicWaveButton";
-import { isOfficeSource, messagePreviewText, type MessagePreview, type MessageSource } from "../../features/messages/messagePreview";
-import { openOfficeClient } from "../../features/messages/office-im/useOfficeIm";
+import { messagePreviewText, type MessagePreview, type MessageSource } from "../../features/messages/messagePreview";
+import { openPreviewSource } from "./openPreviewSource";
 import type { MailController } from "../../features/messages/mail/MailPanel";
 import { MailOtpCode } from "../../features/messages/mail/MailOtpCode";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
@@ -185,31 +185,7 @@ export function IslandCollapsedBar({
   // Opens where the previewed message lives: the mail reader, or QQ / WeChat (else their page).
   const openPreview = (shown: MessagePreview) => {
     onPreviewViewed?.();
-    const source = shown.source;
-    if (source === "plugin") { onOpenMessages(source); return; }
-    if (source === "telegram") {
-      if (telegram && shown.telegramId) {
-        void telegram.openNotice(shown.telegramId).then((opened) => {
-          if (!opened) onOpenMessages(source);
-        });
-      }
-      return;
-    }
-    if (isOfficeSource(source)) {
-      void openOfficeClient(source).catch(() => onOpenMessages(source));
-      return;
-    }
-    if (source === "qqMail" && qqMail.preview) {
-      onOpenMessages("qqMail");
-      void qqMail.readMail(qqMail.preview, qqMail.previewAccount);
-      return;
-    }
-    const opening = source === "qq"
-      ? qqNotifications.openQQ(shown.title)
-      : wechatReminders.openWeChat(shown.wechatMessageId);
-    void opening.then((opened) => {
-      if (opened === false) onOpenMessages(source);
-    });
+    openPreviewSource(shown, { qqNotifications, wechatReminders, qqMail, telegram, onOpenMessages });
   };
 
   const reader = Boolean(noticeReader && preview && !isExpanded && !isTucked);

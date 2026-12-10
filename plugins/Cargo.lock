@@ -2263,7 +2263,7 @@ dependencies = [
  "serde",
  "serde_json",
  "windows",
- "windows-core",
+ "windows-core 0.61.2",
 ]
 
 [[package]]

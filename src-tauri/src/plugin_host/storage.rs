@@ -65,13 +65,14 @@ pub fn set_secret(id: &str, key: &str, value: &str) -> Result<(), String> {
 }
 
 /// The first and last few characters of a stored secret, for the settings row that shows which
-/// key is in use. Long enough to recognize, far too short to use; anything short stays opaque.
-pub fn mask_secret(value: &str) -> String {
+/// key is in use. Long enough to recognize, far too short to use; a value too short to hide its
+/// middle gets no preview, so the row falls back to a neutral "Saved" instead of a made-up mask.
+pub fn mask_secret(value: &str) -> Option<String> {
     let chars: Vec<char> = value.chars().collect();
-    if chars.len() <= 8 { return "********".into(); }
+    if chars.len() <= 8 { return None; }
     let head: String = chars[..4].iter().collect();
     let tail: String = chars[chars.len() - 4..].iter().collect();
-    format!("{head}****{tail}")
+    Some(format!("{head}****{tail}"))
 }
 
 pub fn runtime_settings(plugin: &Installed) -> Result<Value, String> {

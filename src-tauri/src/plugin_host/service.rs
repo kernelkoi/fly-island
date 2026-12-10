@@ -151,7 +151,7 @@ impl Host {
             p.manifest.settings.iter().filter(|s| s.kind == "secret")
                 .filter_map(|s| map.get(&s.key).and_then(Value::as_str)
                     .filter(|value| !value.trim().is_empty())
-                    .map(|value| (s.key.clone(), storage::mask_secret(value))))
+                    .and_then(|value| storage::mask_secret(value).map(|mask| (s.key.clone(), mask))))
                 .collect()
         }).unwrap_or_default();
         let live = self.live.clone();

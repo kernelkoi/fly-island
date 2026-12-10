@@ -44,6 +44,16 @@ function timerPillWidth(text: string, fontScale: number) {
  * for a moment over that choice (`peekedAgent`, useAgentPeek). Also the width that needs, with room
  * for the artwork beside a lyric line or a todo.
  */
+/** What decides the collapsed island's text and the width it needs (useCollapsedTodo's options). */
+export type CollapsedContent = {
+  lyricsPlaying?: boolean; coverWanted?: boolean; timer?: TodoTimer | null; activeIds?: string[]; timers?: TodoTimer[];
+  lyricsAvailable?: boolean; lyricsPreview?: boolean; todoIconPreview?: boolean; agentActive?: boolean;
+  centeredClockPreview?: boolean; widthPreview?: number;
+  notice?: CollapsedWidthContent | null; alertText?: string | null;
+  runningAgents?: readonly RunningAgent[]; agentPeekAllowed?: boolean;
+  pluginFocus?: PluginFocusController | null;
+};
+
 export function useCollapsedTodo(
   todos: TodoItem[],
   activeTodoId: string | null,
@@ -51,14 +61,7 @@ export function useCollapsedTodo(
   isRotationPaused: boolean,
   agentTitle: string | null = null,
   { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, todoIconPreview = false, centeredClockPreview = false, widthPreview,
-    agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false, pluginFocus = null }: {
-    lyricsPlaying?: boolean; coverWanted?: boolean; timer?: TodoTimer | null; activeIds?: string[]; timers?: TodoTimer[];
-    lyricsAvailable?: boolean; lyricsPreview?: boolean; todoIconPreview?: boolean; agentActive?: boolean;
-    centeredClockPreview?: boolean; widthPreview?: number;
-    notice?: CollapsedWidthContent | null; alertText?: string | null;
-    runningAgents?: readonly RunningAgent[]; agentPeekAllowed?: boolean;
-    pluginFocus?: PluginFocusController | null;
-  } = {},
+    agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false, pluginFocus = null }: CollapsedContent = {},
 ) {
   const t = useTranslation();
   const { locale } = useLocale();

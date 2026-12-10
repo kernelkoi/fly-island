@@ -82,7 +82,7 @@ export function getPluginExpandedHeight(rows: number, actions: number) {
   return PLUGIN_ISLAND_CHROME + PLUGIN_PANEL_PADDING + PLUGIN_HEAD + PLUGIN_GAP + list + actionRow;
 }
 
-type ExpandedHeightInput = {
+export type ExpandedHeightInput = {
   page: IslandPage;
   todoPageMode: TodoPageMode;
   todos: TodoItem[];

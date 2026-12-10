@@ -18,6 +18,7 @@ import { useTranslation } from "../../i18n";
 import type { IslandFeatures } from "./features";
 import { isPluginPage } from "./features";
 import { IslandCollapsedBar } from "./IslandCollapsedBar";
+import { collapsedIslandLabel } from "./collapsedIslandLabel";
 import type { BatteryPowerEstimate } from "../../features/battery/powerEstimate";
 import type { BatterySnapshot } from "../../features/battery/snapshot";
 import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/battery/preferences";
@@ -251,16 +252,7 @@ export function IslandShell({
     notice && !isExpanded ? "island--notice" : "",
     widthMoving && !isExpanded ? "island--width-motion" : "",
   ].filter(Boolean).join(" ");
-  let collapsedLabel = t.island.appName;
-  if (showCollapsedText && collapsedItem === "todo") {
-    if (todoTimer) collapsedLabel = t.todo.actionOnTask(todoTimer.notified ? t.todo.timeUp : t.todo.countdown, collapsedTaskTitle ?? "");
-    else if (collapsedTaskTitle) collapsedLabel = t.messages.collapsedTask(collapsedTaskTitle);
-    else if (collapsedTodoCount !== null) collapsedLabel = collapsedTodoCount === 0 ? t.island.allTodosDone : t.island.pendingTodos(collapsedTodoCount);
-  } else if (showCollapsedText && collapsedItem === "agent" && agentSession) {
-    collapsedLabel = t.island.agentSession(agentSession.label, agentSession.title);
-  } else if (showCollapsedText && collapsedItem === "lyrics") {
-    collapsedLabel = t.island.collapsedLyricsLabel;
-  }
+  const collapsedLabel = collapsedIslandLabel({ showCollapsedText, collapsedItem, todoTimer, collapsedTaskTitle, collapsedTodoCount, agentSession, t });
   return (
     <section
       ref={islandRef}

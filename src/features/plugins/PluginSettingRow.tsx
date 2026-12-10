@@ -8,6 +8,7 @@ import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { useLocale, useTranslation } from "../../i18n";
 import type { PluginSetting } from "./api";
+import { secretFieldHint } from "./pluginSettings";
 import { PluginNumberSettingRow } from "./PluginNumberSettingRow";
 import "./PluginSettingRow.css";
 
@@ -42,8 +43,9 @@ export function PluginSettingRow({ setting, value, configured = false, preview, 
 /**
  * A secret field. The host keeps the value in the OS credential store and only tells us whether
  * every secret of the plugin is set, so a stored value can never be written back here: a saved
- * row shows a mask instead, and the eye only reveals what is being typed. Saving an empty draft
- * stores nothing, so removing a stored secret is the explicit Clear button.
+ * row shows the host's mask (or a neutral "Saved" when it has none), and the eye only reveals
+ * what is being typed. Saving an empty draft stores nothing, so removing a stored secret is the
+ * explicit Clear button.
  */
 function PluginSecretRow({ title, description, configured, preview, disabled, onSave }: {
   title: string;
@@ -57,6 +59,7 @@ function PluginSecretRow({ title, description, configured, preview, disabled, on
   const [draft, setDraft] = useState("");
   const [revealed, setRevealed] = useState(false);
   const saved = configured && draft === "";
+  const hint = secretFieldHint(configured, preview, { saved: t.saved, prompt: t.secret });
   const reset = () => { setDraft(""); setRevealed(false); };
   return <SettingsRow title={title} description={description} control={<>
     {configured && <SettingsLinkButton tone="danger" disabled={disabled} onClick={() => { onSave(""); reset(); }}>{t.clear}</SettingsLinkButton>}
@@ -67,10 +70,10 @@ function PluginSecretRow({ title, description, configured, preview, disabled, on
         aria-label={title}
         type={revealed ? "text" : "password"}
         autoComplete="off"
-        title={saved ? preview ?? t.saved : undefined}
+        title={saved ? hint : undefined}
         value={draft}
         disabled={disabled}
-        placeholder={saved ? preview ?? "••••••••" : t.secret}
+        placeholder={saved ? hint : t.secret}
         onChange={(event) => setDraft(event.target.value)}
       />
       <button

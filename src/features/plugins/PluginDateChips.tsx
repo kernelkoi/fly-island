@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { useTranslation } from "../../i18n";
-import { PLUGIN_DATE_FILTERS, PLUGIN_DATE_WINDOWS, type PluginDateFilter } from "./pluginDateFilter";
+import { PLUGIN_DATE_FILTERS, toggleDateWindow, type PluginDateFilter } from "./pluginDateFilter";
 
 /**
  * The date windows above a plugin's add box, as one row of chips. Each window toggles, and the
@@ -14,14 +14,7 @@ export function PluginDateChips({ selected, onChange, allButtonRef }: {
 }) {
   const t = useTranslation().plugins;
   const toggle = (filter: PluginDateFilter) => {
-    if (filter === "all") {
-      onChange([]);
-      return;
-    }
-    const picked = selected.includes(filter)
-      ? selected.filter((value) => value !== filter)
-      : [...selected, filter];
-    onChange(PLUGIN_DATE_WINDOWS.filter((value) => picked.includes(value)));
+    onChange(toggleDateWindow(selected, filter, !selected.includes(filter)));
   };
   return (
     <div className="plugin-tasks__dates" role="group" aria-label={t.filterDates}>

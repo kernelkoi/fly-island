@@ -98,11 +98,18 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
   const audioOutputsNode = audioOutputs && <PluginAudioOutputSettings plugin={external} active={external.enabled && live[plugin.id]?.status === "running"} disabled={busy}
     onSave={(key, value) => { void perform(() => setPluginSetting(plugin.id, key, value), true, "settings"); }} />;
   const previews = live[plugin.id]?.settingsPreviews;
-  const settingRow = (setting: PluginManifest["settings"][number], scope: string) => <PluginSettingRow
-    key={`${plugin.id}/${setting.key}/${setting.type === "number" ? "number" : JSON.stringify(external.settings[setting.key])}`}
-    setting={setting} value={external.settings[setting.key] ?? setting.default} preview={previews?.[setting.key]}
-    configured={live[plugin.id]?.settingsConfigured === true} disabled={busy}
-    onSave={(value) => { void perform(() => setPluginSetting(plugin.id, setting.key, value), setting.type !== "number", scope); }} />;
+  const settingRow = (setting: PluginManifest["settings"][number], scope: string) => {
+    // A secret never travels through the settings snapshot: its row gets the host's mask only, so
+    // no stored, default or developer-written value can appear in the field.
+    const secret = setting.type === "secret";
+    const value = secret ? "" : external.settings[setting.key] ?? setting.default;
+    const keyPart = secret ? "secret" : setting.type === "number" ? "number" : JSON.stringify(external.settings[setting.key]);
+    return <PluginSettingRow
+      key={`${plugin.id}/${setting.key}/${keyPart}`}
+      setting={setting} value={value} preview={previews?.[setting.key]}
+      configured={live[plugin.id]?.settingsConfigured === true} disabled={busy}
+      onSave={(next) => { void perform(() => setPluginSetting(plugin.id, setting.key, next), setting.type !== "number", scope); }} />;
+  };
   const actionRow = (action: PluginManifest["actions"][number], scope: string) => <SettingsRow key={action.id} title={action.label[pluginLocale]} control={
     <SettingsLinkButton disabled={busy} ariaLabel={action.label[pluginLocale]}
       onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true, scope, action.done?.[pluginLocale] ?? t.actionDone, action.failed?.[pluginLocale]); }}>{t.runAction}</SettingsLinkButton>} />;

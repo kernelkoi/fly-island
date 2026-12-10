@@ -4,6 +4,7 @@ import {
   DEFAULT_PLUGIN_VIEW, LEGACY_ISLAND_SLOT_KEY, PLUGIN_VIEW_STORAGE_KEY,
   normalizeViewDefault, normalizeViewStore, readViewDefault, sameViewDefault, viewListKey, writeViewDefault,
 } from "../../src/features/plugins/pluginViewDefault.ts";
+import { toggleDateWindow } from "../../src/features/plugins/pluginDateFilter.ts";
 
 function mockStorage(t) {
   const values = new Map();
@@ -140,4 +141,14 @@ test("views are ignored and may not be written for plugins that did not opt in",
   assert.equal(readViewDefault("another-tasks"), null);
   writeViewDefault("another-tasks", { ...DEFAULT_PLUGIN_VIEW, view: "calendar" });
   assert.equal(values.get(PLUGIN_VIEW_STORAGE_KEY), stored);
+});
+test("date windows toggle in chip order and 'any date' clears the pick", () => {
+  assert.deepEqual(toggleDateWindow([], "today", true), ["today"]);
+  assert.deepEqual(toggleDateWindow(["week"], "today", true), ["today", "week"], "stored order follows the chips");
+  assert.deepEqual(toggleDateWindow(["today"], "tomorrow", true), ["today", "tomorrow"]);
+  assert.deepEqual(toggleDateWindow(["tomorrow", "today"], "today", false), ["tomorrow"]);
+  assert.deepEqual(toggleDateWindow(["today"], "today", false), [], "clearing the last window means any date");
+  assert.deepEqual(toggleDateWindow(["today", "tomorrow"], "all", true), [], "'any date' clears every window");
+  assert.deepEqual(toggleDateWindow([], "all", false), [], "'any date' stays cleared when unchecked");
+  assert.deepEqual(toggleDateWindow([], "overdue", false), []);
 });

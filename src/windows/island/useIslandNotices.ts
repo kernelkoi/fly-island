@@ -49,7 +49,8 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
     (held) => held.receivedAt <= dismissedAt);
   const batteryPreview = useDeferredBatteryNotice(pluginNotices, canPreviewMessages && !preview, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
   const heldBatteryPreview = useHeldPreview(batteryPreview, !quiet && canPreviewMessages, (held) => pluginNotices.some((n) =>
-    n.pluginId === held.pluginReceipt?.pluginId && `ack-low-battery:${n.id}` === held.pluginReceipt.action));
+    n.pluginId === held.pluginReceipt?.pluginId && `ack-low-battery:${n.id}` === held.pluginReceipt.action),
+    (held) => held.receivedAt <= dismissedAt);
   const hasMessagePreview = Boolean(
     qqNotifications.preview || wechatReminders.preview || qqMail.preview || pluginPreview || office.preview || telegram.preview || preview || heldBatteryPreview,
   );
