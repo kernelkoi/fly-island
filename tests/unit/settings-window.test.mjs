@@ -16,6 +16,9 @@ test("plugin focus requests use the existing one-shot storage contract and expir
     requestSettingsFocus("plugin:wireless-battery");
     assert.equal(takeFocusRequest(), "plugin:wireless-battery");
     assert.equal(takeFocusRequest(), null);
+    // A plugin id may carry dots, exactly as the manifest validator allows.
+    requestSettingsFocus("plugin:some.dot");
+    assert.equal(takeFocusRequest(), "plugin:some.dot");
     requestSettingsFocus("devices");
     assert.equal(takeFocusRequest(), "devices");
     for (const [section, requestedAt] of [["plugin:wireless-battery", Date.now() - 20_000], ["plugin:", Date.now()], ["plugin:bad/id", Date.now()], [42, Date.now()]]) {

@@ -54,7 +54,7 @@ export const FOCUS_REQUEST_MAX_AGE_MS = 10_000;
 
 function isFocusSection(value: unknown): value is SettingsFocusSection {
   return typeof value === "string"
-    && ((FOCUS_SECTIONS as readonly string[]).includes(value) || /^plugin:[a-z0-9-]+$/.test(value));
+    && ((FOCUS_SECTIONS as readonly string[]).includes(value) || isPluginSettingsFocus(value));
 }
 
 export function takeFocusRequest(): SettingsFocusSection | null {
