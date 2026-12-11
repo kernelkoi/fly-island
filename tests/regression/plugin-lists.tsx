@@ -72,6 +72,14 @@ try {
       "清单排在它所属的文件夹下");
     check(![...document.querySelectorAll(".plugin-list-menu__folder")].some((entry) => entry.textContent === "空文件夹"),
       "空文件夹不画出来");
+    const menuHeading = menu()!.querySelector(".plugin-list-menu__ungrouped");
+    check(menuHeading?.textContent === t.ungroupedLists && menuHeading.parentElement?.contains(menuItem("空清单")!),
+      "筛选菜单用独立标题标明未分组清单");
+    menu()!.style.width = "200px";
+    check(menuItem("工作")!.querySelector(".plugin-list-menu__name")!.getBoundingClientRect().left >
+      menuItem("空清单")!.querySelector(".plugin-list-menu__name")!.getBoundingClientRect().left &&
+      menu()!.scrollWidth <= menu()!.clientWidth, "窄筛选菜单内的归组清单缩进且不横向溢出");
+    menu()!.style.removeProperty("width");
 
     await act(async () => menuAction(t.newList)!.click());
     await wait();
@@ -103,6 +111,15 @@ try {
     // The manager groups its rows the same way, so names line up with the filter's sections.
     check(document.querySelector(".plugin-list-manager__folder")?.textContent === "公司",
       "管理器也按文件夹分节");
+    const manager = document.querySelector<HTMLElement>(".plugin-list-manager")!;
+    const managerHeading = manager.querySelector(".plugin-list-manager__ungrouped");
+    check(managerHeading?.textContent === t.ungroupedLists && managerHeading.parentElement?.contains(managerRow("学习")!),
+      "管理器用独立标题标明未分组清单");
+    manager.style.width = "200px";
+    const body = manager.querySelector(".plugin-detail__body")!;
+    check(managerRow("工作")!.getBoundingClientRect().left > managerRow("学习")!.getBoundingClientRect().left &&
+      body.scrollWidth <= body.clientWidth, "窄管理器内的归组清单缩进且不横向溢出");
+    manager.style.removeProperty("width");
 
     await act(async () => managerButton(t.renameList("工作"))!.click());
     await wait();
@@ -199,12 +216,23 @@ try {
     check(ran.slice(beforeDissolve).includes("dida365/folder.delete.g1"), "确认后解散文件夹");
     check(managerFolder("部门") === undefined, "解散后管理器里不再有该文件夹");
     check(managerRow("工作台") !== undefined, "解散文件夹保留其中的清单");
+    for (const folder of ["项目", "空文件夹"]) {
+      await act(async () => managerButton(t.deleteFolder(folder))!.click());
+      await wait();
+      await act(async () => document.querySelector<HTMLButtonElement>(".plugin-list-manager__confirm-ok")!.click());
+      await wait();
+      await wait();
+    }
+    check(!manager.querySelector(".plugin-list-manager__ungrouped, .plugin-list-manager__folder"),
+      "没有文件夹时管理器恢复平铺，不占标题行");
 
     await act(async () => managerButton(t.closeListManager)!.click());
     await wait();
     check(document.querySelector(".plugin-list-manager") === null, "关闭按钮收起对话框");
     await openMenu();
     check(menuItem("空清单") === undefined, "删除的清单不再出现在筛选里");
+    check(!menu()!.querySelector(".plugin-list-menu__ungrouped, .plugin-list-menu__folder"),
+      "没有文件夹时筛选菜单恢复平铺，不占标题行");
     check(menuItem("工作台") !== null, "重命名后的清单留在筛选里");
     await act(async () => menuItem("工作台")!.click());
     await wait();

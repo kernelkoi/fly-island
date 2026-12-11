@@ -195,6 +195,7 @@ export type PluginPageText = {
   folderConfirmAction: string;
   moveListToFolder: (name: string) => string;
   moveToFolder: string;
+  ungroupedLists: string;
   moveOutHint: string;
   /** The toolbar's manual refresh: pull the provider's latest right now, and the wording while
    *  that full poll is in flight. */
@@ -355,6 +356,7 @@ export const zhCN: PluginPageText = {
   folderConfirmAction: "解散文件夹",
   moveListToFolder: (name) => `移动清单：${name}`,
   moveToFolder: "移动到文件夹",
+  ungroupedLists: "未分组",
   moveOutHint: "要移出文件夹，请在滴答客户端把清单的「文件夹」设为「无」",
   syncNow: "立即同步",
   syncingNow: "同步中…",
@@ -509,6 +511,7 @@ export const en: PluginPageText = {
   folderConfirmAction: "Dissolve folder",
   moveListToFolder: (name) => `Move list ${name}`,
   moveToFolder: "Move to folder",
+  ungroupedLists: "Ungrouped",
   moveOutHint: "To move a list out, set its folder to None in the TickTick client",
   syncNow: "Sync now",
   syncingNow: "Syncing…",

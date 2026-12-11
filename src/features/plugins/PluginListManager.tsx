@@ -281,7 +281,11 @@ export function PluginListManager({ pluginId, lists, groups, ungrouped, actions,
           {error && <p className="plugin-list-manager__error" role="alert">{error}</p>}
           {empty && <p className="plugin-list-manager__empty">{t.noLists}</p>}
           {sections.map((section) => (
-            <div key={section.group?.groupId ?? "\u0000ungrouped"} className="plugin-list-manager__section">
+            <div key={section.group?.groupId ?? "\u0000ungrouped"}
+              className={`plugin-list-manager__section${section.group ? " plugin-list-manager__section--folder" : ""}`}>
+              {!section.group && !!groups?.length && (
+                <p className="plugin-list-manager__ungrouped">{t.ungroupedLists}</p>
+              )}
               {section.group && (
                 <div className="plugin-list-manager__folder">
                   <Folder size={12} strokeWidth={2.2} aria-hidden="true" />

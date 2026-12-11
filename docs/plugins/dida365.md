@@ -456,7 +456,7 @@
 
 ### R43 清单按文件夹分组展示（2026-12-11）
 
-- **规则**：滴答的「文件夹」（官方 API 叫 Project Group）是清单的上一级容器，层级为「文件夹 → 清单 → 分组 → 任务 → 子任务」。插件只读：每轮 poll 额外拉 `GET /project/group` 拿文件夹名，project 对象的 `groupId` 说明清单归属。筛选菜单和「管理清单」浮层按文件夹分节显示：文件夹名一行（带文件夹图标），其下是归组清单；未归组清单平铺在最后。筛选菜单不画空文件夹（没有可展开的内容，画出来只是装饰）；管理浮层保留它们，文件夹刚建好时就有地方接收第一个清单。分组接口读取失败时保留上次的分组结果、清单照常刷新，不清空分组。
+- **规则**：滴答的「文件夹」（官方 API 叫 Project Group）是清单的上一级容器，层级为「文件夹 → 清单 → 分组 → 任务 → 子任务」。插件只读：每轮 poll 额外拉 `GET /project/group` 拿文件夹名，project 对象的 `groupId` 说明清单归属。筛选菜单和「管理清单」浮层按文件夹分节显示：文件夹名一行（带文件夹图标），归组清单在标题下缩进；未归组清单在最后，由分隔线和「未分组」标题标明。没有可见文件夹时保留平铺，不显示额外标题。筛选菜单不画空文件夹（没有可展开的内容，画出来只是装饰）；管理浮层保留它们，文件夹刚建好时就有地方接收第一个清单。分组接口读取失败时保留上次的分组结果、清单照常刷新，不清空分组。
 - **边界**：文件夹的建 / 改名 / 解散与清单移入在岛上的管理浮层完成，见 R44 / R45；筛选菜单只负责筛选。滴答对不在任何文件夹的清单返回 `groupId: "NONE"`；插件把它、以及文件夹列表读取成功却查不到的 id 都按未分组处理（只有读取失败才保留上次归属），所以不会画出无名的空文件夹标题。App 里解散文件夹后，下一轮 poll 不再返回该分组，清单回到未分组平铺；App 里新建文件夹并拖入清单后，下一轮 poll 即按新结构显示。清单在文件夹里与不在文件夹里，任务行的展示、筛选、写操作完全不变。
 - **协议**：宿主初始化设置注入保留键 `_host-task-groups: true`；插件仅在看到该键时发布 `taskGroups`（`[{id, name}]`）与 `groupedTaskLists`（`[{id, name, groupId, groupName}]`）两个字段，旧宿主整个快照仍按原字段解析，不收到这两个键。`groupName` 随快照带上，前端不再二次查找。
 - **V1 先只读的原因（历史）**：第一阶段只做展示时，`POST /project` / `POST /project/{id}` 的文档化 body 里没有 `groupId`，文件夹建 / 解散虽已文档化，把清单放进文件夹仍属未文档化行为（官方 CLI 声称可用、第三方 MCP 报告会被 V1 静默忽略），于是只读上线。第二阶段按官方 CLI 的证据补上写操作，并在真实账号验收（R44 / R45）。
@@ -976,10 +976,10 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | `src/features/plugins/PluginFocusButton.tsx` | 161 | 任务行的专注分体按钮：左半开始 / 停止（计时中显示倒计时），右半时长菜单（不计时 / 15 / 25 / 自定义，选中计时项立即开始） |
 | `src/features/plugins/PluginFocusButton.css` | 70 | 分体按钮的连体胶囊、暂停色、分隔线与时长菜单宽度 |
 | `src/lib/islandCollapseRequest.ts` | 25 | feature → 窗口的收起请求桥（`request` / `take` / `on`），避免 feature 依赖 `windows/` |
-| `src/features/plugins/PluginListFilter.tsx` | 232 | 工具栏清单筛选按钮与 fixed 菜单（当前清单 + 未完成数、各清单计数打勾、外部点击 / 岛折叠 / Escape 关闭）、底部「新建清单」两步行与「管理清单」入口 |
-| `src/features/plugins/PluginListFilter.css` | 83 | 菜单底部的新建行、错误行与两个入口按钮样式 |
-| `src/features/plugins/PluginListManager.tsx` | 378 | 清单管理浮层：列出插件发布的全部清单与文件夹（含空文件夹）、清单改名 / 删除两步确认、文件夹新建 / 改名 / 解散两步确认、清单移入文件夹的行内选择器、按命名空间隐藏做不到的按钮、Escape 逐级返回、错误原文显示 |
-| `src/features/plugins/PluginListManager.css` | 217 | 管理浮层的分组行、改名表单、行尾图标按钮、删除确认条、移入文件夹选择器与新建文件夹行 |
+| `src/features/plugins/PluginListFilter.tsx` | 256 | 工具栏清单筛选按钮与 fixed 菜单（当前清单 + 未完成数、各清单计数打勾、外部点击 / 岛折叠 / Escape 关闭）、底部「新建清单」两步行与「管理清单」入口 |
+| `src/features/plugins/PluginListFilter.css` | 116 | 清单分组、未分组分隔线及菜单底部的操作样式 |
+| `src/features/plugins/PluginListManager.tsx` | 382 | 清单管理浮层：列出插件发布的全部清单与文件夹（含空文件夹）、清单改名 / 删除两步确认、文件夹新建 / 改名 / 解散两步确认、清单移入文件夹的行内选择器、按命名空间隐藏做不到的按钮、Escape 逐级返回、错误原文显示 |
+| `src/features/plugins/PluginListManager.css` | 228 | 管理浮层的分组行、未分组分隔线、改名表单、行尾图标按钮、删除确认条、移入文件夹选择器与新建文件夹行 |
 | `src/features/plugins/pluginTaskLists.ts` | 132 | 清单推导：未完成任务按 `listId` 计数，并入插件发布的空清单，元数据名称优先（改名立即生效）、两级分组（文件夹 + 未归组）、`pluginListSections` 与 `pluginListSectionPair`（菜单丢空文件夹、管理器保留） |
 | `src/features/plugins/pluginListActions.ts` | 55 | 清单与文件夹动作：名称归一化与字符上限（清单 100 / 文件夹 64）、七个命名空间的动作拼接、`supportsListAction` 判定、新建响应里取 `{id, name}` |
 | `src/features/plugins/pluginSort.ts` | 65 | 四种排序模式（`due` / `updated` / `list` / `priority`）、`sortModesFor()` 与比较器（逾期优先看 `bucket`，再分有日期 / 无日期 / Agent 等级，模式内比较） |

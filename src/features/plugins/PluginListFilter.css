@@ -17,6 +17,17 @@
   font-weight: 600;
 }
 
+.plugin-list-menu__section--folder > .plugin-list-menu__item { padding-inline-start: 18px; }
+
+.plugin-list-menu__ungrouped {
+  margin: 4px 0 1px;
+  padding: 4px 8px 0;
+  border-top: 1px solid var(--color-white-a10);
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+}
+
 .plugin-list-menu__folder span {
   overflow: hidden;
   text-overflow: ellipsis;

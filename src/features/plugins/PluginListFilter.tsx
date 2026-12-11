@@ -182,7 +182,11 @@ export function PluginListFilter({ lists, listName, total, selected, onChange, c
             <b className="plugin-list-menu__count">{total}</b>
           </button>
           {sections.map((section) => (
-            <div key={section.title ?? "\u0000ungrouped"} className="plugin-list-menu__section">
+            <div key={section.title ?? "\u0000ungrouped"}
+              className={`plugin-list-menu__section${section.title !== null ? " plugin-list-menu__section--folder" : ""}`}>
+              {section.title === null && !!groups?.length && (
+                <p className="plugin-list-menu__ungrouped" role="presentation">{t.ungroupedLists}</p>
+              )}
               {section.title !== null && (
                 <p className="plugin-list-menu__folder" role="presentation">
                   <Folder size={12} strokeWidth={2.2} aria-hidden="true" />

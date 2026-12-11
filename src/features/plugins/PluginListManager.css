@@ -31,6 +31,17 @@
   font-weight: 600;
 }
 
+.plugin-list-manager__section--folder > .plugin-list-manager__row { margin-inline-start: 12px; }
+
+.plugin-list-manager__ungrouped {
+  margin: 6px 0 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-white-a10);
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+}
+
 .plugin-list-manager__folder-name {
   min-width: 0;
   flex: 1;
