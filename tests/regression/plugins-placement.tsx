@@ -13,6 +13,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { PLUGINS_EVENT, type InstalledPlugin, type PluginManifest } from "../../src/features/plugins/api";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
 import { PLUGIN_TASK_CONTROLS_KEY, type PluginTaskControl } from "../../src/features/plugins/task-controls/storage";
+import { PLUGIN_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginViewDefault";
 import { pluginMock } from "./settingsMocks";
 import eyeCare from "../../plugins/eye-care/fly-island-plugin.json";
 import minimax from "../../plugins/minimax/fly-island-plugin.json";
@@ -234,9 +235,17 @@ if (!query.has("test")) {
   check(!group("dingtalk") && !group("telegram"), "Uninstalling removes the message groups");
 
   const taskText = t.plugins.taskControls;
-  const taskGroup = () => groups().find((item) => item.querySelector("h2")?.textContent === taskText.title);
-  const taskSwitch = (key: PluginTaskControl) => [...(taskGroup()?.querySelectorAll<HTMLInputElement>("input[role=switch]") ?? [])]
+  const filterSortText = t.plugins.filtersSort;
+  const sortModes = TRANSLATIONS[locale].plugins.sortModes;
+  const groupByTitle = (text: string) => groups().find((item) => item.querySelector("h2")?.textContent === text);
+  const taskGroup = () => groupByTitle(taskText.title);
+  const filterSortGroup = () => groupByTitle(filterSortText.title);
+  const taskControlKeys = Object.keys(taskText.labels) as PluginTaskControl[];
+  const filterSortKeys = taskControlKeys.filter((key) => ["listFilter", "dateFilter", "priorityFilter", "sort"].includes(key));
+  const controlGroup = (key: PluginTaskControl) => filterSortKeys.includes(key) ? filterSortGroup() : taskGroup();
+  const taskSwitch = (key: PluginTaskControl) => [...(controlGroup(key)?.querySelectorAll<HTMLInputElement>("input[role=switch]") ?? [])]
     .find((input) => input.labels?.[0]?.textContent === taskText.labels[key])!;
+  const sortSelect = () => filterSortGroup()?.querySelector<HTMLButtonElement>(".settings-select button[role=combobox]");
   await act(async () => {
     pluginMock.handle?.("install_plugin", { id: dida365.id, enable: true });
     await emit(PLUGINS_EVENT);
@@ -245,10 +254,32 @@ if (!query.has("test")) {
   await open("plugins");
   check(!taskGroup(), "TickTick's display controls are absent from the Plugins page");
   await open("plugin:dida365");
-  const taskControlKeys = Object.keys(taskText.labels) as PluginTaskControl[];
-  check(title() === dida365.name[locale] && taskGroup()?.querySelectorAll("input[role=switch]").length === taskControlKeys.length
-    && taskControlKeys.every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled),
-  "TickTick's own page shows one localized, enabled switch per task control, all on by default");
+  const taskOnlyKeys = taskControlKeys.filter((key) => !filterSortKeys.includes(key));
+  check(title() === dida365.name[locale] && taskGroup()?.querySelectorAll("input[role=switch]").length === taskOnlyKeys.length
+    && taskOnlyKeys.every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled),
+  "TickTick's own page keeps the general switches in their own group, all on by default");
+  check(filterSortGroup()?.querySelectorAll("input[role=switch]").length === filterSortKeys.length
+    && filterSortKeys.every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled)
+    && sortSelect()?.textContent === sortModes.due.label,
+  "The filters and sorting group holds the four switches, all on, with due as the default order");
+  // Turning the sort switch off hides the default order; turning it back on shows the saved one.
+  await act(async () => taskSwitch("sort").click());
+  check(!sortSelect(), "Turning sort off hides the default order row");
+  await act(async () => taskSwitch("sort").click());
+  check(sortSelect()?.textContent === sortModes.due.label, "Turning sort back on keeps the saved default order");
+  // Picking an order stores it for the page's next open. The page can hold another select in its
+  // manifest settings, so keep both the trigger and the options inside this group; the settings
+  // panel scrolls, and a select whose trigger is outside the viewport closes itself again.
+  await act(async () => sortSelect()!.scrollIntoView({ block: "center" }));
+  await wait();
+  await act(async () => sortSelect()!.click());
+  await wait();
+  await act(async () => [...(filterSortGroup()?.querySelectorAll<HTMLElement>(".select-control__option") ?? [])]
+    .find((item) => item.dataset.value === "updated")!.click());
+  await wait();
+  check(sortSelect()?.textContent === sortModes.updated.label
+    && JSON.parse(localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY)!)?.dida365?.sort === "updated",
+  "Picking a default order stores it for the next open");
   await act(async () => taskSwitch("quickAddDate").click());
   await act(async () => taskSwitch("quickAdd").click());
   await act(async () => taskSwitch("details").click());
@@ -273,6 +304,13 @@ if (!query.has("test")) {
     });
     check(!taskSwitch("bookmark").checked && taskSwitch("quickAddDate").checked && !taskSwitch("editBody").disabled,
       "A storage change from another same-origin browsing context updates mounted settings without reopening");
+    await act(async () => {
+      const storage = otherWindow.contentWindow!.localStorage;
+      storage.setItem(PLUGIN_VIEW_STORAGE_KEY, JSON.stringify({ dida365: { sort: "priority" } }));
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    });
+    check(sortSelect()?.textContent === sortModes.priority.label,
+      "The default order also follows a change from another same-origin browsing context");
   } finally {
     otherWindow.remove();
   }

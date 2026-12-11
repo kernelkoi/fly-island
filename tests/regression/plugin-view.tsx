@@ -110,6 +110,35 @@ try {
     await act(async () => multi.unmount());
     localStorage.removeItem(PLUGIN_VIEW_STORAGE_KEY);
     localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
+    // The default order seeds every open; a change made on the page stays on that page.
+    storeDefault({ view: "today", show: true, dateFilters: [], lists: [], priorities: [], sort: "updated" });
+    lastRoot = await renderPanel();
+    const sortButton = () => block().querySelector<HTMLButtonElement>(".plugin-tasks__sort")!;
+    const sortItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>(".plugin-sort-menu__item")]
+      .find((item) => item.querySelector(".plugin-sort-menu__label")?.textContent === label)!;
+    check(sortButton().getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.updated.label}`
+      && titles()[1] === "收件箱的活",
+    `首次打开按保存的默认排序排列（${sortButton().getAttribute("aria-label")}；${titles().join("/")}）`);
+    await act(async () => sortButton().click()); await wait();
+    await act(async () => sortItem(t.sortModes.due.label).click()); await wait();
+    check(titles()[1] === "逾期的活" && stored().dida365.sort === "updated", "页面内切换排序只改变当前页面，不写默认值");
+    await act(async () => lastRoot.unmount());
+    lastRoot = await renderPanel();
+    check(sortButton().getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.updated.label}`,
+      "重开页面仍按保存的默认排序");
+    // Grouping by list falls back to due with one list in view and returns once several are.
+    await act(async () => lastRoot.unmount());
+    storeDefault({ view: "today", show: true, dateFilters: [], lists: [{ id: "p1", name: "工作" }], priorities: [], sort: "list" });
+    lastRoot = await renderPanel();
+    check(sortButton().getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.due.label}`,
+      "只有一个清单时，按清单排序临时回退到期日");
+    await act(async () => block().querySelector<HTMLButtonElement>(".plugin-tasks__list")!.click()); await wait();
+    await act(async () => listItem(t.allLists).click()); await wait();
+    check(sortButton().getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.list.label}`,
+      "清单范围放宽后恢复保存的按清单排序");
+    await act(async () => lastRoot.unmount());
+    localStorage.removeItem(PLUGIN_VIEW_STORAGE_KEY);
+    localStorage.removeItem(PLUGIN_LAST_VIEW_STORAGE_KEY);
     localStorage.setItem(LEGACY_ISLAND_SLOT_KEY, JSON.stringify({
       dida365: { show: false, lists: [{ id: "p1", name: "工作" }], dateFilters: ["today"] },
     }));

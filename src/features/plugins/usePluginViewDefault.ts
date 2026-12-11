@@ -8,7 +8,7 @@ import {
 export type { PluginViewDefault, PluginViewList } from "./pluginViewDefault.ts";
 
 const same = (left: PluginViewDefault, right: PluginViewDefault) =>
-  left.show === right.show && sameViewDefault(left, right);
+  left.show === right.show && left.sort === right.sort && sameViewDefault(left, right);
 
 const read = (pluginId: string) => readViewDefault(pluginId) ?? DEFAULT_PLUGIN_VIEW;
 

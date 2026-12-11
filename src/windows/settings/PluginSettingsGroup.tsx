@@ -16,6 +16,7 @@ import { refreshPlugins, usePlugins } from "../../features/plugins/usePlugins";
 import { usePlacedPlugins, usePluginName } from "../../features/plugins/usePlacedPlugins";
 import { useLocale, useTranslation } from "../../i18n";
 import { PluginDefaultViewSettings } from "./PluginDefaultViewSettings";
+import { PluginFilterSortSettings } from "./PluginFilterSortSettings";
 import { PluginIslandSlotSettings } from "./PluginIslandSlotSettings";
 import { PluginTaskControlsSettings } from "./PluginTaskControlsSettings";
 import "./PluginSettingsGroup.css";
@@ -127,8 +128,10 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
   for (const action of actions) if (action.card) cardFor(action.card).actions.push(action);
   const looseActions = actions.filter((action) => !action.card);
   const actionRows = looseActions.map((action) => actionRow(action, "actions"));
-  const taskControls = home && hasPluginTaskControlPreferences(plugin.id) && <PluginTaskControlsSettings pluginId={plugin.id} />;
+  const canFilterSort = home && hasPluginTaskControlPreferences(plugin.id) && hasPluginDefaultViewPreferences(plugin.id);
+  const taskControls = home && hasPluginTaskControlPreferences(plugin.id) && <PluginTaskControlsSettings pluginId={plugin.id} hideFilterSort={canFilterSort} />;
   const defaultView = home && hasPluginDefaultViewPreferences(plugin.id) && <PluginDefaultViewSettings pluginId={plugin.id} onPreview={onPreview} />;
+  const filterSort = canFilterSort && <PluginFilterSortSettings pluginId={plugin.id} />;
   const islandSlot = home && hasPluginIslandSlotPreferences(plugin.id) && <PluginIslandSlotSettings pluginId={plugin.id} onPreview={onPreview} />;
   // The page title already names a standalone plugin, so it opens with the plugin's identity
   // instead of repeating the name, and its actions sit in a card of their own.
@@ -144,6 +147,7 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
     {actionRows.length > 0 && <SettingsGroup title={t.actions} footer={feedbackNode("actions")}>{actionRows}</SettingsGroup>}
     {audioOutputsNode}
     {defaultView}
+    {filterSort}
     {islandSlot}
     {taskControls}
     {manifest.permissions.length > 0 && <PluginPermissions permissions={manifest.permissions} />}
@@ -162,6 +166,7 @@ export function ExternalPluginGroup({ plugin, external, page, onPreview }: { plu
     </SettingsGroup>
     {taskControls}
     {defaultView}
+    {filterSort}
     {islandSlot}
   </>;
 }

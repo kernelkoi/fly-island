@@ -1,6 +1,7 @@
 import type { TodoView } from "../todos/TodoViewSwitch";
 import { PLUGIN_DATE_WINDOWS, type PluginDateFilter } from "./pluginDateFilter.ts";
 import { PLUGIN_PRIORITY_FILTERS, type PluginPriority } from "./pluginPriority.ts";
+import { DEFAULT_PLUGIN_SORT_MODE, normalizeSortMode, type PluginSortMode } from "./pluginSort.ts";
 import { readJson, writeJson, removeItem } from "../../lib/storage.ts";
 import { hasPluginDefaultViewPreferences } from "./native/catalog.ts";
 
@@ -12,13 +13,14 @@ import { hasPluginDefaultViewPreferences } from "./native/catalog.ts";
 export type PluginViewList = { id: string | null; name: string | null };
 
 /**
- * A plugin's default view, shared by its task page and its collapsed-island slot: the view the page
- * opens with (and the toolbar bookmark returns to), whether the island slot shows, and the lists,
- * date windows and priorities both show. Picks inside a group are OR'ed and the groups are AND'ed;
- * an empty group means every value.
+ * A plugin's default view, shared by its task page and its collapsed-island slot: the view and
+ * sort the page opens with (the toolbar bookmark returns to the view), whether the island slot
+ * shows, and the lists, date windows and priorities both show. Picks inside a group are OR'ed and
+ * the groups are AND'ed; an empty group means every value.
  */
 export type PluginViewDefault = {
   view: TodoView;
+  sort: PluginSortMode;
   show: boolean;
   dateFilters: PluginDateFilter[];
   lists: PluginViewList[];
@@ -34,6 +36,7 @@ const TODO_VIEWS: TodoView[] = ["today", "calendar"];
 
 export const DEFAULT_PLUGIN_VIEW: PluginViewDefault = {
   view: "today",
+  sort: DEFAULT_PLUGIN_SORT_MODE,
   show: true,
   dateFilters: [],
   lists: [],
@@ -101,6 +104,7 @@ export function normalizeViewDefault(value: unknown): PluginViewDefault | null {
   const raw = value as Record<string, unknown>;
   return {
     view: TODO_VIEWS.includes(raw.view as TodoView) ? raw.view as TodoView : "today",
+    sort: normalizeSortMode(raw.sort),
     show: raw.show !== false,
     dateFilters: asDateFilters(raw),
     lists: asLists(raw),
@@ -145,7 +149,7 @@ export function sameViewDefault(
 }
 
 const isFactory = (view: PluginViewDefault) =>
-  view.show && sameViewDefault(view, DEFAULT_PLUGIN_VIEW);
+  view.show && view.sort === DEFAULT_PLUGIN_SORT_MODE && sameViewDefault(view, DEFAULT_PLUGIN_VIEW);
 
 function clearLegacy(pluginId: string): void {
   const store = normalizeViewStore(readJson(LEGACY_ISLAND_SLOT_KEY));

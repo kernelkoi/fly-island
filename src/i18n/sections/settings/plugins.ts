@@ -14,6 +14,7 @@ export type SettingsPluginsText = {
     views: { today: string; calendar: string };
     list: string; date: string; priority: string;
   };
+  filtersSort: { title: string; hint: string; defaultSort: string; defaultSortHint: string };
   islandSlot: { title: string; show: string; description: string; hint: string };
   empty: string; installed: string; available: string; install: string; update: string;
   uninstall: string; enabled: string; permissions: string; retry: string; save: string;
@@ -62,6 +63,12 @@ export const zhCN: SettingsPluginsText = {
     list: "清单",
     date: "日期",
     priority: "优先级",
+  },
+  filtersSort: {
+    title: "筛选与排序",
+    hint: "选择岛上任务页显示的筛选与排序控件。关闭开关不会更改任务或清单；默认排序只决定打开页面时的顺序，页面上临时切换不会改动这里。",
+    defaultSort: "默认排序",
+    defaultSortHint: "每次打开任务页按这个顺序排列；在页面上切换只影响当前页面。",
   },
   islandSlot: {
     title: "岛上图标",
@@ -156,6 +163,12 @@ export const en: SettingsPluginsText = {
     list: "Lists",
     date: "Dates",
     priority: "Priority",
+  },
+  filtersSort: {
+    title: "Filters & sorting",
+    hint: "Choose which filter and sorting controls the island’s task page shows. Turning one off doesn’t change your tasks or lists; the default order only decides how the page opens, and switching on the page doesn’t change it.",
+    defaultSort: "Default sort",
+    defaultSortHint: "Each time the task page opens it uses this order; changing it on the page affects only that page.",
   },
   islandSlot: {
     title: "Island icon",

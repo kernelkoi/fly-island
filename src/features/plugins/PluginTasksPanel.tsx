@@ -17,7 +17,7 @@ import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
 import { TaskRow } from "./PluginTaskRow";
 import type { PluginDateFilter } from "./pluginDateFilter";
-import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
+import { effectiveSortMode, sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { pluginPriority, type PluginPriority } from "./pluginPriority";
 import { listLabel, pluginListSectionPair, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { pluginMoveTargets } from "./pluginTaskMenuActions";
@@ -51,7 +51,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   // The task being worked on, shared with the collapsed island.
   const focus = usePluginFocusOrNone();
   // The default view, shared with the collapsed island and edited in Settings. It seeds a first
-  // launch and the toolbar bookmark restores it; the page's own state (kept as the last view) is
+  // launch and its default sort seeds every open; the page's own state (kept as the last view) is
   // what a later open continues from, so a settings edit never moves the page underneath them.
   const controls = usePluginTaskControls(id);
   const defaultView = usePluginViewDefault(id);
@@ -77,7 +77,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   // Keep a picked destination after the last visible task in it is gone.
   const [pickedLists, setPicked] = useState<PluginTaskList[]>(() => controls.listFilter
     ? initialView.lists.map(listEntry).filter((entry): entry is PluginTaskList => entry !== null) : NO_LISTS);
-  const [sort, setSort] = useState<PluginSortMode>("due");
+  // Read storage directly: a remount must start from what is saved now, not a cached snapshot.
+  const [sort, setSort] = useState<PluginSortMode>(() => readViewDefault(id)?.sort ?? "due");
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
   const [managing, setManaging] = useState(false);
   const detailOpener = useRef<HTMLButtonElement | null>(null);
@@ -95,7 +96,6 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
     if (!controls.listFilter) { setPicked(NO_LISTS); setManaging(false); }
     if (!controls.dateFilter) setDateFilter(NO_DATES);
     if (!controls.priorityFilter) setPriorityFilter(NO_PRIORITIES);
-    if (!controls.sort) setSort("due");
     if (!controls.details) setDetailFor(null);
   }, [controls]);
   // The plugin's list set is the truth once it publishes one: a deleted list drops its pick
@@ -165,7 +165,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   const priorityShown = !isCalendar && controls.priorityFilter && (priorityFilter.length > 0 || sessions.some((session) => pluginPriority(session) !== "none"));
   const hasDateFilter = !isCalendar && controls.dateFilter && (dateFilters.length > 0 || sessions.some((session) => session.due));
   const sortModes = sortModesFor(picks.length === 1 ? 1 : byList.size);
-  const activeSort = controls.sort && sortModes.includes(sort) ? sort : "due";
+  const activeSort = effectiveSortMode(sort, sortModes, controls.sort);
   const showList = scope === "all" && searching || picks.length !== 1 && byList.size > 1;
   const emptySearch = searching && shown.length === 0;
   const { openRows, doneRows } = useMemo(() => {

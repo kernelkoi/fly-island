@@ -7,6 +7,14 @@ export type PluginSortMode = "due" | "updated" | "list" | "priority";
 /** Menu order. The first one is the default. */
 export const PLUGIN_SORT_MODES: PluginSortMode[] = ["due", "updated", "list", "priority"];
 
+/** The order a page uses when the preference is missing or the sort control is off. */
+export const DEFAULT_PLUGIN_SORT_MODE: PluginSortMode = "due";
+
+/** A stored mode that is missing or no longer known reads as the default. */
+export function normalizeSortMode(value: unknown): PluginSortMode {
+  return PLUGIN_SORT_MODES.includes(value as PluginSortMode) ? value as PluginSortMode : DEFAULT_PLUGIN_SORT_MODE;
+}
+
 /**
  * Grouping by list can only reorder rows when more than one list is in view, so the option is
  * dropped once a single list is picked (or the plugin only has one) instead of offering a mode
@@ -14,6 +22,19 @@ export const PLUGIN_SORT_MODES: PluginSortMode[] = ["due", "updated", "list", "p
  */
 export function sortModesFor(listCount: number) {
   return PLUGIN_SORT_MODES.filter((mode) => mode !== "list" || listCount > 1);
+}
+
+/**
+ * The order the page actually applies: the sort control must be on and the mode must be one it
+ * can honour right now. The caller keeps its own pick, so turning the control back on, or
+ * widening the list filter back to several lists, restores the mode rather than resetting it.
+ */
+export function effectiveSortMode(
+  mode: PluginSortMode,
+  modes: readonly PluginSortMode[],
+  enabled: boolean,
+): PluginSortMode {
+  return enabled && modes.includes(mode) ? mode : DEFAULT_PLUGIN_SORT_MODE;
 }
 
 /** 0 = overdue, 1 = a task with a day, 2 = a task without one, 3 = an agent session. Overdue

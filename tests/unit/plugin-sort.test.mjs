@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sortModesFor, sortOpenSessions } from "../../src/features/plugins/pluginSort.ts";
+import { DEFAULT_PLUGIN_SORT_MODE, effectiveSortMode, normalizeSortMode, sortModesFor, sortOpenSessions } from "../../src/features/plugins/pluginSort.ts";
 import { pluginPriority } from "../../src/features/plugins/pluginPriority.ts";
 
 const today = "2026-11-18";
@@ -87,4 +87,25 @@ test("grouping by list is only offered while several lists are in view", () => {
   assert.deepEqual(sortModesFor(3), ["due", "updated", "list", "priority"]);
   assert.deepEqual(sortModesFor(1), ["due", "updated", "priority"]);
   assert.deepEqual(sortModesFor(0), ["due", "updated", "priority"]);
+});
+
+test("a stored sort mode that is missing or unknown reads as the default", () => {
+  assert.equal(DEFAULT_PLUGIN_SORT_MODE, "due");
+  assert.equal(normalizeSortMode("updated"), "updated");
+  assert.equal(normalizeSortMode("list"), "list");
+  assert.equal(normalizeSortMode("priority"), "priority");
+  assert.equal(normalizeSortMode(undefined), "due");
+  assert.equal(normalizeSortMode(null), "due");
+  assert.equal(normalizeSortMode("bogus"), "due");
+});
+
+test("the effective order falls back to due while the control or the mode is unavailable", () => {
+  const all = sortModesFor(3);
+  assert.equal(effectiveSortMode("updated", all, true), "updated");
+  // Turning the sort control off reads as due without losing the page's pick.
+  assert.equal(effectiveSortMode("updated", all, false), "due");
+  // Grouping by list disappears with one list in view, then comes back with the mode still picked.
+  assert.equal(effectiveSortMode("list", all, true), "list");
+  assert.equal(effectiveSortMode("list", sortModesFor(1), true), "due");
+  assert.equal(effectiveSortMode("list", sortModesFor(2), true), "list");
 });

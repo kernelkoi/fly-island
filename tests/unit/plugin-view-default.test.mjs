@@ -27,14 +27,14 @@ test("a damaged saved view falls back per field instead of half-restoring", () =
   assert.equal(normalizeViewDefault(null), null);
   assert.equal(normalizeViewDefault("nope"), null);
   assert.equal(normalizeViewDefault([]), null);
-  assert.deepEqual(DEFAULT_PLUGIN_VIEW, { view: "today", show: true, dateFilters: [], lists: [], priorities: [] });
+  assert.deepEqual(DEFAULT_PLUGIN_VIEW, { view: "today", sort: "due", show: true, dateFilters: [], lists: [], priorities: [] });
   assert.deepEqual(
     normalizeViewDefault({ view: "calendar", show: false, dateFilters: ["week", "today"], lists: [{ id: "p1", name: "工作" }], priorities: ["high"] }),
-    { view: "calendar", show: false, dateFilters: ["today", "week"], lists: [{ id: "p1", name: "工作" }], priorities: ["high"] },
+    { view: "calendar", sort: "due", show: false, dateFilters: ["today", "week"], lists: [{ id: "p1", name: "工作" }], priorities: ["high"] },
   );
   assert.deepEqual(
     normalizeViewDefault({ view: "upcoming", dateFilters: ["month", "today", 3], lists: "p1", priorities: ["urgent", "high", 3] }),
-    { view: "today", show: true, dateFilters: ["today"], lists: [], priorities: ["high"] },
+    { view: "today", sort: "due", show: true, dateFilters: ["today"], lists: [], priorities: ["high"] },
   );
   // An object with no fields still reads as a factory view, so a saved-but-blank entry is kept
   // rather than turned into null.
@@ -44,7 +44,7 @@ test("a damaged saved view falls back per field instead of half-restoring", () =
 test("the old task-page shape still loads: one date window and string list keys", () => {
   assert.deepEqual(
     normalizeViewDefault({ view: "calendar", dateFilter: "week", lists: ["id:p1", "name:工作", "id:p1", " "], priorities: ["low", "high"] }),
-    { view: "calendar", show: true, dateFilters: ["week"], lists: [{ id: "p1", name: null }, { id: null, name: "工作" }], priorities: ["high", "low"] },
+    { view: "calendar", sort: "due", show: true, dateFilters: ["week"], lists: [{ id: "p1", name: null }, { id: null, name: "工作" }], priorities: ["high", "low"] },
   );
   assert.deepEqual(normalizeViewDefault({ dateFilter: "all" }).dateFilters, [], "the old all filter reads as no pick");
 });
@@ -52,7 +52,7 @@ test("the old task-page shape still loads: one date window and string list keys"
 test("the old island-slot shape still loads: listId, a single date and the show switch", () => {
   assert.deepEqual(
     normalizeViewDefault({ show: false, listId: "p1", listName: "工作", dateFilter: "today" }),
-    { view: "today", show: false, dateFilters: ["today"], lists: [{ id: "p1", name: "工作" }], priorities: [] },
+    { view: "today", sort: "due", show: false, dateFilters: ["today"], lists: [{ id: "p1", name: "工作" }], priorities: [] },
   );
   assert.deepEqual(normalizeViewDefault({ lists: [], listId: "p1" }).lists, [],
     "an empty new list means every list, not the old field");
@@ -63,7 +63,7 @@ test("the old island-slot shape still loads: listId, a single date and the show 
       dateFilters: ["overdue", "today", "bogus", "all"],
       priorities: ["low", "high", "low", "bogus", 5],
     }),
-    { view: "today", show: true, dateFilters: ["today", "overdue"],
+    { view: "today", sort: "due", show: true, dateFilters: ["today", "overdue"],
       lists: [{ id: "p2", name: "生活" }, { id: "p1", name: null }], priorities: ["high", "low"] },
   );
 });
@@ -75,7 +75,7 @@ test("the store keeps one view per plugin id and drops broken entries", () => {
     "": { view: "calendar" },
   });
   assert.deepEqual(store.dida365,
-    { view: "today", show: true, dateFilters: ["today"], lists: [{ id: "inbox", name: null }], priorities: [] });
+    { view: "today", sort: "due", show: true, dateFilters: ["today"], lists: [{ id: "inbox", name: null }], priorities: [] });
   assert.equal(store.broken, undefined);
   assert.equal(store[""], undefined);
   assert.deepEqual(normalizeViewStore(null), {});
@@ -109,11 +109,26 @@ test("preferences persist under the shared key and a factory view clears it", (t
   }), undefined);
   assert.deepEqual(JSON.parse(values.get(PLUGIN_VIEW_STORAGE_KEY)), {
     dida365: {
-      view: "calendar", show: false, dateFilters: ["today", "overdue"],
+      view: "calendar", sort: "due", show: false, dateFilters: ["today", "overdue"],
       lists: [{ id: "p1", name: "工作" }, { id: null, name: "生活" }], priorities: ["high"],
     },
   });
   assert.deepEqual(readViewDefault("dida365").view, "calendar");
+  writeViewDefault("dida365", DEFAULT_PLUGIN_VIEW);
+  assert.equal(values.has(PLUGIN_VIEW_STORAGE_KEY), false);
+});
+
+test("a default sort persists on its own and a reset back to due clears it", (t) => {
+  const values = mockStorage(t);
+  // Only the sort differs from the factory view; it still needs an entry so the page can read it.
+  writeViewDefault("dida365", { ...DEFAULT_PLUGIN_VIEW, sort: "updated" });
+  assert.deepEqual(readViewDefault("dida365"), { ...DEFAULT_PLUGIN_VIEW, sort: "updated" });
+  assert.equal(JSON.parse(values.get(PLUGIN_VIEW_STORAGE_KEY)).dida365.sort, "updated");
+  // A damaged value reads as the default instead of failing the whole entry.
+  values.set(PLUGIN_VIEW_STORAGE_KEY, JSON.stringify({ dida365: { sort: "bogus" } }));
+  assert.deepEqual(readViewDefault("dida365"), DEFAULT_PLUGIN_VIEW);
+  writeViewDefault("dida365", { ...DEFAULT_PLUGIN_VIEW, sort: "priority" });
+  assert.equal(readViewDefault("dida365").sort, "priority");
   writeViewDefault("dida365", DEFAULT_PLUGIN_VIEW);
   assert.equal(values.has(PLUGIN_VIEW_STORAGE_KEY), false);
 });
@@ -124,7 +139,7 @@ test("the old island-slot picks apply until the shared view is written once", (t
     dida365: { show: false, listId: "p1", listName: "工作", dateFilter: "today", priorities: ["high"] },
   }));
   assert.deepEqual(readViewDefault("dida365"), {
-    view: "today", show: false, dateFilters: ["today"], lists: [{ id: "p1", name: "工作" }], priorities: ["high"],
+    view: "today", sort: "due", show: false, dateFilters: ["today"], lists: [{ id: "p1", name: "工作" }], priorities: ["high"],
   });
   writeViewDefault("dida365", { ...DEFAULT_PLUGIN_VIEW, view: "calendar" });
   assert.equal(values.has(LEGACY_ISLAND_SLOT_KEY), false, "writing migrates the plugin off the old key");

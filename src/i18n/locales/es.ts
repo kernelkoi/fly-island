@@ -1397,6 +1397,12 @@ const es: Translations = {
         date: "Fechas",
         priority: "Prioridad",
       },
+      filtersSort: {
+        title: "Filtros y orden",
+        hint: "Elige los controles de filtro y orden que muestra la página de tareas de la isla. Ocultarlos no modifica tus tareas ni tus listas; el orden predeterminado solo decide cómo se abre la página, y cambiarlo en la página no lo modifica.",
+        defaultSort: "Orden predeterminado",
+        defaultSortHint: "Cada vez que se abre la página de tareas usa este orden; cambiarlo en la página solo afecta a esa página.",
+      },
       islandSlot: {
         title: "Icono en la isla",
         show: "Mostrar las tareas pendientes en la isla recogida",

@@ -26,6 +26,9 @@ export const DEFAULT_PLUGIN_TASK_CONTROLS = Object.freeze({
 export type PluginTaskControl = keyof typeof DEFAULT_PLUGIN_TASK_CONTROLS;
 export type PluginTaskControls = Readonly<Record<PluginTaskControl, boolean>>;
 export const PLUGIN_TASK_CONTROL_KEYS = Object.keys(DEFAULT_PLUGIN_TASK_CONTROLS) as PluginTaskControl[];
+/** The controls that narrow and order the page's rows; Settings presents them as one group. */
+export const PLUGIN_FILTER_SORT_CONTROLS: readonly PluginTaskControl[] =
+  ["listFilter", "dateFilter", "priorityFilter", "sort"];
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
