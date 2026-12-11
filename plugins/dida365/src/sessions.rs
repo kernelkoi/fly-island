@@ -11,7 +11,7 @@ pub(crate) const ROW_CAP: usize = 200;
 /// provider's completed-tasks answer is itself capped at 200 rows, so that is the honest limit.
 pub(crate) const DONE_CAP: usize = 200;
 
-pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize, allow_move: bool) -> Vec<Value> {
+pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize, allow_move: bool, allow_rename: bool) -> Vec<Value> {
     let mut ordered = tasks.to_vec();
     // One reading of the clock for the whole snapshot: rows and their order cannot disagree
     // because a minute ticked between two comparisons.
@@ -65,6 +65,11 @@ pub(crate) fn build_sessions(tasks: &[TaskEntry], cap: usize, allow_move: bool) 
         // extra slot accepts it, an older host rejects the whole snapshot over the count.
         if allow_move {
             prefixes.push(format!("move.{}.{}.", task.project_id, task.id));
+        }
+        // Renaming the row is the tenth: the new title is the suffix, so the host can call
+        // `name.<清单>.<任务>.<新标题>` without declaring one namespace per day here.
+        if allow_rename {
+            prefixes.push(format!("name.{}.{}.", task.project_id, task.id));
         }
         sessions.push(task_row(
             &format!("{}:{}", task.project_id, task.id),
@@ -137,7 +142,7 @@ pub(crate) fn snapshot_from_memory(state: &PluginState) -> Value {
         .filter(|(key, _)| state.published.contains(*key) && !done_keys.contains(key.as_str()))
         .map(|(_, entry)| entry.clone())
         .collect();
-    let mut sessions = build_sessions(&open, ROW_CAP, state.host_task_move);
+    let mut sessions = build_sessions(&open, ROW_CAP, state.host_task_move, state.host_task_rename);
     append_done(&mut sessions, &state.done);
     let mut snapshot = if sessions.is_empty() {
         json!({ "composer": true })

@@ -60,6 +60,38 @@
   line-height: 1.35;
 }
 
+/* The rename input takes the title's place while editing: same weight, ellipsis-free
+   (an input must not eat the caret's room), one line only. */
+.plugin-detail__rename {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.plugin-detail__rename:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; border-radius: var(--corner-xs); }
+
+.plugin-detail__rename-btn {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-xs);
+  color: var(--text-3);
+  background: transparent;
+  cursor: pointer;
+}
+
+.plugin-detail__rename-btn:hover { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-detail__rename-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
 .plugin-detail__close {
   width: 22px;
   height: 22px;

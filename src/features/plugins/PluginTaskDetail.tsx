@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, X } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { holdIslandPicker } from "../../lib/islandPicker";
 import { runPluginAction, type PluginSession } from "./api";
@@ -17,6 +17,10 @@ export function detailPrefix(session: PluginSession) {
 }
 function savePrefixOf(session: PluginSession) {
   return session.actionPrefixes?.find((prefix) => prefix === `save.${session.id.replace(":", ".")}.`);
+}
+/** Rows that declared the tenth namespace get a title editor; the new title is the action's tail. */
+function renamePrefixOf(session: PluginSession) {
+  return session.actionPrefixes?.find((prefix) => prefix === `name.${session.id.replace(":", ".")}.`);
 }
 
 /** The body cap, matching the dida365 plugin's `BODY_MAX_CHARS`; the textarea stops at it. */
@@ -50,12 +54,18 @@ export function PluginTaskDetail({ pluginId, session, allowEdit, allowDelete, on
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [renameSaved, setRenameSaved] = useState(false);
+  const [renameSaving, setRenameSaving] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const id = useId();
   const prefix = detailPrefix(session);
   const savePrefix = allowEdit ? savePrefixOf(session) : undefined;
+  const renamePrefix = allowEdit ? renamePrefixOf(session) : undefined;
 
   useEffect(() => {
     if (!prefix) { setFailed(t.detailUnavailable); return; }
@@ -136,6 +146,26 @@ export function PluginTaskDetail({ pluginId, session, allowEdit, allowDelete, on
     }
   };
 
+  // Resolves true only when the write reached the plugin; on success the row republishes
+  // with its new name, so the popup closes and the island already shows it.
+  const rename = async (): Promise<boolean> => {
+    if (!renamePrefix || renameSaving) return false;
+    const title = renameDraft.trim();
+    if (!title) { setRenameError(t.renameEmpty); return false; }
+    setRenameSaving(true);
+    setRenameError(null);
+    try {
+      await runPluginAction(pluginId, `${renamePrefix}${title}`);
+      setRenameSaved(true);
+      return true;
+    } catch (error) {
+      setRenameError(pluginFailureDetail(error, t) ?? t.renameFailed);
+      return false;
+    } finally {
+      setRenameSaving(false);
+    }
+  };
+
   const body = detail ? detailBody(detail) : "";
   const items = detail ? detail.items : [];
   const dirty = savePrefix !== undefined && draft !== body;
@@ -143,7 +173,56 @@ export function PluginTaskDetail({ pluginId, session, allowEdit, allowDelete, on
     <div className="plugin-detail-overlay" ref={cardRef} role="dialog" aria-modal="true" aria-label={t.detailTitle} aria-describedby={id}>
       <div className="plugin-detail">
         <div className="plugin-detail__head">
-          <span className="plugin-detail__title">{session.title}</span>
+          {renaming && renamePrefix ? (
+            <input
+              className="plugin-detail__rename"
+              value={renameDraft}
+              maxLength={200}
+              aria-label={t.renameTask}
+              autoFocus
+              onChange={(event) => {
+                setRenameDraft(event.target.value);
+                setRenameSaved(false);
+                setRenameError(null);
+              }}
+              onKeyDown={(event) => {
+                // Enter saves, Escape cancels; the IME's own Enter never acts on the text.
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void rename().then((ok) => { if (ok) onClose(); });
+                } else if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setRenaming(false);
+                  setRenameDraft(session.title);
+                  setRenameError(null);
+                  setRenameSaved(false);
+                }
+              }}
+            />
+          ) : (
+            <>
+              <span className="plugin-detail__title">{session.title}</span>
+              {renamePrefix && (
+                <PluginTooltips>
+                  <button
+                    className="plugin-detail__rename-btn"
+                    type="button"
+                    aria-label={t.renameTask}
+                    data-tip={t.renameTask}
+                    onClick={() => {
+                      setRenameDraft(session.title);
+                      setRenaming(true);
+                      setRenameError(null);
+                      setRenameSaved(false);
+                    }}
+                  >
+                    <Pencil size={13} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </PluginTooltips>
+              )}
+            </>
+          )}
           {/* Deleting from the detail is the clearer door: the user is looking at the task itself.
               A confirmed delete republishes and the row is gone, so the popup closes with it. */}
           {allowDelete && <PluginDeleteButton pluginId={pluginId} session={session} onError={setDeleteError} onDeleted={onClose} tooltips={false} confirmationContainer={cardRef} />}
@@ -154,6 +233,7 @@ export function PluginTaskDetail({ pluginId, session, allowEdit, allowDelete, on
           </PluginTooltips>
         </div>
         {deleteError && <p className="plugin-detail__failed" role="alert">{deleteError}</p>}
+        {renameError && <p className="plugin-detail__failed" role="alert">{renameError}</p>}
         {failed ? (
           <p className="plugin-detail__failed" role="alert">{failed}</p>
         ) : !detail ? (
@@ -197,6 +277,27 @@ export function PluginTaskDetail({ pluginId, session, allowEdit, allowDelete, on
             )}
             {!savePrefix && !body && (!isChecklistDetail(detail) || items.length === 0) && (
               <p className="plugin-detail__empty" role="status">{t.detailEmpty}</p>
+            )}
+            {renaming && renamePrefix && (
+              <div className="plugin-detail__foot">
+                <button className="plugin-detail__save" type="button" disabled={renameSaving} onClick={() => { void rename(); }}>
+                  {renameSaving ? t.detailSaving : t.saveDetail}
+                </button>
+                <button
+                  className="plugin-detail__cancel"
+                  type="button"
+                  disabled={renameSaving}
+                  onClick={() => {
+                    setRenaming(false);
+                    setRenameDraft(session.title);
+                    setRenameError(null);
+                    setRenameSaved(false);
+                  }}
+                >
+                  {t.cancelDetailEdit}
+                </button>
+                {renameSaved && <span className="plugin-detail__saved" role="status">{t.renameSaved}</span>}
+              </div>
             )}
             {savePrefix && (
               <div className="plugin-detail__foot">

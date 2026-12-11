@@ -121,6 +121,13 @@ export type PluginPageText = {
   detailLoading: string;
   detailUnavailable: string;
   detailClose: string;
+  /** The task title's edit button above the detail popup: its accessible name, the button beside
+   *  the old name once it turns into an input, and the lines for a failed rename and a saved one. */
+  renameTask: string;
+  renamePlaceholder: (title: string) => string;
+  renameFailed: string;
+  renameSaved: string;
+  renameEmpty: string;
   checklistItems: string;
   detailEmpty: string;
   /** The todo view's search: the toolbar's toggle button, the input's placeholder and accessible
@@ -278,6 +285,11 @@ export const zhCN: PluginPageText = {
   detailLoading: "正在获取详情…",
   detailUnavailable: "无法获取任务详情",
   detailClose: "关闭详情",
+  renameTask: "重命名任务",
+  renamePlaceholder: (title) => `新名称（原：${title}）`,
+  renameFailed: "重命名失败，请重试",
+  renameSaved: "已重命名",
+  renameEmpty: "名称不能为空",
   checklistItems: "子任务",
   detailEmpty: "这条任务还没有内容",
   searchToggle: "搜索任务",
@@ -415,6 +427,11 @@ export const en: PluginPageText = {
   detailLoading: "Loading details…",
   detailUnavailable: "Details unavailable",
   detailClose: "Close details",
+  renameTask: "Rename task",
+  renamePlaceholder: (title) => `New name (was: ${title})`,
+  renameFailed: "Rename failed, please retry",
+  renameSaved: "Renamed",
+  renameEmpty: "Name cannot be empty",
   checklistItems: "Checklist",
   detailEmpty: "This task has no content yet",
   searchToggle: "Search tasks",

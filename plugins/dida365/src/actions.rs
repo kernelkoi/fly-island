@@ -3,7 +3,7 @@
 use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::sync::Mutex;
-use crate::api::{complete_task, create_project, create_task, delete_project, delete_task, fetch_projects, fetch_task, move_task, rename_project, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
+use crate::api::{complete_task, create_project, create_task, delete_project, delete_task, fetch_projects, fetch_task, move_task, rename_project, rename_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
 use crate::model::{detail_due_time, detail_is_current, entry_from_task, local_due_millis, now_millis, pretty_task_title, DoneEntry, PluginState, ProjectList, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
@@ -114,6 +114,24 @@ pub(crate) fn parse_move_action(action_id: &str) -> Option<(&str, &str, &str)> {
     let (task_id, target) = task_id.split_once('.')?;
     let target = target.trim();
     (target == "inbox" || valid_project_id(target)).then_some((project_id, task_id, target))
+}
+
+/// `name.<projectId>.<taskId>.<new title>`: everything after the third dot is the new title, dots
+/// and newlines included — split directly rather than through `parse_id_action`, whose length
+/// caps would measure the title along with the task id. The cap counts characters like the
+/// frontend's rename input; the provider starts rejecting longer names well before this.
+pub(crate) fn parse_rename_action(action_id: &str) -> Option<(&str, &str, &str)> {
+    let payload = action_id.strip_prefix("name.")?;
+    let (project_id, rest) = payload.split_once('.')?;
+    let (task_id, title) = rest.split_once('.')?;
+    if project_id.is_empty() || task_id.is_empty() || project_id.len() > 4096 || task_id.len() > 4096 {
+        return None;
+    }
+    let title = title.trim();
+    if title.is_empty() || title.chars().count() > 200 || title.contains('\0') {
+        return None;
+    }
+    Some((project_id, task_id, title))
 }
 
 /// `due.<projectId>.<taskId>.<YYYY-MM-DD>` sets a new day; `clear` removes it.
@@ -669,6 +687,25 @@ pub(crate) fn handle(
     }
     if action_id.starts_with("move.") {
         return Err("Invalid TickTick move action".to_owned());
+    }
+    if let Some((project_id, task_id, title)) = parse_rename_action(action_id) {
+        rename_task(api, project_id, task_id, title)?;
+        // The row's title is what the page shows in its row and detail popup; update it in
+        // memory so the republished snapshot renames the row without waiting for the next poll.
+        let key = format!("{project_id}:{task_id}");
+        if let Some(entry) = state.last_open.get_mut(&key) {
+            entry.title = title.to_owned();
+            entry.modified_at = now_millis();
+            state.verify_misses.remove(&key);
+            publish(snapshot_from_memory(&state));
+        } else if let Some(entry) = state.done.iter_mut().find(|entry| entry.key == key) {
+            entry.title = title.to_owned();
+            publish(snapshot_from_memory(&state));
+        }
+        return Ok(json!(true));
+    }
+    if action_id.starts_with("name.") {
+        return Err("Invalid TickTick rename action".to_owned());
     }
     let Some((project_id, task_id)) = parse_id_action(action_id, "complete.") else {
         return Err("Unknown TickTick action".to_owned());

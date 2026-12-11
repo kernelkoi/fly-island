@@ -180,6 +180,9 @@ pub(crate) struct PluginState {
     /// The connected host accepts a ninth row namespace (`move.<清单>.<任务>.`); older hosts
     /// reject the whole snapshot over it, so it is only published when advertised.
     pub(crate) host_task_move: bool,
+    /// The connected host accepts a tenth row namespace (`name.<清单>.<任务>.`); older hosts
+    /// reject the whole snapshot over it, so it is only published when advertised.
+    pub(crate) host_task_rename: bool,
 }
 
 pub(crate) fn now_millis() -> i64 {

@@ -1,7 +1,7 @@
 mod completed_list;
 mod write_consistency;
 
-use crate::actions::{detail_payload, parse_create_action, parse_delete_action, parse_detail_action, parse_due_action, parse_id_action, parse_list_create_action, parse_list_delete_action, parse_list_rename_action, parse_move_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};
+use crate::actions::{detail_payload, parse_create_action, parse_delete_action, parse_detail_action, parse_due_action, parse_id_action, parse_list_create_action, parse_list_delete_action, parse_list_rename_action, parse_move_action, parse_rename_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};
 use crate::api::all_day_due;
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_local_due_datetime,
@@ -69,7 +69,7 @@ fn repeated_past_due_task_is_overdue_not_today() {
     let two_days_ago = today - Duration::days(2);
     let mut repeated = open_task("t1", "重复任务", Some(two_days_ago), 1);
     repeated.repeat_flag = true;
-    let session = &build_sessions(&[repeated], ROW_CAP, false)[0];
+    let session = &build_sessions(&[repeated], ROW_CAP, false, false)[0];
     assert_eq!(session["bucket"], json!("overdue"));
     assert_eq!(session["due"], two_days_ago.to_string());
     assert_eq!(session["repeat"], json!(true));
@@ -125,7 +125,7 @@ fn task_rows_carry_the_calendar_day_and_repeat_metadata() {
     let mut repeated = open_task("t1", "重复任务", Some(yesterday), 1);
     repeated.repeat_flag = true;
     let tasks = vec![repeated, open_task("t2", "逾期任务", Some(yesterday), 2)];
-    let sessions = build_sessions(&tasks, ROW_CAP, false);
+    let sessions = build_sessions(&tasks, ROW_CAP, false, false);
     // 重复任务的过去到期日就是逾期实例，留在原日期，供日历显示拖欠了几天。
     let repeated = sessions.iter().find(|session| session["title"] == "重复任务").unwrap();
     let overdue = sessions.iter().find(|session| session["title"] == "逾期任务").unwrap();
@@ -140,7 +140,7 @@ fn task_rows_carry_the_calendar_day_and_repeat_metadata() {
     assert_eq!(overdue["bucket"], json!("overdue"));
     assert_eq!(repeated["status"], json!("running"));
     assert_eq!(overdue["status"], json!("running"));
-    let someday = &build_sessions(&[open_task("t3", "以后", None, 3)], ROW_CAP, false)[0];
+    let someday = &build_sessions(&[open_task("t3", "以后", None, 3)], ROW_CAP, false, false)[0];
     assert_eq!(someday["bucket"], json!("future"));
     assert_eq!(someday["due"], json!(null));
 }
@@ -151,7 +151,7 @@ fn inbox_rows_carry_the_inbox_list_id_but_no_list_name() {
     let mut inbox = open_task("t1", "收件箱任务", Some(today), 1);
     inbox.project_id = "inbox".into();
     inbox.project_name = String::new();
-    let session = &build_sessions(&[inbox], ROW_CAP, false)[0];
+    let session = &build_sessions(&[inbox], ROW_CAP, false, false)[0];
     // 前端凭 listId 识别收集箱并用自己的文案命名；清单名留空，避免把某种语言写死进插件。
     assert_eq!(session["listId"], json!("inbox"));
     assert_eq!(session["cwd"], json!(null));
@@ -163,7 +163,7 @@ fn sessions_stop_at_the_hosts_two_hundred_row_cap() {
     let tasks: Vec<TaskEntry> = (0..250)
         .map(|index| open_task(&format!("t{index}"), &format!("任务{index}"), Some(today), index as i64))
         .collect();
-    assert_eq!(build_sessions(&tasks, ROW_CAP, false).len(), 200);
+    assert_eq!(build_sessions(&tasks, ROW_CAP, false, false).len(), 200);
 }
 
 #[test]
@@ -261,7 +261,7 @@ fn a_verified_lookup_counts_only_a_completion_the_provider_reports_for_today() {
 
 #[test]
 fn done_rows_follow_the_open_rows_and_undo_instead_of_completing() {
-    let mut sessions = build_sessions(&[open_task("t1", "没做的活", None, 1)], ROW_CAP, false);
+    let mut sessions = build_sessions(&[open_task("t1", "没做的活", None, 1)], ROW_CAP, false, false);
     append_done(&mut sessions, &[done_entry("p1:t9", "刚做完的活", 1_700_000_000_000)]);
     assert_eq!(sessions.len(), 2);
     assert_eq!(sessions[0]["id"], json!("p1:t1"));
@@ -276,7 +276,7 @@ fn done_rows_follow_the_open_rows_and_undo_instead_of_completing() {
 fn the_done_group_only_uses_what_the_open_rows_leave() {
     // 200 条未完成任务已经用满额度时，已完成行不应把待办挤出去。
     let tasks: Vec<TaskEntry> = (0..200).map(|index| open_task(&format!("t{index}"), "活", None, index)).collect();
-    let mut sessions = build_sessions(&tasks, ROW_CAP, false);
+    let mut sessions = build_sessions(&tasks, ROW_CAP, false, false);
     append_done(&mut sessions, &[done_entry("p1:t9", "刚做完的活", 1)]);
     assert_eq!(sessions.len(), 200);
     assert!(!sessions.iter().any(|session| session["status"] == "completed"));
@@ -311,7 +311,7 @@ fn only_the_providers_four_priority_levels_survive_the_round_trip() {
         let task = json!({"id": "t1", "title": "有优先级的活", "priority": raw});
         assert_eq!(parse_priority(&task), expected);
         let entry = entry_from_task(&task, "p1", "计划").unwrap();
-        assert_eq!(build_sessions(&[entry], ROW_CAP, false)[0]["priority"], json!(expected));
+        assert_eq!(build_sessions(&[entry], ROW_CAP, false, false)[0]["priority"], json!(expected));
     }
     // The done group carries the same level: an undone row comes back with its priority.
     let mut entry = open_task("t1", "高优先级的活", None, 1);
@@ -328,12 +328,16 @@ fn due_actions_carry_a_day_or_a_clear_and_rows_declare_only_the_namespace() {
         assert_eq!(parse_due_action(bad), None, "{bad}");
     }
     // The snapshot declares one namespace per editable field, not one id per possible day.
-    let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP, false)[0];
+    let session = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP, false, false)[0];
     assert_eq!(session["actionPrefixes"], json!(["due.p1.t1.", "detail.p1.t1.", "save.p1.t1.", "search.", "repeat.p1.t1.", "time.p1.t1.", "delete.p1.t1.", "schedule.p1.t1."]));
     // A host that advertised the extra slot also gets the move namespace, reaching nine.
-    let moved = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP, true)[0];
+    let moved = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP, true, false)[0];
     assert_eq!(moved["actionPrefixes"].as_array().map(Vec::len), Some(9));
     assert_eq!(moved["actionPrefixes"][8], json!("move.p1.t1."));
+    // A host that advertised the tenth slot also gets the rename namespace.
+    let renamed = &build_sessions(&[open_task("t1", "改到期日", None, 1)], ROW_CAP, false, true)[0];
+    assert_eq!(renamed["actionPrefixes"].as_array().map(Vec::len), Some(9));
+    assert_eq!(renamed["actionPrefixes"][8], json!("name.p1.t1."));
     // A done row reads its detail, takes part in the page's search and can be deleted.
     assert_eq!(done_row(&done_entry("p1:t9", "刚做完的活", 1))["actionPrefixes"], json!(["detail.p1.t9.", "search.", "delete.p1.t9."]));
 }
@@ -378,22 +382,22 @@ fn repeat_and_time_actions_parse_the_rule_the_day_and_the_rejections() {
 #[test]
 fn rows_publish_the_recurrence_rule_and_anchor_the_provider_holds() {
     let task = json!({"id": "t1", "title": "每天重复", "repeatFlag": "RRULE:FREQ=DAILY", "repeatFrom": "1"});
-    let session = &build_sessions(&[crate::model::entry_from_task(&task, "p1", "计划").unwrap()], ROW_CAP, false)[0];
+    let session = &build_sessions(&[crate::model::entry_from_task(&task, "p1", "计划").unwrap()], ROW_CAP, false, false)[0];
     assert_eq!(session["repeat"], json!(true));
     assert_eq!(session["repeatRule"], json!("RRULE:FREQ=DAILY"));
     assert_eq!(session["repeatFrom"], json!("1"));
     // An anchor the plugin cannot write back publishes as absent, not as a value the editor
     // would echo into a write; a plain task carries neither field.
     let odd = json!({"id": "t2", "title": "奇怪的锚点", "repeatFlag": "RRULE:FREQ=DAILY", "repeatFrom": "9"});
-    let session = &build_sessions(&[crate::model::entry_from_task(&odd, "p1", "计划").unwrap()], ROW_CAP, false)[0];
+    let session = &build_sessions(&[crate::model::entry_from_task(&odd, "p1", "计划").unwrap()], ROW_CAP, false, false)[0];
     assert_eq!(session["repeatFrom"], json!(null));
     // A legacy or nonstandard flag string never reaches the wire: the host rejects a whole
     // publish over one invalid repeatRule, so anything without the rule prefix stays absent.
     let legacy = json!({"id": "t4", "title": "老格式", "repeatFlag": "every day", "repeatFrom": "0"});
-    let session = &build_sessions(&[crate::model::entry_from_task(&legacy, "p1", "计划").unwrap()], ROW_CAP, false)[0];
+    let session = &build_sessions(&[crate::model::entry_from_task(&legacy, "p1", "计划").unwrap()], ROW_CAP, false, false)[0];
     assert_eq!(session["repeatRule"], json!(null));
     assert_eq!(session["repeatFrom"], json!(null));
-    let plain = &build_sessions(&[open_task("t3", "普通任务", None, 3)], ROW_CAP, false)[0];
+    let plain = &build_sessions(&[open_task("t3", "普通任务", None, 3)], ROW_CAP, false, false)[0];
     assert_eq!(plain["repeatRule"], json!(null));
     assert_eq!(plain["repeatFrom"], json!(null));
 }
@@ -470,6 +474,35 @@ fn a_move_target_must_be_a_known_list_and_a_different_one() {
         let (result, _) = run_action(action, &server, &state);
         assert_eq!(result, Ok(json!(true)), "{action}");
     }
+}
+
+#[test]
+fn a_rename_carries_the_whole_title_and_republishes_the_row() {
+    // Everything after the ids is the new title: dots and spaces stay as written.
+    assert_eq!(parse_rename_action("name.p1.t9.新的.名字"), Some(("p1", "t9", "新的.名字")));
+    assert_eq!(parse_rename_action("name.p1.t9.  改个名  "), Some(("p1", "t9", "改个名")));
+    for bad in [
+        "name.p1.t9",
+        "name.p1.t9.",
+        "name.p1.t9.   ",
+        "name..t9.x",
+        "save.p1.t9.x",
+    ] {
+        assert_eq!(parse_rename_action(bad), None, "{bad}");
+    }
+    assert!(parse_rename_action(&format!("name.p1.t9.{}", "测".repeat(201))).is_none());
+    let server = Server::new(|_| Some(("204 No Content", "")));
+    let state = Mutex::new(PluginState::default());
+    {
+        let mut state = state.lock().unwrap_or_else(|error| error.into_inner());
+        state.last_open.insert("p1:t1".into(), open_task("t1", "旧名字", None, 1));
+        state.published.insert("p1:t1".into());
+    }
+    let (result, published) = run_action("name.p1.t1.新名字", &server, &state);
+    assert_eq!(result, Ok(json!(true)));
+    let saved = state.lock().unwrap_or_else(|error| error.into_inner()).last_open["p1:t1"].title.clone();
+    assert_eq!(saved, "新名字");
+    assert_eq!(published.unwrap()["sessions"][0]["title"], json!("新名字"));
 }
 
 #[test]

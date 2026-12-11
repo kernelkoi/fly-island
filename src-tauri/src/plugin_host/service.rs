@@ -144,6 +144,9 @@ impl Host {
         // Reserved host capability: a row may declare a ninth action namespace for moving the
         // task to another list; older hosts reject a publish carrying it.
         settings["_host-task-move"] = json!(true);
+        // Reserved host capability: a row may declare a tenth namespace for renaming its title;
+        // older hosts reject a publish carrying it.
+        settings["_host-task-rename"] = json!(true);
         let hosted_breaks = crate::eye_care::supports_host_windows(&p.manifest);
         if hosted_breaks { settings["_host-eye-care-windows"] = json!(true); }
         let break_language_english = settings["language"] == "en";

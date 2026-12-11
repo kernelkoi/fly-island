@@ -240,6 +240,17 @@ pub(crate) fn update_task_body(api: &Api<'_>, project_id: &str, task_id: &str, f
     Ok(())
 }
 
+/// Rename the task. The update endpoint is a patch like `update_task_body`: only `title` is sent,
+/// so dates, priority and the body stay as the provider holds them. An empty string would clear
+/// the title the way a cleared body clears the text, but the provider rejects it (实测
+/// 2026-12-10), so a rename only reaches this endpoint with a non-empty name — the caller
+/// checks that before calling.
+pub(crate) fn rename_task(api: &Api<'_>, project_id: &str, task_id: &str, title: &str) -> Result<(), String> {
+    let payload = json!({"id": task_id, "projectId": project_id, "title": title});
+    post_write(api, &format!("/task/{task_id}"), &payload, "title update")?;
+    Ok(())
+}
+
 /// Set the task's due day together with a wall-clock time, or as all-day when `time` is `None`.
 /// The timestamp carries the machine's own offset like `all_day_due`, so the time the user
 /// picked survives the provider's UTC storage; `startDate` is cleared as in `update_due_date`.

@@ -443,6 +443,13 @@
 - **验收**：见第 7.2 第 44 步；浏览器自动检查在 `pluginEditChecks.ts`（菜单项、目标清单列表、成功与失败移动）与 `pluginDetailChecks.ts`（⋯ 菜单的删除确认与焦点回退）。
 - **落点**：`src/features/plugins/PluginTaskMenu.tsx` / `.css`（⋯ 按钮与三视图菜单）、`pluginTaskMenuActions.ts`（菜单项判定与目标清单过滤）、`PluginTaskRow.tsx`（只留开始 + 菜单）、`PluginTasksPanel.tsx`（`moveTargets`）、`PluginScheduleEditor.tsx`（`menu` 呈现方式）、`usePluginPopover.ts`（外部锚点）、`task-controls/storage.ts`（`moveTask` 默认开）、`plugins/dida365/src/actions.rs`（`parse_move_action` / 行重排）、`api.rs`（`move_task`）、`sessions.rs`（第 9 个前缀）、`model.rs` / `main.rs`（`host_task_move`）、`src-tauri/src/plugin_host/protocol.rs` / `service.rs`（上限 9 与 `_host-task-move`）、i18n（`moreActions` / `menu*` / `moveTask`）。
 
+### R42 任务重命名（2026-12-10）
+
+- **规则**：详情弹窗标题旁新增铅笔按钮（`allowEdit` 且行声明了 `name.` 命名空间时出现），点击后标题变成行内输入框：Enter 或「保存」提交，Escape 或「取消」还原，空名/全空白拒绝提交并提示。成功后弹窗关闭，行就地改名重排（`modified_at` 刷新），不用等下一轮轮询。改名按钮和正文编辑一样受「设置 → 滴答清单 → 岛上显示」的编辑开关控制。
+- **协议**：第 10 个行命名空间 `name.<清单id>.<任务id>.`，新标题是动作 id 的尾段（点、空格、换行都按原样携带，插件按 200 字符上限校验）。宿主把 `actionPrefixes` 上限从 9 提到 10，并在初始化设置里注入保留键 `_host-task-rename: true`；插件只在看到该键时发布这第 10 个前缀，旧宿主仍按 9 个前缀发布，详情弹窗没有改名入口。
+- **写回**：`POST /open/v1/task/{taskId}`（与改正文同一 patch 端点），body 只带 `{"id", "projectId", "title"}`，其余字段由服务商原样保留。成功后更新内存行的 `title` 与 `modified_at` 并立即重发快照；已完成行同样可改名（更新 `done` 组）。空标题会被服务商拒绝，插件解析层就先挡掉。
+- **落点**：`src/features/plugins/PluginTaskDetail.tsx`（`renamePrefixOf` / `rename` / 标题行编辑态）、`PluginTaskDetail.css`（`plugin-detail__rename*`）、`plugins/dida365/src/actions.rs`（`parse_rename_action` / handle 分支）、`api.rs`（`rename_task`）、`sessions.rs`（第 10 个前缀）、`model.rs` / `main.rs`（`host_task_rename`）、`src-tauri/src/plugin_host/protocol.rs` / `service.rs`（上限 10 与 `_host-task-rename`）、i18n（`renameTask` / `renamePlaceholder` / `renameFailed` / `renameSaved` / `renameEmpty`）。
+
 ---
 
 这一节是可移植到任何语言的判定逻辑，推荐配单测固化。
