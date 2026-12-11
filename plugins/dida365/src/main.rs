@@ -35,6 +35,7 @@ fn main() {
         state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
         state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
         state.host_task_lists = settings["_host-task-lists"] == true;
+        state.host_task_groups = settings["_host-task-groups"] == true;
         state.host_task_move = settings["_host-task-move"] == true;
         state.host_task_rename = settings["_host-task-rename"] == true;
         poll::poll_ticktick(&api::Api::new(token), &mut state)
@@ -49,6 +50,7 @@ fn main() {
             state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
             state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
             state.host_task_lists = settings["_host-task-lists"] == true;
+            state.host_task_groups = settings["_host-task-groups"] == true;
             state.host_task_move = settings["_host-task-move"] == true;
         state.host_task_rename = settings["_host-task-rename"] == true;
         }
@@ -78,6 +80,7 @@ fn main() {
                 state.host_task_actions_v2 = settings["_host-task-actions-v2"] == true;
                 state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
                 state.host_task_lists = settings["_host-task-lists"] == true;
+                state.host_task_groups = settings["_host-task-groups"] == true;
                 state.host_task_move = settings["_host-task-move"] == true;
         state.host_task_rename = settings["_host-task-rename"] == true;
                 poll::poll_ticktick(&api::Api::new(token), &mut state)

@@ -530,7 +530,7 @@ pub(crate) fn handle(
             return Ok(json!(true));
         };
         state.lists.retain(|list| list.id != id);
-        state.lists.push(ProjectList { id: id.clone(), name: provider_name.clone() });
+        state.lists.push(ProjectList { id: id.clone(), name: provider_name.clone(), group_id: None, group_name: None });
         state.lists.sort_by(|left, right| left.id.cmp(&right.id));
         publish(snapshot_from_memory(&state));
         // The page selects the new list right away, before the refresh lands.

@@ -49,6 +49,32 @@ pub(crate) fn fetch_projects(api: &Api<'_>) -> Result<Vec<Value>, String> {
     Ok(projects.to_vec())
 }
 
+/// The account's folders (project groups). A folder is a grouping container: it holds lists, not
+/// tasks. The project objects themselves carry `groupId` to say which folder they sit under.
+/// An empty response means no folders exist; the API does not error on that.
+pub(crate) fn fetch_project_groups(api: &Api<'_>) -> Result<Vec<(String, String)>, String> {
+    let response = ureq::get(&format!("{}/project/group", api.base))
+        .set("Authorization", &api.token_header())
+        .set("Accept", "application/json")
+        .timeout(Duration::from_secs(10))
+        .call()
+        .map_err(|error| format!("TickTick project group list failed: {error}"))?;
+
+    let payload: Value = read_response(response, LIST_RESPONSE_MAX).map_err(|error| format!("TickTick project group payload invalid: {error}"))?;
+    let groups = payload.as_array().or_else(|| payload["data"].as_array())
+        .ok_or("TickTick project group payload is missing the groups array")?;
+
+    let mut result = Vec::new();
+    for group in groups {
+        let id = group["id"].as_str().unwrap_or_default().to_owned();
+        let name = group["name"].as_str().unwrap_or_default().to_owned();
+        if !id.is_empty() {
+            result.push((id, name));
+        }
+    }
+    Ok(result)
+}
+
 pub(crate) fn fetch_project_tasks(api: &Api<'_>, project_id: &str, project_name: &str) -> Result<Vec<TaskEntry>, String> {
     let response = ureq::get(&format!("{}/project/{project_id}/data", api.base))
         .set("Authorization", &api.token_header())

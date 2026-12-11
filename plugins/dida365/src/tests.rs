@@ -461,8 +461,8 @@ fn a_move_target_must_be_a_known_list_and_a_different_one() {
     {
         let mut state = state.lock().unwrap_or_else(|error| error.into_inner());
         state.lists = vec![
-            ProjectList { id: "p1".into(), name: "计划".into() },
-            ProjectList { id: "p2".into(), name: "工作".into() },
+            ProjectList { id: "p1".into(), name: "计划".into(), group_id: None, group_name: None },
+            ProjectList { id: "p2".into(), name: "工作".into(), group_id: None, group_name: None },
         ];
     }
     for action in ["move.p1.t1.p9", "move.p1.t1.p1"] {

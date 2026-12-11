@@ -693,7 +693,7 @@ fn a_create_answer_without_a_body_finds_the_new_list_once() {
     }));
     let mut state = PluginState::default();
     state.host_task_lists = true;
-    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into(), group_id: None, group_name: None });
     let state = Mutex::new(state);
     let (result, _) = run_action("list.create.学习", &server, &state);
     assert_eq!(result, Ok(json!({"id":"p9","name":"学习"})));
@@ -709,7 +709,7 @@ fn renaming_a_list_updates_its_rows_without_a_poll() {
     }));
     let mut state = PluginState::default();
     state.host_task_lists = true;
-    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into(), group_id: None, group_name: None });
     state.published.insert("p1:t1".into());
     state.last_open.insert("p1:t1".into(), open_task("t1", "活", None, 1));
     let state = Mutex::new(state);
@@ -735,8 +735,8 @@ fn deleting_a_list_forgets_its_rows_and_names_them_for_the_host() {
     let mut state = PluginState::default();
     state.host_task_lists = true;
     state.host_task_actions_v2 = true;
-    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
-    state.lists.push(ProjectList { id: "p2".into(), name: "生活".into() });
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into(), group_id: None, group_name: None });
+    state.lists.push(ProjectList { id: "p2".into(), name: "生活".into(), group_id: None, group_name: None });
     state.published.insert("p1:t1".into());
     state.last_open.insert("p1:t1".into(), open_task("t1", "要删的活", None, 1));
     let mut other = open_task("t2", "留下的活", None, 2);
@@ -774,8 +774,8 @@ fn moving_a_task_rekeys_its_row_and_names_the_old_key_for_the_host() {
     }));
     let mut state = PluginState::default();
     state.host_task_actions_v2 = true;
-    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into() });
-    state.lists.push(ProjectList { id: "p2".into(), name: "生活".into() });
+    state.lists.push(ProjectList { id: "p1".into(), name: "计划".into(), group_id: None, group_name: None });
+    state.lists.push(ProjectList { id: "p2".into(), name: "生活".into(), group_id: None, group_name: None });
     state.published.insert("p1:t1".into());
     state.last_open.insert("p1:t1".into(), open_task("t1", "换清单的活", None, 1));
     let state = Mutex::new(state);

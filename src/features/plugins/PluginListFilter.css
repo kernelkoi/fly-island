@@ -1,6 +1,28 @@
 /* The list filter's footer: create a list and open the manager. It stays at the menu's bottom
    while the list itself scrolls, so both actions are always one click away. */
 
+/* A folder's block: the title row plus the lists under it. */
+.plugin-list-menu__section {
+  display: flex;
+  flex-direction: column;
+}
+
+.plugin-list-menu__folder {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 8px 1px;
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  font-weight: 600;
+}
+
+.plugin-list-menu__folder span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .plugin-list-menu__footer {
   position: sticky;
   bottom: 0;

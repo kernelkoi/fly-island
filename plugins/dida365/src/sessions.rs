@@ -173,5 +173,19 @@ pub(crate) fn snapshot_from_memory(state: &PluginState) -> Value {
         snapshot["taskLists"] = json!(lists);
         snapshot["taskListActions"] = json!(["list.create.", "list.rename.", "list.delete."]);
     }
+    // Folders ride the same gated publish: a host that did not advertise the grouping wire field
+    // rejects the extra key, so the previous snapshot stands without it.
+    if state.host_task_groups {
+        let groups: Vec<Value> = state.groups.iter()
+            .map(|group| json!({"id": group.id, "name": group.name}))
+            .collect();
+        let lists: Vec<Value> = state.lists.iter()
+            .filter_map(|list| list.group_id.as_ref().map(|gid| {
+                json!({"id": list.id, "name": list.name, "groupId": gid, "groupName": list.group_name.clone().unwrap_or_default()})
+            }))
+            .collect();
+        snapshot["taskGroups"] = json!(groups);
+        snapshot["groupedTaskLists"] = json!(lists);
+    }
     snapshot
 }

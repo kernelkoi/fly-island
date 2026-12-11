@@ -10,6 +10,8 @@ export const t = TRANSLATIONS[locale].plugins;
 
 const name = { "zh-CN": "滴答清单", en: "TickTick" };
 type List = { id: string; name: string };
+type Group = { id: string; name: string };
+type GroupedList = { id: string; name: string; groupId: string; groupName: string };
 type Row = {
   id: string; title: string; detail: null; kind: "task"; cwd: string | null; listId: string | null;
   due: null; repeat: false; repeatRule: null; repeatFrom: null; status: "running"; updatedAt: number;
@@ -33,6 +35,9 @@ const live = {
     composer: true,
     taskLists: [{ id: "p1", name: "工作" }, { id: "p2", name: "空清单" }] as List[],
     taskListActions: ["list.create.", "list.rename.", "list.delete."] as string[],
+    // "工作" sits in a folder; the empty folder proves an empty folder is not drawn.
+    taskGroups: [{ id: "g1", name: "公司" }, { id: "g2", name: "空文件夹" }] as Group[],
+    groupedTaskLists: [{ id: "p1", name: "工作", groupId: "g1", groupName: "公司" }] as GroupedList[],
   },
 };
 const snapshot = {
@@ -84,12 +89,15 @@ mockIPC((command, payload) => {
     const list = live.dida365.taskLists.find((entry) => entry.id === id);
     if (!list) throw "List not found";
     list.name = listName;
+    const groupedList = live.dida365.groupedTaskLists.find((entry) => entry.id === id);
+    if (groupedList) groupedList.name = listName;
     for (const session of live.dida365.sessions) if (session.listId === id) session.cwd = listName;
     return true;
   }
   if (action.startsWith("list.delete.")) {
     const id = action.slice("list.delete.".length);
     live.dida365.taskLists = live.dida365.taskLists.filter((entry) => entry.id !== id);
+    live.dida365.groupedTaskLists = live.dida365.groupedTaskLists.filter((entry) => entry.id !== id);
     live.dida365.sessions = live.dida365.sessions.filter((session) => session.listId !== id);
     return true;
   }

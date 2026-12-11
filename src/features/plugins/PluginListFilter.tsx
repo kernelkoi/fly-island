@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Plus, Settings2 } from "lucide-react";
+import { Check, ChevronDown, Folder, Plus, Settings2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { holdIslandPicker } from "../../lib/islandPicker";
 import { pluginFailureDetail } from "./errors";
 import { normalizeListName } from "./pluginListActions";
-import type { PluginTaskList } from "./pluginTaskLists";
+import type { PluginTaskList, PluginTaskListGroup } from "./pluginTaskLists";
 import "./PluginListFilter.css";
 
 const GAP = 6;
@@ -18,7 +18,7 @@ const EDGE = 6;
  * is drawn into the page for the same reason as the sort picker: the plugin list scrolls and would
  * clip an absolutely placed menu.
  */
-export function PluginListFilter({ lists, listName, total, selected, onChange, createList, manage }: {
+export function PluginListFilter({ lists, listName, total, selected, onChange, createList, manage, groups, ungrouped }: {
   lists: PluginTaskList[];
   listName: (list: PluginTaskList) => string;
   total: number;
@@ -28,6 +28,10 @@ export function PluginListFilter({ lists, listName, total, selected, onChange, c
   createList?: (name: string) => Promise<void>;
   /** Opens the list manager; absent when the plugin cannot rename or delete lists. */
   manage?: () => void;
+  /** Folder sections in provider order; absent on plugins that publish no folders. */
+  groups?: PluginTaskListGroup[];
+  /** Lists outside any folder, shown after the folder sections. */
+  ungrouped?: PluginTaskList[];
 }) {
   const t = useTranslation().plugins;
   const [open, setOpen] = useState(false);
@@ -44,6 +48,12 @@ export function PluginListFilter({ lists, listName, total, selected, onChange, c
     : picked.length === 1 ? listName(picked[0])
     : t.listsSelected(picked.length);
   const count = picked.length === 0 ? total : picked.reduce((sum, list) => sum + list.count, 0);
+  // Folder sections first, then the lists outside any folder; a plugin that publishes no folders
+  // renders one flat section, exactly as before.
+  const sections: { title: string | null; items: PluginTaskList[] }[] = groups && ungrouped
+    ? [...groups.map((group) => ({ title: group.groupName, items: group.lists })),
+       ...(ungrouped.length ? [{ title: null, items: ungrouped }] : [])]
+    : [{ title: null, items: lists }];
 
   // Placed under the button, above it when the page bottom is close, and kept inside the window.
   useLayoutEffect(() => {
@@ -171,25 +181,35 @@ export function PluginListFilter({ lists, listName, total, selected, onChange, c
             <span className="plugin-list-menu__name">{t.allLists}</span>
             <b className="plugin-list-menu__count">{total}</b>
           </button>
-          {lists.map((list) => {
-            const active = selected.includes(list.key);
-            return (
-              <button
-                key={list.key}
-                className="plugin-sort-menu__item plugin-list-menu__item"
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={active}
-                onClick={() => onChange(active ? selected.filter((key) => key !== list.key) : [...selected, list.key])}
-              >
-                <span className="plugin-sort-menu__check" aria-hidden="true">
-                  {active && <Check size={12} strokeWidth={3} />}
-                </span>
-                <span className="plugin-list-menu__name">{listName(list)}</span>
-                <b className="plugin-list-menu__count">{list.count}</b>
-              </button>
-            );
-          })}
+          {sections.map((section) => (
+            <div key={section.title ?? "\u0000ungrouped"} className="plugin-list-menu__section">
+              {section.title !== null && (
+                <p className="plugin-list-menu__folder" role="presentation">
+                  <Folder size={12} strokeWidth={2.2} aria-hidden="true" />
+                  <span>{section.title}</span>
+                </p>
+              )}
+              {section.items.map((list) => {
+                const active = selected.includes(list.key);
+                return (
+                  <button
+                    key={list.key}
+                    className="plugin-sort-menu__item plugin-list-menu__item"
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={active}
+                    onClick={() => onChange(active ? selected.filter((key) => key !== list.key) : [...selected, list.key])}
+                  >
+                    <span className="plugin-sort-menu__check" aria-hidden="true">
+                      {active && <Check size={12} strokeWidth={3} />}
+                    </span>
+                    <span className="plugin-list-menu__name">{listName(list)}</span>
+                    <b className="plugin-list-menu__count">{list.count}</b>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
           {(createList || manage) && (
             <div className="plugin-list-menu__footer">
               {createList && (creating ? (

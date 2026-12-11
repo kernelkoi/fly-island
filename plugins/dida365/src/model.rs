@@ -144,6 +144,19 @@ pub(crate) fn detail_is_current(
 pub(crate) struct ProjectList {
     pub(crate) id: String,
     pub(crate) name: String,
+    /// The folder (project group) this list sits under, if any. `None` for ungrouped lists.
+    pub(crate) group_id: Option<String>,
+    /// The folder's display name. A folder deleted in the provider leaves the id dangling;
+    /// the frontend keeps showing the last known name, so the row never regresses to
+    /// "未分组" over a transient group-read failure.
+    pub(crate) group_name: Option<String>,
+}
+
+/// A folder (project group) the account holds. Names its lists; carries no tasks of its own.
+#[derive(Clone, Debug)]
+pub(crate) struct ProjectGroup {
+    pub(crate) id: String,
+    pub(crate) name: String,
 }
 
 /// What the plugin remembers between polls. The list endpoint never returns completed tasks, so
@@ -175,8 +188,14 @@ pub(crate) struct PluginState {
     pub(crate) host_task_actions_v3: bool,
     /// The provider's task lists, empty ones included. Sorted by id so a publish is stable.
     pub(crate) lists: Vec<ProjectList>,
+    /// The provider's folders, empty ones included. Sorted by id so a publish is stable.
+    pub(crate) groups: Vec<ProjectGroup>,
     /// The connected host accepts `taskLists` and list management actions.
     pub(crate) host_task_lists: bool,
+    /// The connected host accepts a eleventh row namespace (`group.<文件夹>.<任务>.`) in the same
+    /// shape as `_host-task-groups`: folders as display-only groupings, writes go back to the
+    /// provider app. Older hosts reject the field over the whole snapshot.
+    pub(crate) host_task_groups: bool,
     /// The connected host accepts a ninth row namespace (`move.<清单>.<任务>.`); older hosts
     /// reject the whole snapshot over it, so it is only published when advertised.
     pub(crate) host_task_move: bool,

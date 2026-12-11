@@ -19,7 +19,7 @@ import { TaskRow } from "./PluginTaskRow";
 import type { PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { pluginPriority, type PluginPriority } from "./pluginPriority";
-import { listLabel, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
+import { listLabel, pluginListSections, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { pluginMoveTargets } from "./pluginTaskMenuActions";
 import { DEFAULT_PLUGIN_VIEW, readViewDefault, sameViewDefault, viewListKey, type PluginViewDefault, type PluginViewList } from "./pluginViewDefault";
 import { readLastView, writeLastView } from "./pluginLastView";
@@ -29,20 +29,21 @@ import { usePluginSearch } from "./usePluginSearch";
 import { usePluginTaskControls } from "./usePluginTaskControls";
 import { useLocale, useTranslation } from "../../i18n";
 import { getLocalDateString } from "../../utils/date";
-import { runPluginAction, type PluginQuota, type PluginSession, type PluginSetting, type PluginTaskListMeta, type Localized } from "./api";
+import { runPluginAction, type PluginGroupedTaskList, type PluginQuota, type PluginSession, type PluginSetting, type PluginTaskGroup, type PluginTaskListMeta, type Localized } from "./api";
 import { refreshPlugins, usePlugins } from "./usePlugins";
 import "./PluginTasksPanel.css";
 import "./PluginTasksPanelSearch.css";
 
 const NO_SESSIONS: PluginSession[] = [];
 const NO_LISTS_META: PluginTaskListMeta[] = [];
+const NO_TASK_GROUPS: PluginTaskGroup[] = []; const NO_GROUPED_LISTS: PluginGroupedTaskList[] = [];
 const NO_LISTS: PluginTaskList[] = [];
 const NO_DATES: PluginDateFilter[] = [];
 const NO_PRIORITIES: PluginPriority[] = [];
 const VIEWS: TodoView[] = ["today", "calendar"];
 
 /** One plugin block: its name, the todo/calendar switch, and the open view. */
-function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions, hasSettings, setupFields, onOpenSettings }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[]; hasSettings: boolean; setupFields: readonly PluginSetting[]; onOpenSettings?: (pluginId: string) => void }) {
+function PluginBlock({ id, name, quota, composer, composerPriority, composerUndated, sessions, stale, configured, available, taskLists, taskListActions, taskGroups, groupedTaskLists, hasSettings, setupFields, onOpenSettings }: { id: string; name: Localized; quota: PluginQuota[]; composer: boolean; composerPriority: boolean; composerUndated: boolean; sessions: PluginSession[]; stale: boolean; configured: boolean; available: boolean; taskLists?: PluginTaskListMeta[]; taskListActions?: string[]; taskGroups?: PluginTaskGroup[]; groupedTaskLists?: PluginGroupedTaskList[]; hasSettings: boolean; setupFields: readonly PluginSetting[]; onOpenSettings?: (pluginId: string) => void }) {
   const { locale } = useLocale();
   const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const dateSeparator = locale === "zh-CN" || locale === "ja" ? "、" : ", ";
@@ -54,7 +55,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   // what a later open continues from, so a settings edit never moves the page underneath them.
   const controls = usePluginTaskControls(id);
   const defaultView = usePluginViewDefault(id);
-  const knownLists = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox, taskLists ?? NO_LISTS_META), [sessions, t.plugins.inbox, taskLists]);
+  const knownListsAll = useMemo(() => pluginTaskLists(sessions, t.plugins.inbox, taskLists ?? NO_LISTS_META, taskGroups ?? NO_TASK_GROUPS, groupedTaskLists ?? NO_GROUPED_LISTS), [sessions, t.plugins.inbox, taskLists, taskGroups, groupedTaskLists]);
+  const knownLists = knownListsAll.lists;
   const moveTargets = useMemo(() => pluginMoveTargets([...knownLists.values()], t.plugins.inbox), [knownLists, t.plugins.inbox]);
   // Metadata is authoritative when the plugin publishes it: a list that vanished from it was
   // deleted, so a pick for it must not linger. An older plugin sends none; keep its old behavior.
@@ -64,7 +66,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   function listEntry(list: PluginViewList): PluginTaskList | null {
     const key = viewListKey(list);
     if (!key) return null;
-    return knownLists.get(key) ?? { key, id: list.id, name: list.name ?? list.id ?? key, count: 0 };
+    return knownLists.get(key) ?? { key, id: list.id, name: list.name ?? list.id ?? key, count: 0, groupId: null, groupName: null };
   }
   // Read once, at mount: a first launch opens with the default view from Settings, later opens
   // continue from the combination the page was last left in.
@@ -122,6 +124,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   const lists = useMemo(() => controls.listFilter
     ? [...byList.values()].sort((a, b) => a.name.localeCompare(b.name, locale) || a.key.localeCompare(b.key))
     : NO_LISTS, [controls.listFilter, byList, locale]);
+  // Folder sections for the menu and the manager; picks for vanished lists stay ungrouped.
+  const listGroups = useMemo(() => pluginListSections(knownListsAll, byList, locale), [knownListsAll, byList, locale]);
   const setListKeys = (keys: string[]) => setPicked(
     keys.map((key) => byList.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry)),
   );
@@ -130,7 +134,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
     await refreshPlugins();
     const created = createdList(result);
     // Select it at once, so the next quick add lands there; the refresh fills in its count.
-    if (created) setPicked([{ key: `id:${created.id}`, id: created.id, name: created.name, count: 0 }]);
+    if (created) setPicked([{ key: `id:${created.id}`, id: created.id, name: created.name, count: 0, groupId: null, groupName: null }]);
   }, [id]);
   const listName = (entry: PluginTaskList) => entry.id && lists.some((other) => other.key !== entry.key && other.name === entry.name)
     ? `${entry.name} (${entry.id})`
@@ -271,6 +275,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
                 onChange={setListKeys}
                 createList={canCreateList ? createList : undefined}
                 manage={canManageLists ? () => setManaging(true) : undefined}
+                groups={listGroups.groups}
+                ungrouped={listGroups.ungrouped}
               />
             )}
           </div>
@@ -355,7 +361,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
           showing the previous task's body until its fetch answers. */}
       {controls.details && detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor}
         allowEdit={controls.editBody} allowDelete={controls.deleteTask} onClose={closeDetail} />}
-      {managing && <PluginListManager pluginId={id} lists={lists} onClose={() => setManaging(false)} />}
+      {managing && <PluginListManager pluginId={id} lists={lists} groups={listGroups.groups} ungrouped={listGroups.ungrouped} onClose={() => setManaging(false)} />}
     </section>
   );
 }
@@ -380,7 +386,7 @@ export function PluginTasksPanel({ onOpenSettings }: { onOpenSettings?: (pluginI
       if (!live || (live.status !== "running" && !recovering && !booting)) return [];
       const hasContent = live.sessions.length > 0 || live.quota.length > 0 || live.composer === true || (live.taskLists?.length ?? 0) > 0;
       if (!hasContent && (!live.stale || booting) && live.settingsConfigured !== false) return [];
-      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, composerUndated: live.composerUndated === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions, hasSettings: p.manifest.settings.length > 0, setupFields: p.manifest.settings.filter((setting) => setting.type === "secret"), onOpenSettings }];
+      return [{ id, name: p.manifest.name, quota: live.quota, composer: live.composer === true, composerPriority: live.composerPriority === true, composerUndated: live.composerUndated === true, sessions: live.sessions, stale: live.stale === true, configured: live.settingsConfigured !== false, available: live.status === "running", taskLists: live.taskLists, taskListActions: live.taskListActions, taskGroups: live.taskGroups, groupedTaskLists: live.groupedTaskLists, hasSettings: p.manifest.settings.length > 0, setupFields: p.manifest.settings.filter((setting) => setting.type === "secret"), onOpenSettings }];
     });
   return (
     <PluginTooltips>

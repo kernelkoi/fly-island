@@ -61,6 +61,15 @@ try {
       "清单菜单底部有新建和管理入口");
     check(menuItem("空清单")?.querySelector(".plugin-list-menu__count")?.textContent === "0",
       "没有任务的空清单也列在筛选里");
+    // Folders group their lists; a folder with no lists is dropped instead of drawn empty.
+    check(document.querySelector(".plugin-list-menu__folder")?.textContent === "公司",
+      "有文件夹时菜单按文件夹分节");
+    check([...document.querySelectorAll(".plugin-list-menu__section")].some((section) =>
+      section.querySelector(".plugin-list-menu__folder")?.textContent === "公司"
+      && [...section.querySelectorAll(".plugin-list-menu__name")].some((entry) => entry.textContent === "工作")),
+      "清单排在它所属的文件夹下");
+    check(![...document.querySelectorAll(".plugin-list-menu__folder")].some((entry) => entry.textContent === "空文件夹"),
+      "空文件夹不画出来");
 
     await act(async () => menuAction(t.newList)!.click());
     await wait();
@@ -89,6 +98,9 @@ try {
       "管理清单打开对话框");
     check(["工作", "空清单", "学习"].every((label) => managerRow(label)),
       "对话框列出插件发布的全部清单");
+    // The manager groups its rows the same way, so names line up with the filter's sections.
+    check(document.querySelector(".plugin-list-manager__folder")?.textContent === "公司",
+      "管理器也按文件夹分节");
 
     await act(async () => managerButton(t.renameList("工作"))!.click());
     await wait();

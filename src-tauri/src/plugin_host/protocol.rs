@@ -46,6 +46,14 @@ pub struct Contributions {
     /// start with one of these. Publish it together with `taskLists`; wire-only otherwise.
     #[serde(default, rename = "taskListActions")]
     pub task_list_actions: Vec<String>,
+    /// Folders (project groups) the plugin accounts for, with the lists that sit under them.
+    /// Only sent to a host that advertised `_host-task-groups`; older hosts reject the fields.
+    #[serde(default, rename = "taskGroups")]
+    pub task_groups: Vec<TaskGroup>,
+    /// Lists carrying their folder membership: group id plus the group's name. Lists with no
+    /// folder stay in `taskLists` only, so an ungrouped account is unchanged.
+    #[serde(default, rename = "groupedTaskLists")]
+    pub grouped_task_lists: Vec<GroupedTaskList>,
 }
 
 /// A task list's identity and name, without its rows: the row cap must not hide a list.
@@ -54,6 +62,25 @@ pub struct Contributions {
 pub struct TaskList {
     pub id: String,
     pub name: String,
+}
+
+/// A folder (project group): it groups lists, it holds no tasks of its own.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct TaskGroup {
+    pub id: String,
+    pub name: String,
+}
+
+/// A list inside a folder. `group_name` is the folder's display name; it lets the page render
+/// the grouping without a second lookup when the folder id is known.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GroupedTaskList {
+    pub id: String,
+    pub name: String,
+    pub group_id: String,
+    pub group_name: String,
 }
 
 fn is_false(value: &bool) -> bool { !value }

@@ -84,7 +84,7 @@ export function PluginDefaultViewSettings({ pluginId, onPreview }: { pluginId: s
   const view = usePluginViewDefault(pluginId);
   const live = usePlugins().live[pluginId];
   const sessions = live?.sessions ?? NO_SESSIONS;
-  const lists = [...pluginTaskLists(sessions, plugins.inbox, live?.taskLists ?? []).values()];
+  const lists = [...pluginTaskLists(sessions, plugins.inbox, live?.taskLists ?? [], live?.taskGroups ?? [], live?.groupedTaskLists ?? []).lists.values()];
   const listChoices: ListChoice[] = lists.flatMap((list) => {
     const key = viewListKey({ id: list.id, name: list.name });
     return key ? [{ key, list: { id: list.id, name: list.name }, label: list.name }] : [];

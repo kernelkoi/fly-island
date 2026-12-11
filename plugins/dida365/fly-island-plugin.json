@@ -3,7 +3,7 @@
   "name": { "zh-CN": "滴答清单", "en": "TickTick" },
   "icon": "ticktick",
   "description": { "zh-CN": "待办任务列表、按清单添加、勾选完成、改期与时间 / 重复 / 优先级设置、移动到别的清单、删除任务、新建与管理清单", "en": "Task list, per-list quick add with priority, completion, due-date, time and repeat editing, moving tasks between lists, task deletion, list creation and management" },
-  "version": "0.2.15",
+  "version": "0.2.16",
   "apiVersion": 1,
   "runtime": { "command": "dida365.exe" },
   "permissions": ["network", "sessions"],

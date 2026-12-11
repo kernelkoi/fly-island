@@ -2,10 +2,10 @@
 
 use chrono::{Local, NaiveDate};
 use fly_island_plugin_sdk::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
-use crate::api::{fetch_completed, fetch_project_tasks, fetch_projects, fetch_task, Api};
-use crate::model::{entry_from_task, local_date_of, now_millis, parse_epoch_millis, DoneEntry, PluginState, ProjectList};
+use crate::api::{fetch_completed, fetch_project_groups, fetch_project_tasks, fetch_projects, fetch_task, Api};
+use crate::model::{entry_from_task, local_date_of, now_millis, parse_epoch_millis, DoneEntry, PluginState, ProjectGroup, ProjectList};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
 /// How many vanished rows one poll may verify: each check is one request, so a bulk delete of a
@@ -51,14 +51,14 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     // The project list usually omits the inbox, but its special id still exposes its data.
     // The name stays empty: the UI labels the inbox itself, in the user's language.
     if !projects.iter().any(|project| project["id"] == "inbox") {
-        projects.push(json!({"id": "inbox", "name": "", "kind": "TASK"}));
+        projects.push(json!({"id": "inbox", "name": "", "kind": "TASK", "groupId": null}));
     }
     let today = Local::now().date_naive();
     // One request per list, each up to 10s: fetched in small parallel windows instead of one long
     // serial line, so a poll with many lists cannot stall the plugin on a slow list.
     const FETCH_CONCURRENCY: usize = 8;
     let lists: Vec<(String, String)> = projects
-        .into_iter()
+        .iter()
         .filter(|project| {
             let id = project["id"].as_str().unwrap_or_default();
             !id.is_empty() && !project["kind"].as_str().is_some_and(|kind| !kind.eq_ignore_ascii_case("task"))
@@ -96,11 +96,34 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     if !any_list_succeeded {
         return Err("TickTick task lists unavailable".to_owned());
     }
-    // The provider's project list is complete even when a few task reads failed, so the page can
-    // offer empty lists too. The inbox has no name of its own; the UI labels it.
+    // Folders change rarely (a user creates one by hand in the provider app), so a failed read
+    // reuses the last known set: the lists still refresh and keep the grouping this island
+    // last saw. Lists the group map cannot place stay ungrouped, never wrong-filed.
+    if let Ok(groups) = fetch_project_groups(api) {
+        state.groups = groups.iter()
+            .map(|(id, name)| ProjectGroup { id: id.clone(), name: name.clone() })
+            .collect();
+        state.groups.sort_by(|left, right| left.id.cmp(&right.id));
+    }
+    let list_group: HashMap<&str, &str> = projects.iter()
+        .filter_map(|project| {
+            let id = project["id"].as_str()?;
+            let gid = project["groupId"].as_str().filter(|g| !g.is_empty())?;
+            Some((id, gid))
+        })
+        .collect();
+    let group_name: HashMap<&str, &str> = state.groups.iter()
+        .map(|group| (group.id.as_str(), group.name.as_str()))
+        .collect();
     state.lists = lists.iter()
         .filter(|(_, name)| !name.trim().is_empty())
-        .map(|(id, name)| ProjectList { id: id.clone(), name: name.clone() })
+        .map(|(id, name)| {
+            let (group_id, group_name) = match list_group.get(id.as_str()) {
+                Some(gid) => (Some(gid.to_string()), Some(group_name.get(gid).copied().unwrap_or("").to_owned())),
+                None => (None, None),
+            };
+            ProjectList { id: id.clone(), name: name.clone(), group_id, group_name }
+        })
         .collect();
     state.lists.sort_by(|left, right| left.id.cmp(&right.id));
 
