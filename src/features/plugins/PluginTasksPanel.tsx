@@ -19,7 +19,7 @@ import { TaskRow } from "./PluginTaskRow";
 import type { PluginDateFilter } from "./pluginDateFilter";
 import { sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
 import { pluginPriority, type PluginPriority } from "./pluginPriority";
-import { listLabel, pluginListSections, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
+import { listLabel, pluginListSectionPair, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { pluginMoveTargets } from "./pluginTaskMenuActions";
 import { DEFAULT_PLUGIN_VIEW, readViewDefault, sameViewDefault, viewListKey, type PluginViewDefault, type PluginViewList } from "./pluginViewDefault";
 import { readLastView, writeLastView } from "./pluginLastView";
@@ -125,7 +125,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
     ? [...byList.values()].sort((a, b) => a.name.localeCompare(b.name, locale) || a.key.localeCompare(b.key))
     : NO_LISTS, [controls.listFilter, byList, locale]);
   // Folder sections for the menu and the manager; picks for vanished lists stay ungrouped.
-  const listGroups = useMemo(() => pluginListSections(knownListsAll, byList, locale), [knownListsAll, byList, locale]);
+  const listGroups = useMemo(() => pluginListSectionPair(knownListsAll, byList, locale), [knownListsAll, byList, locale]);
   const setListKeys = (keys: string[]) => setPicked(
     keys.map((key) => byList.get(key)).filter((entry): entry is PluginTaskList => Boolean(entry)),
   );
@@ -275,8 +275,8 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
                 onChange={setListKeys}
                 createList={canCreateList ? createList : undefined}
                 manage={canManageLists ? () => setManaging(true) : undefined}
-                groups={listGroups.groups}
-                ungrouped={listGroups.ungrouped}
+                groups={listGroups.menu.groups}
+                ungrouped={listGroups.menu.ungrouped}
               />
             )}
           </div>
@@ -361,7 +361,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
           showing the previous task's body until its fetch answers. */}
       {controls.details && detailFor && <PluginTaskDetail key={detailFor.id} pluginId={id} session={detailFor}
         allowEdit={controls.editBody} allowDelete={controls.deleteTask} onClose={closeDetail} />}
-      {managing && <PluginListManager pluginId={id} lists={lists} groups={listGroups.groups} ungrouped={listGroups.ungrouped} onClose={() => setManaging(false)} />}
+      {managing && <PluginListManager pluginId={id} lists={lists} groups={listGroups.manager.groups} ungrouped={listGroups.manager.ungrouped} actions={taskListActions} onClose={() => setManaging(false)} />}
     </section>
   );
 }

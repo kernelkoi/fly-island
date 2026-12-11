@@ -217,6 +217,49 @@ pub(crate) fn delete_project(api: &Api<'_>, project_id: &str) -> Result<(), Stri
     }
 }
 
+/// Create a folder (project group). A successful status confirms the write even when the optional
+/// folder body cannot be read; the caller then finds the new id from the provider's folder list.
+pub(crate) fn create_project_group(api: &Api<'_>, name: &str) -> Result<Option<Value>, String> {
+    let response = post_write(api, "/project/group", &json!({"name": name}), "folder create")?;
+    Ok(read_response(response, TASK_RESPONSE_MAX).ok())
+}
+
+/// Rename a folder. The update endpoint patches only the fields it is given, so the folder's
+/// order and view settings stay as the provider holds them.
+pub(crate) fn rename_project_group(api: &Api<'_>, group_id: &str, name: &str) -> Result<(), String> {
+    post_write(api, &format!("/project/group/{group_id}"), &json!({"name": name}), "folder rename")?;
+    Ok(())
+}
+
+/// Remove a folder. The provider keeps the folder's lists and turns them ungrouped (the official
+/// help centre documents this; the API reference does not). A 404/410 settles as success, like the
+/// other deletes: the folder is already gone, so a lost reply does not read as a failure.
+pub(crate) fn delete_project_group(api: &Api<'_>, group_id: &str) -> Result<(), String> {
+    let result = ureq::AgentBuilder::new().redirects(0).build()
+        .delete(&format!("{}/project/group/{group_id}", api.base))
+        .set("Authorization", &api.token_header())
+        .set("Accept", "application/json")
+        .timeout(Duration::from_secs(10))
+        .call();
+    match result {
+        Ok(response) if (200..300).contains(&response.status()) => Ok(()),
+        Err(ureq::Error::Status(404 | 410, _)) => Ok(()),
+        Err(ureq::Error::Status(status @ 400..=499, _)) if status != 408 => {
+            Err(format!("TickTick folder deletion failed with status {status}"))
+        }
+        _ => Err("plugin_action_unconfirmed".to_owned()),
+    }
+}
+
+/// Put a list into a folder. `groupId` is the only field sent, so the list's name, colour and
+/// ordering stay. The API reference omits the field, but the official CLI writes it to this same
+/// endpoint (`project update --group-id`). Clearing it is ignored by the provider (the CLI says
+/// so), so there is no ungroup call here — a folder is dissolved instead.
+pub(crate) fn move_project_to_group(api: &Api<'_>, project_id: &str, group_id: &str) -> Result<(), String> {
+    post_write(api, &format!("/project/{project_id}"), &json!({"groupId": group_id}), "folder move")?;
+    Ok(())
+}
+
 /// Undo a completion. The update endpoint needs the task's own id in the body as well as the
 /// project, otherwise it answers 404 and nothing changes.
 pub(crate) fn reopen_task(api: &Api<'_>, project_id: &str, task_id: &str) -> Result<(), String> {

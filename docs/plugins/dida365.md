@@ -1,9 +1,9 @@
 # 滴答清单插件需求与开发文档
 
 > 适用范围：fly-island（Fly Island）滴答清单插件 `dida365`
-> 文档版本：v2.44（2026-12-09）
+> 文档版本：v2.47（2026-12-11）
 > 定位：**需求层冻结，适配层可变**。以后重写、换语言、跟上游插件平台升级，都以本文第 2、3 节的可见行为为准；第 6 节的平台适配细节可以随时替换。
-> 代码基线：插件 manifest `0.2.16`，宿主插件 API `apiVersion 1`。
+> 代码基线：插件 manifest `0.2.17`，宿主插件 API `apiVersion 1`。
 > 称谓说明：整篇叫「需求与开发文档」（产品需求 + 实现规格）；第 1 节是「项目概要」（背景、目标、范围），第 2 节才是「需求清单」（Requirements）。「项目概要」不承担逐条验收，别把两者混用。
 > 文件位置：`docs/plugins/dida365.md`（2026-11-18 从桌面移入仓库，仓库内只保留这一份插件文档）。
 
@@ -15,7 +15,7 @@
 
 | 层 | 内容 | 谁能改 | 改了会怎样 |
 |---|---|---|---|
-| **需求层** | 第 2 节 R01–R38 的可见行为、第 3 节的规则与文案、第 4 节的日期/重复/排序/创建/完成/改期语义 | 只有产品所有者（用户）能改 | 必须同时改版本号、需求表与第 7 节验收项 |
+| **需求层** | 第 2 节 R01–R45 的可见行为、第 3 节的规则与文案、第 4 节的日期/重复/排序/创建/完成/改期语义 | 只有产品所有者（用户）能改 | 必须同时改版本号、需求表与第 7 节验收项 |
 | **实现层** | 第 5 节的当前代码位置、修复方案 | 开发者 | 不影响需求，但必须跑第 7 节验收 |
 | **适配层** | 第 6 节的 apiVersion、运行时语言、清单字段、宿主 UI 归属、分发方式 | 开发者，跟随上游平台 | 允许整体重写；重写后按第 6.3 迁移检查表逐项确认 |
 
@@ -104,7 +104,9 @@
 | R40 | 待办视图的快添默认无到期日：日期按钮显示「无日期」，直接回车创建的任务在滴答里没有到期日；点日期可选今天或任意一天，选过后按该日期创建，成功后复位为无日期 | P0 | 点「清除日期」后回车 → 滴答里任务没有到期日；点日期页脚「今天」→ 当天到期；再点别的日子 → 那天到期，添加成功后按钮回到「无日期」 |
 | R41 | 任务行右侧只留「开始」按钮，删除 / 移动到别的清单 / 日期与重复收敛进 ⋯ 菜单；移动需要插件发布 `move.` 命名空间，空目标时菜单项不出现 | P1 | 行右侧只有开始与 ⋯；点 ⋯ 看到日期与重复、移动到清单、删除任务；移动到另一个清单后滴答里与页面里都换了清单；已完成行的菜单只剩删除 |
 | R42 | 详情框里可把任务标题改成新名字并写回滴答，成功后立即生效；空标题拒绝提交 | P1 | 把标题改成「新名字」保存，弹窗关闭、行内与滴答里都是新名字；清空标题时提交被拒并提示 |
-| R43 | 清单筛选菜单与管理清单浮层按文件夹分组显示：清单排在所属文件夹的标题下，未归组清单平铺在最后；空文件夹不显示；文件夹建 / 移 / 删仍在滴答客户端操作，岛上只读 | P1 | 滴答里把两个清单放进「公司」文件夹后，打开的筛选菜单出现「公司」标题、两清单归其下；未归组清单仍在；App 里解散文件夹后分组消失、清单回到平铺 |
+| R43 | 清单筛选菜单与管理清单浮层按文件夹分组显示：清单排在所属文件夹的标题下，未归组清单平铺在最后；空文件夹不显示；筛选菜单不画空文件夹，管理浮层保留空文件夹；文件夹的建 / 改名 / 解散与清单移入见 R44 / R45 | P1 | 滴答里把两个清单放进「公司」文件夹后，打开的筛选菜单出现「公司」标题、两清单归其下；未归组清单仍在；在 App 里新建的文件夹下一轮也出现 |
+| R44 | 岛上「管理清单」浮层可新建、改名和解散文件夹：底部「新建文件夹」输入名称即建；文件夹标题行提供改名与解散，解散需两步确认并说明清单会保留；旧插件未发布这些命名空间时不显示按钮 | P1 | 浮层底部新建「项目」后立即出现空的「项目」分组；改名后成员清单下显示新名；解散「公司」后文件夹消失、成员清单回到未分组平铺，滴答客户端一致 |
+| R45 | 「管理清单」浮层的每个清单行可移入另一个文件夹：行尾文件夹按钮摊开文件夹列表（含空文件夹），当前所在文件夹标出并禁用；成功后清单立即排进目标文件夹 | P1 | 把「学习」移进「项目」后浮层里它排在「项目」下，切回滴答客户端也一致；失败时行内显示原因、清单留在原处 |
 
 ---
 
@@ -454,13 +456,26 @@
 
 ### R43 清单按文件夹分组展示（2026-12-11）
 
-- **规则**：滴答的「文件夹」（官方 API 叫 Project Group）是清单的上一级容器，层级为「文件夹 → 清单 → 分组 → 任务 → 子任务」。插件只读：每轮 poll 额外拉 `GET /project/group` 拿文件夹名，project 对象的 `groupId` 说明清单归属。筛选菜单和「管理清单」浮层按文件夹分节显示：文件夹名一行（带文件夹图标），其下是归组清单；未归组清单平铺在最后。空文件夹不画（岛上没有可展开的内容，画出来只是装饰）。分组接口读取失败时保留上次的分组结果、清单照常刷新，不清空分组。
-- **边界**：文件夹的建 / 改名 / 解散只能在滴答客户端操作（API 虽有写接口，但把清单放进文件夹的 `groupId` 未文档化且报告矛盾，见 `docs/investigations/`；按用户 2026-12-11 拍板只做只读展示）。App 里解散文件夹后，下一轮 poll 不再返回该分组，清单回到未分组平铺；App 里新建文件夹并拖入清单后，下一轮 poll 即按新结构显示。清单在文件夹里与不在文件夹里，任务行的展示、筛选、写操作完全不变。
+- **规则**：滴答的「文件夹」（官方 API 叫 Project Group）是清单的上一级容器，层级为「文件夹 → 清单 → 分组 → 任务 → 子任务」。插件只读：每轮 poll 额外拉 `GET /project/group` 拿文件夹名，project 对象的 `groupId` 说明清单归属。筛选菜单和「管理清单」浮层按文件夹分节显示：文件夹名一行（带文件夹图标），其下是归组清单；未归组清单平铺在最后。筛选菜单不画空文件夹（没有可展开的内容，画出来只是装饰）；管理浮层保留它们，文件夹刚建好时就有地方接收第一个清单。分组接口读取失败时保留上次的分组结果、清单照常刷新，不清空分组。
+- **边界**：文件夹的建 / 改名 / 解散与清单移入在岛上的管理浮层完成，见 R44 / R45；筛选菜单只负责筛选。滴答对不在任何文件夹的清单返回 `groupId: "NONE"`；插件把它、以及文件夹列表读取成功却查不到的 id 都按未分组处理（只有读取失败才保留上次归属），所以不会画出无名的空文件夹标题。App 里解散文件夹后，下一轮 poll 不再返回该分组，清单回到未分组平铺；App 里新建文件夹并拖入清单后，下一轮 poll 即按新结构显示。清单在文件夹里与不在文件夹里，任务行的展示、筛选、写操作完全不变。
 - **协议**：宿主初始化设置注入保留键 `_host-task-groups: true`；插件仅在看到该键时发布 `taskGroups`（`[{id, name}]`）与 `groupedTaskLists`（`[{id, name, groupId, groupName}]`）两个字段，旧宿主整个快照仍按原字段解析，不收到这两个键。`groupName` 随快照带上，前端不再二次查找。
-- **为什么只读**：`POST /project` / `POST /project/{id}` 的文档化 body 里没有 `groupId`——能建文件夹、能读归属，但通过 API 把清单放进文件夹属未文档化行为（官方 CLI 声称可用、第三方 MCP 报告会被 V1 静默忽略，互相矛盾）。插件里做写操作必须每次回读校验，翻车率与复杂度都不划算（2026-12-11 与用户确认）。
-- **验收**：见第 7.2 第 46 步；浏览器自动检查在 `tests/regression/plugin-lists.tsx`（文件夹分节、归组清单、空文件夹不画、管理器同步分节），单测在 `tests/unit/plugin-task-lists.test.mjs`（分组、空文件夹丢弃、未知分组保留、未归组殿后）。
+- **V1 先只读的原因（历史）**：第一阶段只做展示时，`POST /project` / `POST /project/{id}` 的文档化 body 里没有 `groupId`，文件夹建 / 解散虽已文档化，把清单放进文件夹仍属未文档化行为（官方 CLI 声称可用、第三方 MCP 报告会被 V1 静默忽略），于是只读上线。第二阶段按官方 CLI 的证据补上写操作，并在真实账号验收（R44 / R45）。
+- **验收**：见第 7.2 第 46 步；浏览器自动检查在 `tests/regression/plugin-lists.tsx`（文件夹分节、归组清单、空文件夹只在菜单隐藏），单测在 `tests/unit/plugin-task-lists.test.mjs`（分组、空文件夹块保留、菜单丢弃空文件夹、未知分组保留、未归组殿后）。
 - **落点**：`plugins/dida365/src/api.rs`（`fetch_project_groups`）、`poll.rs`（分组拉取与清单归属）、`model.rs`（`ProjectList.group_id/group_name`、`ProjectGroup`、`host_task_groups`）、`sessions.rs`（`taskGroups` / `groupedTaskLists` 发布）、`main.rs`（能力位读取）、`src-tauri/src/plugin_host/protocol.rs`（`TaskGroup` / `GroupedTaskList` 结构与快照字段）、`service.rs`（`_host-task-groups`）、`src/features/plugins/api.ts`（类型）、`pluginTaskLists.ts`（两级分组与 `pluginListSections`）、`PluginListFilter.tsx` / `.css`、`PluginListManager.tsx` / `.css`、`PluginTasksPanel.tsx`（透传）、`PluginDefaultViewSettings.tsx`（调用点同步）。
 
+### R44 岛上管理文件夹（2026-12-11）
+- **规则**：「管理清单」浮层底部固定「新建文件夹」行，提交名称即建；每个文件夹标题行右侧有铅笔（改名）和垃圾桶（解散）。解散走两步确认，文案明确「文件夹里的清单会保留，变为未分组」。空文件夹在浮层里保留，新文件夹建好后立刻能接收清单。按钮只在插件发布了对应命名空间时出现：旧插件（0.2.16）或旧宿主没有这些命名空间，浮层保持只有清单改名 / 删除。
+- **动作与协议**：3 个文件夹命名空间 `folder.create.<name>` / `folder.rename.<groupId>.<name>` / `folder.delete.<groupId>`，连 `list.group.` 一起加进 `taskListActions`（上限由 3 提到 7）；`groupId` 不含点，名称可以在第一个点之后含点，名称上限 64 字符（按码点计）。宿主初始化设置注入保留键 `_host-list-folders: true`；插件只在看到该键时把这 4 个前缀一起发布，旧宿主整包仍只看到 3 个前缀，不会被 `deny_unknown_fields` 拒绝。
+- **写回**：新建 `POST /open/v1/project/group`，body `{"name"}`；响应带文件夹 body 时直接取 id，没有 body 时回读一次 `GET /project/group` 找新 id，仍找不到就等下一轮 poll（页面不选新文件夹）。改名 `POST /open/v1/project/group/{groupId}`，body `{"name"}`；成功后同时更新内存分组与成员清单的 `group_name`，筛选菜单与浮层不用等轮询。解散 `DELETE /open/v1/project/group/{groupId}`，404 / 410 视为已删除；成功后移除分组、清空成员清单的 `group_id` / `group_name`，清单保留、变为未分组。2026-12-11 已在真实账号逐项验证：新建 `FlyIslandTest`、把清单移入（读回 `groupId` 指向该文件夹）、解散含成员清单的文件夹——文件夹在服务端消失，清单仍在且 `groupId` 回到 `null`。三种写入成功后立即重发快照，失败把插件错误原文交回页面。
+- **边界**：名称为空或超 64 字符在解析层拒绝；重名由服务端裁决，失败按错误显示。没有「把清单移出文件夹」动作：官方 CLI 说明服务端会忽略清空 `groupId`，界面上不提供做不到的入口。
+- **验收**：见第 7.2 第 47 步；插件单测在 `plugins/dida365/src/tests/folders.rs`（新建返回 id / 无 body 回读、改名同步成员清单、解散保留清单、移入发布归属），浏览器检查在 `tests/regression/plugin-lists.tsx`。
+- **落点**：`plugins/dida365/src/folders.rs`（解析与分发）、`api.rs`（`create_project_group` / `rename_project_group` / `delete_project_group` / `move_project_to_group`）、`poll.rs`（`folder_id`：`NONE` 与陈旧 id 按未分组）、`actions.rs`（转入 `folders::handle` 并重发快照）、`model.rs`（`host_folder_actions`）、`sessions.rs`（协商后发布 7 个前缀）、`main.rs`（能力位读取）、`src-tauri/src/plugin_host/protocol.rs`（上限 7）、`service.rs`（`_host-list-folders`）、`pluginListActions.ts`（`normalizeFolderName` 与动作拼接）、`PluginListManager.tsx` / `.css`（新建 / 改名 / 解散）、i18n（`newFolder` 等 11 个键）。
+### R45 清单移入文件夹（2026-12-11）
+- **规则**：清单行尾新增文件夹按钮（插件发布 `list.group.` 且存在别的文件夹时出现）。点击在行下摊开全部文件夹（含空文件夹），当前所在文件夹打勾并禁用；点另一个文件夹即写入，成功后清单立刻排进目标文件夹，失败在行内显示原因、清单留在原处。没有「移出到未分组」入口：官方 CLI README 写明清空 `groupId` 会被服务端忽略，清单已在文件夹内时，移入选择器底部给出提示「要移出文件夹，请在滴答客户端把清单的「文件夹」设为「无」」。
+- **动作**：`list.group.<projectId>.<groupId>`，两个 id 都不含点，按第一个点切分。
+- **写回**：`POST /open/v1/project/{projectId}`，body 只带 `{"groupId"}`。`groupId` 不在官方 Open API 文档的 project 字段里，但官方 CLI `@ticktick/ticktick-cli` 的 `project update --group-id` 走同一端点同一字段；2026-12-11 已在真实账号确认移入生效（清单 `groupId` 变为目标文件夹 id，MCP 读回核对），保留该入口。成功后更新内存清单的归属并立即重发快照；快照里 `groupedTaskLists` 与 `taskGroups` 一起刷新，前端不用二次查找。
+- **验收**：见第 7.2 第 47 步；浏览器检查在 `tests/regression/plugin-lists.tsx`（选择器列出文件夹、动作 id、移动后归类），插件单测在 `plugins/dida365/src/tests/folders.rs`。
+- **落点**：`plugins/dida365/src/folders.rs`（`parse_list_group_action` 与移动分支）、`api.rs`（`move_project_to_group`）、`sessions.rs`（前缀发布）、`pluginListActions.ts`（`listGroupAction`）、`PluginListManager.tsx` / `.css`（行内选择器）、i18n（`moveListToFolder` / `moveToFolder`）。
 ---
 
 这一节是可移植到任何语言的判定逻辑，推荐配单测固化。
@@ -656,11 +671,11 @@ taskListActions = ["list.create.", "list.rename.", "list.delete."]
 
 ### 5.1 已达成的需求
 
-R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 改为默认「到期日」比较序列）、R06、R07（中文，**R11 已关**：英文详情由前端生成）、R08、R09、R10（2026-11-18 关闭）、R11（2026-11-18 关闭）、R12、R13、R14（2026-11-18 关闭）、R15、R16、R17、R18、R19（2026-11-18 达成）、R20（2026-11-18 达成）、R21（2026-11-18 达成）、R22（2026-11-18 达成）、R23（2026-11-18 达成）、R24（2026-11-28 达成）、R25（2026-11-29 达成）、R26（2026-11-29 达成）、R27（2026-11-29 达成）、R28（2026-11-29 达成）、R29（2026-11-29 达成）、R30（2026-11-29 达成）、R31（2026-11-30 达成）、R32（2026-11-30 达成）、**R33**（2026-12-01 达成）、**R34**（2026-12-01 达成）、**R35**（2026-12-01 达成）、**R36**（2026-12-01 达成）、**R37**（2026-12-01 达成）、**R38**（2026-12-02 达成）、**R39**（2026-12-07 达成）、**R40**（2026-12-07 达成）、**R41**（2026-12-08 达成）、**R42**（2026-12-10 达成）、**R43**（2026-12-11 达成）。
+R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 改为默认「到期日」比较序列）、R06、R07（中文，**R11 已关**：英文详情由前端生成）、R08、R09、R10（2026-11-18 关闭）、R11（2026-11-18 关闭）、R12、R13、R14（2026-11-18 关闭）、R15、R16、R17、R18、R19（2026-11-18 达成）、R20（2026-11-18 达成）、R21（2026-11-18 达成）、R22（2026-11-18 达成）、R23（2026-11-18 达成）、R24（2026-11-28 达成）、R25（2026-11-29 达成）、R26（2026-11-29 达成）、R27（2026-11-29 达成）、R28（2026-11-29 达成）、R29（2026-11-29 达成）、R30（2026-11-29 达成）、R31（2026-11-30 达成）、R32（2026-11-30 达成）、**R33**（2026-12-01 达成）、**R34**（2026-12-01 达成）、**R35**（2026-12-01 达成）、**R36**（2026-12-01 达成）、**R37**（2026-12-01 达成）、**R38**（2026-12-02 达成）、**R39**（2026-12-07 达成）、**R40**（2026-12-07 达成）、**R41**（2026-12-08 达成）、**R42**（2026-12-10 达成）、**R43**（2026-12-11 达成）、**R44**（2026-12-11 达成）、**R45**（2026-12-11 达成）。
 
 ### 5.2 差距与落实清单
 
-无——R43 落地后 43 条需求全部达成。
+无——R45 落地后 45 条需求全部达成。
 
 > R06（2026-11-18 关闭）：`TaskRow` / `PluginCalendar` / `PluginQuickAdd` 都有行内错误提示（宿主错误原样显示 + `role="alert"`），勾选时禁用按钮防重复提交；快速添加失败保留文本。
 >
@@ -798,21 +813,23 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | 43. 待办快添框不点日期直接回车；再点日期，在页脚点「今天」输入标题回车；再点日期选 20 号输入标题回车；每次添加后看日期按钮 | 第一条在滴答里没有到期日、日期按钮显示「无日期」；第二条当天到期；第三条 20 号到期；每次添加成功后日期按钮都回到「无日期」；把插件换回未协商 v3 的旧版，快添恢复默认今天 | R40 |
 | 44. 看任务行右侧；点一条未完成行的 ⋯；依次打开「日期与重复」「移动到清单」「删除任务」；把一条任务移到另一个清单；再让移动失败（错 token）；看已完成行的 ⋯ | 行右侧只有专注分体按钮（开始 + 时长菜单）与 ⋯；菜单三项齐全，日期与重复沿用原日程表单；移动到清单只列收集箱与其他清单，选中后滴答里与页面里都换了清单；移动失败时菜单收起、行内显示原因、任务留在原清单；已完成行的 ⋯ 只有「删除任务」 | R41 |
 | 45. 点一条任务行打开详情框，点标题旁的铅笔按钮，把标题改成「新名字」保存；再清空标题尝试保存 | 弹窗关闭后行内标题立即变成「新名字」，滴答客户端里也是；清空标题时提交被拒并提示，弹窗保持 | R42 |
-| 46. 在滴答客户端把一个清单拖进另一个清单上创建文件夹「公司」，再拖一个清单进去；打开岛上的清单筛选菜单；打开「管理清单」浮层；回到滴答客户端解散文件夹 | 筛选菜单与浮层都出现「公司」标题，两个清单排在其下，其余清单平铺在最后；解散后下一轮刷新分组消失、两个清单回到平铺（任务行与筛选行为全程不变） | R43 |
+| 46. 在滴答客户端把一个清单拖进另一个清单上创建文件夹「公司」，再拖一个清单进去；打开岛上的清单筛选菜单；打开「管理清单」浮层；回到滴答客户端解散文件夹 | 筛选菜单与浮层都出现「公司」标题，两个清单排在其下，其余清单平铺在最后；浮层里还能看到 App 里建的空文件夹；解散后下一轮刷新分组消失、两个清单回到平铺（任务行与筛选行为全程不变） | R43 |
+| 47. 在浮层底部新建文件夹「项目」；把「学习」移进「项目」；把「公司」改名为「部门」；点垃圾桶解散「部门」并先取消、再确认 | 浮层立即出现「项目」；移动后「学习」排在「项目」下，滴答客户端一致；改名后成员清单下显示新名；解散确认文案说明清单保留，确认后文件夹消失、「工作台」回到未分组，滴答客户端一致 | R44 / R45 |
+| 48. 换回 0.2.16 的插件（或旧宿主）打开「管理清单」浮层与筛选菜单 | 浮层只提供清单改名 / 删除，没有文件夹按钮；筛选菜单照常按文件夹分节且不画空文件夹；新建清单与任务操作不受影响 | R44 / R45 兼容 |
 
 ### 7.3 自动验收
 
 | 项 | 位置 | 覆盖 |
 |---|---|---|
-| 插件单元测试（67 个） | `plugins/dida365/src/tests.rs` 与 `tests/write_consistency.rs`（`cargo test --manifest-path plugins/Cargo.toml -p dida365`） | 清单动作解析（新建 / 改名 / 删除）与宿主命名空间授权、删除清单清行、日期换算、重复任务过去到期属逾期、定时任务过了时刻属逾期、全天任务按日期、日历日与重复元数据、创建动作解析（含标题点号、非法日期、`p:` 段四档与非法值、`p:` + `list:` 组合）、完成时间只取 `status ≠ 0`、已完成行的 `reopen` 动作、200 额度优先给未完成、`reopen` id 切分、优先级 0 / 1 / 3 / 5 原样落到未完成行与已完成行、改期动作解析（日期 / clear / 非法值）与行只声明前缀、详情 fetch 后缀与载荷按 `kind` 分流（CHECKLIST 走 `desc` + items 去空标题）、保存动作解析（正文含点号 / 换行 / 空清除 / 20000 字符上限、不经 `parse_id_action` 的长度检查）、时间与重复动作解析（两位 `HH:mm` / allday / `0|1:<RRULE>` / clear / 非法拒绝）、行发布原始 `repeatRule` / `repeatFrom`（奇怪锚点不发）、移动动作解析（目标清单 / `inbox` / 非法后缀）与移动后的行重排和 `removedTaskIds`、快添请求 body 带四档 `priority`（含 0）且回响应缺 `priority` 时行内按所选档位（`tests/write_consistency.rs`）、文件夹分组名单与清单归属（`groupId` 缺省 / 空串按未分组） |
-| 宿主协议测试 | `src-tauri/src/plugin_host/tests.rs` | `taskLists` / `taskListActions` 解析与校验（200 条上限、id / 名称去重、命名空间授权）、`taskGroups` / `groupedTaskLists` 解析、`kind` / `due` / `listId` / `priority`（0–5）/ `status: completed` 解析与校验、`actionPrefixes`（必须以 `.` 结尾、最多 9 个）与行级前缀授权、`_host-task-move` 能力标记、`composer` / `stale` / `failedTaskLists` 字段、结果等待不从开始截止时间截断、重启后保留失败清单的行、重启退避 |
+| 插件单元测试（74 个） | `plugins/dida365/src/tests.rs` 与 `tests/write_consistency.rs`（`cargo test --manifest-path plugins/Cargo.toml -p dida365`） | 清单动作解析（新建 / 改名 / 删除）与宿主命名空间授权、删除清单清行、日期换算、重复任务过去到期属逾期、定时任务过了时刻属逾期、全天任务按日期、日历日与重复元数据、创建动作解析（含标题点号、非法日期、`p:` 段四档与非法值、`p:` + `list:` 组合）、完成时间只取 `status ≠ 0`、已完成行的 `reopen` 动作、200 额度优先给未完成、`reopen` id 切分、优先级 0 / 1 / 3 / 5 原样落到未完成行与已完成行、改期动作解析（日期 / clear / 非法值）与行只声明前缀、详情 fetch 后缀与载荷按 `kind` 分流（CHECKLIST 走 `desc` + items 去空标题）、保存动作解析（正文含点号 / 换行 / 空清除 / 20000 字符上限、不经 `parse_id_action` 的长度检查）、时间与重复动作解析（两位 `HH:mm` / allday / `0|1:<RRULE>` / clear / 非法拒绝）、行发布原始 `repeatRule` / `repeatFrom`（奇怪锚点不发）、移动动作解析（目标清单 / `inbox` / 非法后缀）与移动后的行重排和 `removedTaskIds`、快添请求 body 带四档 `priority`（含 0）且回响应缺 `priority` 时行内按所选档位（`tests/write_consistency.rs`）、文件夹分组名单与清单归属（`groupId` 缺省 / 空串按未分组）、文件夹动作（新建返回 id / 无 body 回读、改名同步成员清单、解散保留清单、移入发布归属、`NONE` 与陈旧 groupId 按未分组、7 个命名空间协商） |
+| 宿主协议测试 | `src-tauri/src/plugin_host/tests.rs` | `taskLists` / `taskListActions` 解析与校验（200 条上限、id / 名称去重、命名空间授权）、`taskGroups` / `groupedTaskLists` 解析、`kind` / `due` / `listId` / `priority`（0–5）/ `status: completed` 解析与校验、`actionPrefixes`（必须以 `.` 结尾、最多 10 个）与行级前缀授权、`taskListActions`（最多 7 个命名空间）与 `_host-list-folders` 能力标记、`_host-task-move` 能力标记、`composer` / `stale` / `failedTaskLists` 字段、结果等待不从开始截止时间截断、重启后保留失败清单的行、重启退避 |
 | 日期选择单测（6 个） | `tests/unit/todo-date-picker.test.mjs` | 周起始与月网格、跨月翻页、键盘移动与最小日期、新建待办与改期对「今天 / 过去」的不同映射、没有最小日期时可退到过去 |
 | 排序单测（7 个） | `tests/unit/plugin-sort.test.mjs`（`pnpm check` 中的 `node --test`） | 到期日顺序（逾期恒置顶、同日按最近改动）、最近改动降序、清单名 + 到期、优先级高→中→低→无且同档按到期、四个档位的映射、`bucket = overdue` 优先且无 `bucket` 时回落日期、`sortModesFor()` 在单清单时去掉「按清单」 |
 | 日期筛选单测（10 个） | `tests/unit/plugin-date-filter.test.mjs`（`pnpm check` 中的 `node --test`） | `shiftDay` 跨月 / 跨年 / DST、全部不过滤无日期与 Agent 行、今天 / 明天、未来7天含今天且第 8 天在外、逾期按 `bucket`、无 `bucket` 时按日期回落、同一天的定时任务同时属于今天与逾期、日期窗口只保留有日期的行、多个窗口取并集且空选择统计全部 |
 | 日期与清单回归（25 检查 × 中英） | `tests/regression/plugin-dates.tsx` | 日期标签与清单叠加、日期窗口边界、今天过了时刻的定时任务文案、空态与清除入口、空态时的快添目标、待办和日历共用清单、同名清单分开显示和写入 |
 | 插件页回归（297 检查 × 中英） | `tests/regression/plugin-tasks.tsx`（`pnpm test:regression plugin`；详情弹框与搜索检查在 `pluginDetailChecks.ts` / `pluginSearchChecks.ts`，时间与重复编辑器检查在 `pluginEditChecks.ts`，日历改期检查在 `pluginCalendarChecks.ts`，专注按钮检查在 `pluginFocusChecks.ts`） | 分组、清单筛选按钮与多选菜单（未完成计数、保持打开加选、取消一项、全部清单复位、选中单清单后行内不再重复清单名）、勾选（完成移入分组 / 撤销 / 失败保留）、日历（完成行不计数、左方框勾选与撤销、失败提示、行文字是详情入口：弹框、fetch 动作与正文、未完成行改期：日程按钮、走本行命名空间、清除日期、失败行内错误且浮层保持、已完成行没有、打开不触发勾选与详情）、快速添加（位置与目标清单、优先级旗帜按钮与四档菜单（默认「无」、选中档位随动作发 `p:` 段、Escape 收起焦点回旗帜、待办与日历两处、成功后档位复位）)、图例、排序按钮（显示当前规则名）与四种模式、单清单范围不再提供「按清单」、恢复「全部」、日期标签的位置与日历视图隐藏、专注分体按钮（唯一焦点 / 切换 / 停止 / 不调插件动作 / 不自动计时 / 时长菜单四项 / 选 15 与 25 立即开始 / 不计时清掉倒计时 / 自定义沿用上次时长）、改到期日（按钮无障碍名、可选过去日期、写入命名空间动作、清除、失败回退与行内错误、已完成行没有）、详情弹框（行文字可点、fetch 动作、正文与子任务、空态与失败、Escape / 关闭 / 点外部收起）、正文编辑（textarea 上限、整段正文进动作 id、空正文清除、已保存确认、Enter 保存收起 / IME 与 Shift+Enter 不保存、失败草稿保留、已完成行只读）、搜索与作用域（图标按钮展开 / 收起、无障碍名、位置、标题关键词过滤、正文关键词匹配、无匹配提示与清除、恢复全部行、当前筛选 / 全部清单切换、空结果放宽按钮、关闭搜索重置作用域）、时间编辑（默认全天与当前日期、取消全天出时刻输入、未选时刻保存禁用、动作 id 带日期与时刻、失败行内错误、点外部收起）、重复编辑（预设按当前规则预填、星期几多选、锚点默认按到期日、动作 id 带锚点与规则、clear 动作、无规则的行没有清除按钮、失败行内错误）、手动同步（工具栏按钮、aria-label、点击发出 sync 动作、已配置插件块都有按钮）、行 ⋯ 菜单（未完成与已完成行都有、无障碍名、已完成行只剩删除、菜单里的日期与重复沿用原表单）、移动到清单（目标只有收集箱与其他清单、成功动作 id、成功后收起、失败行内原因并把焦点还给 ⋯）、删除（第一次点击只打开确认不发动作、Escape 与取消都取消、确认后才发动作且动作落在该行声明的前缀里、失败行内显示原因、详情框头部同款按钮、删除成功后弹框收起） |
 | 优先级回归（18 检查 × 中英） | `tests/regression/plugin-priority.tsx` | 高 / 中 / 低显示短标记、「无」不画、标记是标题行内的内联小块且有带标题的 `aria-label`、默认顺序不变、切「优先级」后高在前且逾期仍置顶、优先级 chips 任一档可筛（含「无」档）、全取消恢复全部 |
-| 清单管理回归（23 检查） | `tests/regression/plugin-lists.tsx`（fixture 在 `pluginListsFixture.ts`） | 空清单出现在筛选、菜单底部入口、两步行新建后自动选中、管理浮层改名（动作 id 与列表即时更新）、删除两步确认（确认前不发动作）、删除的清单移出筛选、改名后仍能筛出任务 |
+| 清单管理回归（43 检查） | `tests/regression/plugin-lists.tsx`（fixture 在 `pluginListsFixture.ts`） | 空清单出现在筛选、菜单底部入口、两步行新建后自动选中、管理浮层改名（动作 id 与列表即时更新）、删除两步确认（确认前不发动作）、删除的清单移出筛选、改名后仍能筛出任务、空文件夹只在菜单隐藏而浮层保留、新建文件夹、文件夹改名、清单移入文件夹（选择器与动作 id）、解散文件夹两步确认与清单保留 |
 | 默认视图回归（20 检查 × 中英） | `tests/regression/plugin-view.tsx` | 出厂书签按下且页面可改筛选、没动过的页面不写上次视图、改筛选后记下上次视图且默认存储不变、点书签恢复默认并同步上次视图、重开继续上次组合、改了设置也不影响已动过的页面、多日期窗口同时选中、旧版 island-slot 存储继续生效 |
 | 上次视图单测（3 个） | `tests/unit/plugin-last-view.test.mjs`（`pnpm check` 中的 `node --test`） | 归一化去掉 `show` 并兼容旧形状、首次启动与损坏 JSON 读作空、按插件 id 一份、未声明插件不读不写 |
 | 默认视图单测（8 个） | `tests/unit/plugin-view-default.test.mjs`（`pnpm check` 中的 `node --test`） | 损坏组合按字段回退出厂值、新旧三种存储格式兼容、按插件 id 剔除损坏条目、忽略集合顺序与清单命名的比较、写入时迁移并清理旧 key、未声明插件不读不写 |
@@ -823,7 +840,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | 前端总检查 | `pnpm check` + `pnpm build` | 类型、lint、行数、单测 |
 | Rust 检查 | `cargo test --manifest-path src-tauri/Cargo.toml` + `pnpm tauri build --no-bundle` | 宿主与桌面配置 |
 
-判据：R01–R43 的手工步骤全过 + 自动项全绿，才算一次「需求完整交付」；只过自动项不算。
+判据：R01–R45 的手工步骤全过 + 自动项全绿，才算一次「需求完整交付」；只过自动项不算。
 
 注意：release 构建把前端资源**编译时嵌入** `fly-island.exe`，改完前端只跑 `pnpm build` 不会进到已安装的岛里，手工验收前必须重跑 `pnpm tauri build --no-bundle`（或改用 `pnpm tauri dev`）。插件同理——`plugins/dida365/dida365.exe` 要重新编译（`cargo build --release --manifest-path plugins/dida365/Cargo.toml`）并覆盖到开发目录，且宿主会立刻用旧镜像重启，替换前得先结束运行中的插件进程。**产物在 `plugins/target/release/dida365.exe`**：`plugins/` 是独立 workspace，全部插件共用这一个 target 目录；`plugins/dida365/target/` 里的 exe 是目录重组前的残留，从那里拷等于把旧版装回去（2026-12-10 的事故正是拷了那份 12-01 的旧产物，覆盖前可先 `grep -a composerUndated` 之类确认特征字符串在文件里）。**跳过这一步的最常见症状是快添丢失「无日期」、回落默认今天**：三方握手里插件一侧停在旧版，见 R40 的说明（2026-12-10 用户要求写明）。
 
@@ -897,6 +914,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | v2.44 | 2026-12-09 | 修复「已完成」组只含本次启动期间完成的任务（用户要求）：每轮轮询改为调用 `POST /open/v1/task/completed` 拉今天的完成列表（本机时区起止，最多 200 条），以服务方 `completedTime` 落行、按清单名补齐，关闭重开小岛后仍是今天全部完成项；消失任务单条 `GET` 复核降为批量端点失败时的兜底，批量端点已点名的行跳过复核。撤销 / 删除后记入 `ignored_done`，服务方列表滞后时不会把行放回；完成额度 50 → 200 与服务方上限对齐；已完成列表的 `isAllDay` 兼容字符串写法。插件 `0.2.14` → `0.2.15`；插件单测新增 5 个完成列表用例，共 63 个。 |
 | v2.45 | 2026-12-10 | 新增 R42 任务重命名（补登记需求表与验收第 45 步）：详情框标题旁加铅笔按钮，行内输入新标题，写 `POST /task/{tid}` 的 `title` 并就地重排。第 10 个行命名空间 `name.<清单id>.<任务id>.`，宿主 `actionPrefixes` 上限 9 → 10、注入 `_host-task-rename`；旧宿主不发布该前缀，详情框没有改名入口。 |
 | v2.46 | 2026-12-11 | 新增 R43 清单按文件夹分组展示（用户确认只读）：插件每轮额外拉 `GET /project/group`，project 的 `groupId` 定归属；快照新增 `taskGroups` / `groupedTaskLists`（宿主注入 `_host-task-groups` 才发，旧宿主整包不受影响）。清单筛选菜单与管理清单浮层按文件夹分节，空文件夹不画、未归组殿后；分组接口失败保留上次分组、清单照常刷新。App 端建 / 移 / 解散文件夹下一轮即同步；文件夹写操作留在 App（V1 的 `groupId` 未文档化）。插件 `0.2.15` → `0.2.16`；插件单测 63 → 67，`plugin-lists` 回归补文件夹分节断言，新增 `pluginListSections` 与分组用例。 |
+| v2.47 | 2026-12-11 | 新增 R44 / R45 岛上管理文件夹与移入清单（用户批准第二阶段）：管理浮层可新建 / 改名 / 解散文件夹、把清单移入任意文件夹（含空文件夹）；新建取响应 id 或回读分组，改名同步成员清单名，解散保留清单并转为未分组；无「移出文件夹」入口（服务端忽略清空 groupId）。宿主新增 `_host-list-folders` 能力位，`taskListActions` 上限 3 → 7；旧宿主 / 旧插件行为不变。插件单测 67 → 74（新增 `tests/folders.rs`，并补 `NONE` 归属用例），`plugin-lists` 回归 27 → 43 检查。插件 `0.2.16` → `0.2.17`。 |
 
 ---
 
@@ -928,14 +946,15 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 
 | 文件 | 行数 | 职责 |
 |---|---|---|
-| `plugins/dida365/src/main.rs` | 80 | 接线：SDK 生命周期、poll / action 回调、token 读取、`_host-task-lists` 与 `_host-task-actions-v3` 协商 |
-| `plugins/dida365/src/model.rs` | 376 | 任务行与状态：`TaskEntry` / `DoneEntry` / `ProjectList` / `PluginState`（含 `lists`、`ignored_done`、`host_task_lists`、`host_task_actions_v3`）、日期与时间字段解析（`parse_local_due_date` / `parse_due_field` / `parse_local_due_datetime`）、分桶（`task_bucket_at`）、`entry_from_task`、`isAllDay` 的布尔 / 字符串两读（`all_day_flag`）、优先级（`parse_priority`） |
-| `plugins/dida365/src/api.rs` | 321 | 滴答 Open API 调用：清单与清单任务、今天的完成列表（`fetch_completed`，`POST /task/completed`，本机时区起止）、单条复核（`fetch_task`，404/410 为终态）、完成 / 撤销 / 新建（`create_task`，`None` 日期时省略 `dueDate` / `isAllDay`）/ 改到期日（`update_due_date`）/ 改详情正文（`update_task_body`）/ 设置时刻（`update_task_time`）/ 设置与清除重复（`update_repeat`）、新建 / 改名 / 删除清单（`create_project` / `rename_project` / `delete_project`）、本机时区 `dueDate`（`all_day_due`） |
-| `plugins/dida365/src/sessions.rs` | 172 | 发布行：`build_sessions`（含 `bucket`、原始 `repeatRule` / `repeatFrom` 与每行的 `due.` / `detail.` / `save.` / `repeat.` / `time.` 前缀，未完成行 `status = running`）/ `done_row` / `append_done` / `snapshot_from_memory`（协商后附 `taskLists` / `taskListActions` 与 `composerUndated`）、200 / 200 额度 |
-| `plugins/dida365/src/poll.rs` | 256 | 轮询：每批 8 个线程并行拉取、刷新清单元数据（含空清单）、今天的完成列表合并（`fetch_completed`，2 分钟宽限保留刚完成的行、`ignored_done` 防复活）、消失任务复核（`Verified` / `verified_task`）、`republish` / `refresh` / `refresh_list` |
-| `plugins/dida365/src/actions.rs` | 681 | 动作 id 解析（`parse_create_action`，日期段可为 `none` / `parse_id_action` / `parse_due_action` / `parse_detail_action` / `parse_save_action` / `parse_search_action` / `parse_time_action` / `parse_repeat_action` / `parse_list_create_action` / `parse_list_rename_action` / `parse_list_delete_action`）与分发（`create` / `reopen` / `complete` / `due` / `detail` / `save` / `time` / `repeat` / 清单新建、改名、删除、「测试连接」）、撤销 / 删除后记入 `ignored_done`、详情载荷 `detail_payload` |
-| `plugins/dida365/src/tests.rs` | 530 | 27 个单测（日期换算、重复任务过去到期属逾期、定时任务过了时刻属逾期、全天任务按日期、完成时间、复核结果判定、内存快照只含已发布行、`reopen` 动作、200 额度、创建解析（含 `none` 日期段）、全天日期往返本机日期、优先级档位、改期动作与前缀、时间 / 重复动作解析、行发布原始重复字段、清单动作解析）；`tests/write_consistency.rs` 另有 36 个（含完成列表跨重启、撤销防复活、未知清单、`isAllDay` 字符串） |
-| `plugins/dida365/fly-island-plugin.json` | 50 | id / 名称 / 图标 / 权限 / 设置 / 动作（`0.2.16`，动作 `test` = 测试连接、`sync` = 立即同步） |
+| `plugins/dida365/src/main.rs` | 116 | 接线：SDK 生命周期、poll / action 回调、token 读取、`_host-task-lists` / `_host-task-groups` / `_host-list-folders` 与 `_host-task-actions-v3` 协商 |
+| `plugins/dida365/src/model.rs` | 401 | 任务行与状态：`TaskEntry` / `DoneEntry` / `ProjectList` / `PluginState`（含 `lists`、`groups`、`ignored_done`、`host_task_lists`、`host_task_groups`、`host_folder_actions`、`host_task_actions_v3`）、日期与时间字段解析（`parse_local_due_date` / `parse_due_field` / `parse_local_due_datetime`）、分桶（`task_bucket_at`）、`entry_from_task`、`isAllDay` 的布尔 / 字符串两读（`all_day_flag`）、优先级（`parse_priority`） |
+| `plugins/dida365/src/api.rs` | 401 | 滴答 Open API 调用：清单与清单任务、今天的完成列表（`fetch_completed`，`POST /task/completed`，本机时区起止）、单条复核（`fetch_task`，404/410 为终态）、完成 / 撤销 / 新建（`create_task`，`None` 日期时省略 `dueDate` / `isAllDay`）/ 改到期日（`update_due_date`）/ 改详情正文（`update_task_body`）/ 设置时刻（`update_task_time`）/ 设置与清除重复（`update_repeat`）、新建 / 改名 / 删除清单（`create_project` / `rename_project` / `delete_project`）、文件夹（`create_project_group` / `rename_project_group` / `delete_project_group` / `move_project_to_group`）、本机时区 `dueDate`（`all_day_due`） |
+| `plugins/dida365/src/sessions.rs` | 197 | 发布行：`build_sessions`（含 `bucket`、原始 `repeatRule` / `repeatFrom` 与每行的 `due.` / `detail.` / `save.` / `repeat.` / `time.` 前缀，未完成行 `status = running`）/ `done_row` / `append_done` / `snapshot_from_memory`（协商后附 `taskLists` / `taskListActions` / `taskGroups` / `groupedTaskLists` 与 `composerUndated`，`taskListActions` 按 `_host-list-folders` 发 3 或 7 个前缀）、200 / 200 额度 |
+| `plugins/dida365/src/poll.rs` | 285 | 轮询：每批 8 个线程并行拉取、刷新清单元数据（含空清单）、今天的完成列表合并（`fetch_completed`，2 分钟宽限保留刚完成的行、`ignored_done` 防复活）、消失任务复核（`Verified` / `verified_task`）、`republish` / `refresh` / `refresh_list` |
+| `plugins/dida365/src/actions.rs` | 738 | 动作 id 解析（`parse_create_action`，日期段可为 `none` / `parse_id_action` / `parse_due_action` / `parse_detail_action` / `parse_save_action` / `parse_search_action` / `parse_time_action` / `parse_repeat_action` / `parse_list_create_action` / `parse_list_rename_action` / `parse_list_delete_action`）与分发（`create` / `reopen` / `complete` / `due` / `detail` / `save` / `time` / `repeat` / 清单新建、改名、删除、「测试连接」）、文件夹与清单移入转交 `folders::handle`（成功后重发快照）、撤销 / 删除后记入 `ignored_done`、详情载荷 `detail_payload` |
+| `plugins/dida365/src/folders.rs` | 128 | 文件夹动作：`folder.create.` / `folder.rename.` / `folder.delete.` / `list.group.` 的解析（id 不含点、名称 64 字符）、写回后的内存状态更新（改名同步成员清单、解散保留清单、移入更新归属）与快照重发信号 |
+| `plugins/dida365/src/tests.rs` | 644 | 32 个单测（日期换算、重复任务过去到期属逾期、定时任务过了时刻属逾期、全天任务按日期、完成时间、复核结果判定、内存快照只含已发布行、`reopen` 动作、200 额度、创建解析（含 `none` 日期段）、全天日期往返本机日期、优先级档位、改期动作与前缀、时间 / 重复动作解析、行发布原始重复字段、清单与文件夹动作解析）；`tests/write_consistency.rs` 另有 31 个（含完成列表跨重启、撤销防复活、未知清单、`isAllDay` 字符串）；`tests/folders.rs` 5 个（文件夹写入）、`tests/completed_list.rs` 6 个 |
+| `plugins/dida365/fly-island-plugin.json` | 50 | id / 名称 / 图标 / 权限 / 设置 / 动作（`0.2.17`，动作 `test` = 测试连接、`sync` = 立即同步） |
 | `plugins/sdk/src/lib.rs` | 317 | `task()` 构造器（含 `listId` / `repeat` / `priority` / `bucket` / `actionPrefixes`）、`run()` 生命周期（含失败缓存与 `stale()`）、`interval` 读取、发布裁剪、action 错误透传 |
 | `src-tauri/src/plugin_host/protocol.rs` | 284 | 会话字段与校验（`kind` / `due` / `listId` / `repeat` / `priority` / `bucket` / `actionPrefixes`）、`composer` / `composerUndated` 与 `stale` 字段、`taskLists` / `taskListActions`（200 条、id / 名称非空且唯一） |
 | `src-tauri/src/plugin_host/manifest.rs` | 137 | manifest 的 `icon` 等字段 |
@@ -959,10 +978,10 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | `src/lib/islandCollapseRequest.ts` | 25 | feature → 窗口的收起请求桥（`request` / `take` / `on`），避免 feature 依赖 `windows/` |
 | `src/features/plugins/PluginListFilter.tsx` | 232 | 工具栏清单筛选按钮与 fixed 菜单（当前清单 + 未完成数、各清单计数打勾、外部点击 / 岛折叠 / Escape 关闭）、底部「新建清单」两步行与「管理清单」入口 |
 | `src/features/plugins/PluginListFilter.css` | 83 | 菜单底部的新建行、错误行与两个入口按钮样式 |
-| `src/features/plugins/PluginListManager.tsx` | 189 | 清单管理浮层：列出插件发布的全部清单（过滤收件箱与无 id 项）、行内改名、删除两步确认（提示连同任务删除）、Escape 逐级返回、错误原文显示 |
-| `src/features/plugins/PluginListManager.css` | 120 | 管理浮层的行、改名表单、行尾图标按钮与删除确认条样式 |
-| `src/features/plugins/pluginTaskLists.ts` | 37 | 清单推导：未完成任务按 `listId` 计数，并入插件发布的空清单，元数据名称优先（改名立即生效） |
-| `src/features/plugins/pluginListActions.ts` | 29 | 清单动作：名称归一化与字符上限、三个命名空间的动作拼接、`supportsListAction` 判定、新建响应里取 `{id, name}` |
+| `src/features/plugins/PluginListManager.tsx` | 378 | 清单管理浮层：列出插件发布的全部清单与文件夹（含空文件夹）、清单改名 / 删除两步确认、文件夹新建 / 改名 / 解散两步确认、清单移入文件夹的行内选择器、按命名空间隐藏做不到的按钮、Escape 逐级返回、错误原文显示 |
+| `src/features/plugins/PluginListManager.css` | 217 | 管理浮层的分组行、改名表单、行尾图标按钮、删除确认条、移入文件夹选择器与新建文件夹行 |
+| `src/features/plugins/pluginTaskLists.ts` | 132 | 清单推导：未完成任务按 `listId` 计数，并入插件发布的空清单，元数据名称优先（改名立即生效）、两级分组（文件夹 + 未归组）、`pluginListSections` 与 `pluginListSectionPair`（菜单丢空文件夹、管理器保留） |
+| `src/features/plugins/pluginListActions.ts` | 55 | 清单与文件夹动作：名称归一化与字符上限（清单 100 / 文件夹 64）、七个命名空间的动作拼接、`supportsListAction` 判定、新建响应里取 `{id, name}` |
 | `src/features/plugins/pluginSort.ts` | 65 | 四种排序模式（`due` / `updated` / `list` / `priority`）、`sortModesFor()` 与比较器（逾期优先看 `bucket`，再分有日期 / 无日期 / Agent 等级，模式内比较） |
 | `src/features/plugins/pluginPriority.ts` | 29 | 服务方优先级 → `none / low / medium / high` 与排序权重；0 / 1 / 3 / 5，其他值当「无」 |
 | `src/features/plugins/PluginSortMenu.tsx` | 138 | 工具栏排序按钮（图标 + 当前规则名）与 fixed 菜单（四项，标题 + 说明两行、打勾、外部点击 / 岛折叠 / Escape 关闭） |
@@ -986,7 +1005,7 @@ R01、R02、R03、R04、**R05**（2026-11-17 由 `7925288c` 修好，2026-11-18 
 | `tests/unit/plugin-sort.test.mjs` | 88 | 三种排序模式、`bucket` 优先级与 `sortModesFor()` 的单元测试 |
 | `tests/unit/plugin-date-filter.test.mjs` | 85 | 日期窗口与 `bucket` 覆盖日期的单元测试 |
 | `tests/unit/plugin-focus.test.mjs` | 66 | 焦点存储归一化、时长范围、任务消失判定与 unknown 保留 |
-| `tests/unit/plugin-task-lists.test.mjs` | 62 | 6 个单测：清单计数与空清单并入、元数据名称优先、收件箱不进元数据、名称裁剪与字符上限、动作拼接与命名空间判定、新建响应解析 |
+| `tests/unit/plugin-task-lists.test.mjs` | 140 | 11 个单测：清单计数与空清单并入、元数据名称优先、收件箱不进元数据、文件夹分节与空文件夹块、无名陈旧分组回流未分组、菜单与浮层空文件夹差异、清单 / 文件夹名称裁剪与字符上限、七个命名空间的动作拼接与判定、新建响应解析 |
 | `tests/regression/plugin-lists.tsx` / `pluginListsFixture.ts` | 131 / 97 | 清单管理回归（23 检查），见 7.3 |
 | `tests/regression/plugin-tasks.tsx` | 375 | 插件页回归（297 检查：快速添加与优先级、清单筛选、完成/撤销、日历勾选 / 详情入口 / 行内改期、排序、专注分体按钮、改到期日、详情弹框等；检查内容见 7.3） |
 | `tests/regression/pluginFocusChecks.ts` | 60 | 专注分体按钮回归检查（R21，从 plugin-tasks.tsx 拆出）：开始 / 切换 / 停止、菜单四项、选时长立即开始、不计时清掉倒计时、自定义沿用上次时长 |

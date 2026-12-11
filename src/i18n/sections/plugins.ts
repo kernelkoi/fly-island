@@ -183,6 +183,19 @@ export type PluginPageText = {
   confirmDeleteList: (name: string, count: number) => string;
   deleteListHint: string;
   deleteList: (name: string) => string;
+  /** Folders in the list manager: they group lists, and dissolve without taking the lists. */
+  newFolder: string;
+  folderNamePlaceholder: string;
+  folderNameTooLong: string;
+  createFolder: string;
+  renameFolder: (name: string) => string;
+  deleteFolder: (name: string) => string;
+  confirmDeleteFolder: (name: string) => string;
+  deleteFolderHint: string;
+  folderConfirmAction: string;
+  moveListToFolder: (name: string) => string;
+  moveToFolder: string;
+  moveOutHint: string;
   /** The toolbar's manual refresh: pull the provider's latest right now, and the wording while
    *  that full poll is in flight. */
   syncNow: string;
@@ -331,6 +344,18 @@ export const zhCN: PluginPageText = {
   confirmDeleteList: (name, count) => count > 0 ? `删除「${name}」和其中的 ${count} 条任务？` : `删除清单「${name}」？`,
   deleteListHint: "删除清单会同时删除其中的任务，无法撤销",
   deleteList: (name) => `删除清单：${name}`,
+  newFolder: "新建文件夹",
+  folderNamePlaceholder: "文件夹名称",
+  folderNameTooLong: "文件夹名称最多 64 个字符",
+  createFolder: "创建文件夹",
+  renameFolder: (name) => `重命名文件夹：${name}`,
+  deleteFolder: (name) => `删除文件夹：${name}`,
+  confirmDeleteFolder: (name) => `解散文件夹「${name}」？`,
+  deleteFolderHint: "文件夹里的清单会保留，变为未分组",
+  folderConfirmAction: "解散文件夹",
+  moveListToFolder: (name) => `移动清单：${name}`,
+  moveToFolder: "移动到文件夹",
+  moveOutHint: "要移出文件夹，请在滴答客户端把清单的「文件夹」设为「无」",
   syncNow: "立即同步",
   syncingNow: "同步中…",
 };
@@ -473,6 +498,18 @@ export const en: PluginPageText = {
   confirmDeleteList: (name, count) => count > 0 ? `Delete “${name}” and its ${count} tasks?` : `Delete the list “${name}”?`,
   deleteListHint: "Deleting a list also deletes its tasks. This cannot be undone",
   deleteList: (name) => `Delete list ${name}`,
+  newFolder: "New folder",
+  folderNamePlaceholder: "Folder name",
+  folderNameTooLong: "Folder names are at most 64 characters",
+  createFolder: "Create folder",
+  renameFolder: (name) => `Rename folder ${name}`,
+  deleteFolder: (name) => `Delete folder ${name}`,
+  confirmDeleteFolder: (name) => `Dissolve the folder “${name}”?`,
+  deleteFolderHint: "Its lists stay and become ungrouped",
+  folderConfirmAction: "Dissolve folder",
+  moveListToFolder: (name) => `Move list ${name}`,
+  moveToFolder: "Move to folder",
+  moveOutHint: "To move a list out, set its folder to None in the TickTick client",
   syncNow: "Sync now",
   syncingNow: "Syncing…",
 };

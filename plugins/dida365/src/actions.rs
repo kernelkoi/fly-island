@@ -4,6 +4,7 @@ use chrono::{NaiveDate, NaiveTime};
 use fly_island_plugin_sdk::{json, Value};
 use std::sync::Mutex;
 use crate::api::{complete_task, create_project, create_task, delete_project, delete_task, fetch_projects, fetch_task, move_task, rename_project, rename_task, reopen_task, update_due_date, update_repeat, update_schedule, update_task_body, update_task_time, Api};
+use crate::folders::{self, FolderOutcome};
 use crate::model::{detail_due_time, detail_is_current, entry_from_task, local_due_millis, now_millis, pretty_task_title, DoneEntry, PluginState, ProjectList, TaskEntry};
 use crate::sessions::{snapshot_from_memory, DONE_CAP};
 
@@ -59,7 +60,7 @@ pub(crate) fn parse_create_action(action_id: &str) -> Option<(Option<NaiveDate>,
 /// longer names well before this, but the id must never carry an unbounded string.
 pub(crate) const LIST_NAME_MAX_CHARS: usize = 100;
 
-fn valid_project_id(id: &str) -> bool {
+pub(crate) fn valid_project_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 4096 && !id.contains('\0') && !id.contains('.') && id != "inbox"
 }
 
@@ -590,6 +591,15 @@ pub(crate) fn handle(
     }
     if action_id.starts_with("list.delete.") {
         return Err("Invalid TickTick list delete action".to_owned());
+    }
+    // Folder management lives in its own module; the caller owns the republish.
+    if let Some(result) = folders::handle(action_id, api, &mut state) {
+        return match result {
+            Ok(FolderOutcome::Created(value)) => { publish(snapshot_from_memory(&state)); Ok(value) }
+            Ok(FolderOutcome::Changed) => { publish(snapshot_from_memory(&state)); Ok(json!(true)) }
+            Ok(FolderOutcome::Unchanged) => Ok(json!(true)),
+            Err(error) => Err(error),
+        };
     }
     if let Some((project_id, task_id)) = parse_id_action(action_id, "reopen.") {
         reopen_task(api, project_id, task_id)?;

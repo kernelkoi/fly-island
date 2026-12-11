@@ -42,8 +42,9 @@ pub struct Contributions {
     /// that advertised `_host-task-lists`; older hosts reject the field.
     #[serde(default, rename = "taskLists")]
     pub task_lists: Vec<TaskList>,
-    /// Action id prefixes for list management (create, rename, delete). A submitted id must
-    /// start with one of these. Publish it together with `taskLists`; wire-only otherwise.
+    /// Action id prefixes for list management (create, rename, delete) and folder management
+    /// (create, rename, delete, move a list into a folder). A submitted id must start with one of
+    /// these. Publish it together with `taskLists`; wire-only otherwise.
     #[serde(default, rename = "taskListActions")]
     pub task_list_actions: Vec<String>,
     /// Folders (project groups) the plugin accounts for, with the lists that sit under them.
@@ -279,7 +280,7 @@ pub fn parse_publish(line: &str, manifest: &Manifest) -> Result<Option<Contribut
         || c.task_lists.len() > 200
         || c.task_lists.iter().any(|list| list.id.is_empty() || list.name.is_empty() || !text(&list.id) || !text(&list.name))
         || !unique(c.task_lists.iter().map(|list| list.id.as_str()).collect())
-        || c.task_list_actions.len() > 3
+        || c.task_list_actions.len() > 7
         || c.task_list_actions.iter().any(|value| !prefix(value))
         || !unique(c.task_list_actions.iter().map(String::as_str).collect())
         || (c.composer_priority && !c.composer)

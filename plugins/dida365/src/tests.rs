@@ -1,8 +1,10 @@
 mod completed_list;
+mod folders;
 mod write_consistency;
 
 use crate::actions::{detail_payload, parse_create_action, parse_delete_action, parse_detail_action, parse_due_action, parse_id_action, parse_list_create_action, parse_list_delete_action, parse_list_rename_action, parse_move_action, parse_rename_action, parse_repeat_action, parse_save_action, parse_search_action, parse_time_action, SEARCH_MAX_CHARS};
 use crate::api::all_day_due;
+use crate::folders::{parse_folder_create_action, parse_folder_delete_action, parse_folder_rename_action, parse_list_group_action};
 use crate::model::{
     entry_from_task, now_millis, parse_epoch_millis, parse_local_due_date, parse_local_due_datetime,
     parse_priority, task_bucket_at, DoneEntry, PluginState, ProjectList, TaskEntry,
@@ -564,6 +566,26 @@ fn list_actions_keep_names_with_dots_and_reject_the_inbox() {
 }
 
 #[test]
+fn folder_actions_split_names_from_ids_and_cap_at_64_characters() {
+    assert_eq!(parse_folder_create_action("folder.create.公司.项目"), Some("公司.项目"), "the name keeps its dots");
+    assert_eq!(parse_folder_create_action("folder.create.   "), None);
+    assert_eq!(parse_folder_rename_action("folder.rename.g1.新.名字"), Some(("g1", "新.名字")));
+    assert_eq!(parse_folder_rename_action("folder.rename.g1."), None);
+    assert_eq!(parse_folder_rename_action("folder.rename..x"), None, "the id cannot be empty");
+    assert_eq!(parse_folder_delete_action("folder.delete.g1"), Some("g1"));
+    assert_eq!(parse_folder_delete_action("folder.delete.g1.extra"), None, "ids carry no dots");
+    assert_eq!(parse_folder_delete_action("folder.delete."), None);
+    assert_eq!(parse_list_group_action("list.group.p1.g1"), Some(("p1", "g1")));
+    assert_eq!(parse_list_group_action("list.group.inbox.g1"), None, "the inbox has no project row");
+    assert_eq!(parse_list_group_action("list.group.p1"), None);
+    assert_eq!(parse_list_group_action("list.group.p1."), None);
+    // The provider's folder cap is 64 characters, not the list's 100.
+    assert!(parse_folder_create_action(&format!("folder.create.{}", "学".repeat(64))).is_some());
+    assert!(parse_folder_create_action(&format!("folder.create.{}", "学".repeat(65))).is_none());
+    assert_eq!(parse_folder_create_action("folder.delete.g1"), None, "each action has its own prefix");
+}
+
+#[test]
 fn a_delete_carries_its_own_verb() {
     // The host only authorizes an action that starts with a declared prefix, and a prefix ends
     // at a dot — so the delete names the operation instead of stopping at the task id.
@@ -606,4 +628,17 @@ fn a_delete_forgets_the_row_from_every_place_memory_keeps_it() {
     // The memory row is not there, so the republish is a plain snapshot without it.
     let (result, _) = run_action("delete.p1.t1.remove", &server, &state);
     assert_eq!(result, Ok(json!(true)));
+}
+
+#[test]
+fn lists_outside_every_folder_are_not_filed_under_the_provider_sentinel() {
+    use crate::poll::folder_id;
+    use std::collections::HashMap;
+    let names: HashMap<&str, &str> = [("g1", "公司")].into_iter().collect();
+    assert_eq!(folder_id("NONE", &names, true), None, "the provider's no-folder sentinel");
+    assert_eq!(folder_id(" none ", &names, true), None);
+    assert_eq!(folder_id("", &names, true), None);
+    assert_eq!(folder_id("g1", &names, true), Some("g1"));
+    assert_eq!(folder_id("g2", &names, true), None, "a fresh folder read that does not name it");
+    assert_eq!(folder_id("g2", &names, false), Some("g2"), "a failed read keeps the last grouping");
 }

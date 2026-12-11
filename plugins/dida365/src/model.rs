@@ -192,10 +192,13 @@ pub(crate) struct PluginState {
     pub(crate) groups: Vec<ProjectGroup>,
     /// The connected host accepts `taskLists` and list management actions.
     pub(crate) host_task_lists: bool,
-    /// The connected host accepts a eleventh row namespace (`group.<文件夹>.<任务>.`) in the same
-    /// shape as `_host-task-groups`: folders as display-only groupings, writes go back to the
-    /// provider app. Older hosts reject the field over the whole snapshot.
+    /// The connected host accepts `taskGroups` / `groupedTaskLists`: folders as display groupings.
+    /// Older hosts reject the field over the whole snapshot.
     pub(crate) host_task_groups: bool,
+    /// The connected host accepts folder management namespaces (`folder.create.` / `folder.rename.`
+    /// / `folder.delete.`) and `list.group.` in `taskListActions`; older hosts cap the published
+    /// list at three and reject the whole snapshot over the extra ones.
+    pub(crate) host_folder_actions: bool,
     /// The connected host accepts a ninth row namespace (`move.<清单>.<任务>.`); older hosts
     /// reject the whole snapshot over it, so it is only published when advertised.
     pub(crate) host_task_move: bool,

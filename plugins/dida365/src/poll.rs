@@ -46,6 +46,20 @@ pub(crate) fn verified_task(task: &Value, today: NaiveDate) -> Verified {
     Verified::Completed(completed_at)
 }
 
+/// A list's folder id, or none. The provider writes `"NONE"` for a list outside every folder;
+/// when the folder list was read this cycle, an id it does not name is stale the same way. Only a
+/// failed folder read keeps an unknown id, so a transient failure does not ungroup every list.
+pub(crate) fn folder_id<'a>(raw: &'a str, group_names: &HashMap<&str, &str>, groups_read: bool) -> Option<&'a str> {
+    let id = raw.trim();
+    if id.is_empty() || id.eq_ignore_ascii_case("none") {
+        return None;
+    }
+    if groups_read && !group_names.contains_key(id) {
+        return None;
+    }
+    Some(id)
+}
+
 pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Value, String> {
     let mut projects = fetch_projects(api)?;
     // The project list usually omits the inbox, but its special id still exposes its data.
@@ -99,27 +113,26 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
     // Folders change rarely (a user creates one by hand in the provider app), so a failed read
     // reuses the last known set: the lists still refresh and keep the grouping this island
     // last saw. Lists the group map cannot place stay ungrouped, never wrong-filed.
+    let mut groups_read = false;
     if let Ok(groups) = fetch_project_groups(api) {
         state.groups = groups.iter()
             .map(|(id, name)| ProjectGroup { id: id.clone(), name: name.clone() })
             .collect();
         state.groups.sort_by(|left, right| left.id.cmp(&right.id));
+        groups_read = true;
     }
-    let list_group: HashMap<&str, &str> = projects.iter()
-        .filter_map(|project| {
-            let id = project["id"].as_str()?;
-            let gid = project["groupId"].as_str().filter(|g| !g.is_empty())?;
-            Some((id, gid))
-        })
-        .collect();
     let group_name: HashMap<&str, &str> = state.groups.iter()
         .map(|group| (group.id.as_str(), group.name.as_str()))
+        .collect();
+    let project_group: HashMap<&str, &str> = projects.iter()
+        .filter_map(|project| Some((project["id"].as_str()?, project["groupId"].as_str()?)))
         .collect();
     state.lists = lists.iter()
         .filter(|(_, name)| !name.trim().is_empty())
         .map(|(id, name)| {
-            let (group_id, group_name) = match list_group.get(id.as_str()) {
-                Some(gid) => (Some(gid.to_string()), Some(group_name.get(gid).copied().unwrap_or("").to_owned())),
+            let group_id = project_group.get(id.as_str()).and_then(|raw| folder_id(raw, &group_name, groups_read));
+            let (group_id, group_name) = match group_id {
+                Some(gid) => (Some(gid.to_owned()), Some(group_name.get(gid).copied().unwrap_or("").to_owned())),
                 None => (None, None),
             };
             ProjectList { id: id.clone(), name: name.clone(), group_id, group_name }
@@ -223,7 +236,7 @@ pub(crate) fn poll_ticktick(api: &Api<'_>, state: &mut PluginState) -> Result<Va
         }
     }
     // The lookup failures join the rows waiting for a verdict.
-    pending.extend(unchecked.into_iter());
+    pending.extend(unchecked);
     for (entry, at) in reported_done {
         if local_date_of(at) != Some(today) {
             continue;

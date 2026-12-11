@@ -36,6 +36,8 @@ const managerRow = (label: string) => [...document.querySelectorAll<HTMLElement>
   .find((entry) => entry.querySelector(".plugin-list-manager__name")?.textContent === label);
 const managerButton = (label: string) =>
   document.querySelector<HTMLButtonElement>(`.plugin-list-manager [aria-label="${label}"]`);
+const managerFolder = (label: string) => [...document.querySelectorAll<HTMLElement>(".plugin-list-manager__folder")]
+  .find((entry) => entry.querySelector(".plugin-list-manager__folder-name")?.textContent === label);
 const openMenu = async () => {
   if (menu()) return;
   await act(async () => listButton().click());
@@ -127,6 +129,76 @@ try {
     await wait();
     check(ran.slice(beforeDelete).includes("dida365/list.delete.p2"), "确认后删除清单");
     check(managerRow("空清单") === undefined, "删除后对话框里不再有它");
+
+    // Folders: the manager keeps an empty one, and every write republishes so its sections agree
+    // with the provider.
+    check(managerFolder("空文件夹") !== undefined, "管理器保留空文件夹，菜单里不画");
+    await act(async () => document.querySelector<HTMLButtonElement>(".plugin-list-manager__new")!.click());
+    await wait();
+    const folderInput = document.querySelector<HTMLInputElement>(".plugin-list-manager__create input");
+    check(folderInput !== null, "点新建文件夹摊开名称输入框");
+    await setValue(folderInput!, "项目");
+    const beforeFolder = ran.length;
+    await act(async () => folderInput!.closest("form")!.requestSubmit());
+    await wait();
+    await wait();
+    check(ran.slice(beforeFolder).includes("dida365/folder.create.项目"), "提交后按声明的命名空间新建文件夹");
+    check(managerFolder("项目") !== undefined, "新文件夹立即出现在管理器里");
+
+    await act(async () => managerButton(t.renameFolder("公司"))!.click());
+    await wait();
+    const folderRenameInput = document.querySelector<HTMLInputElement>(".plugin-list-manager__folder input");
+    check(folderRenameInput?.value === "公司", "文件夹重命名输入框带出原名");
+    await setValue(folderRenameInput!, "部门");
+    const beforeFolderRename = ran.length;
+    await act(async () => folderRenameInput!.closest("form")!.requestSubmit());
+    await wait();
+    await wait();
+    check(ran.slice(beforeFolderRename).includes("dida365/folder.rename.g1.部门"), "提交后按文件夹 id 重命名");
+    check(managerFolder("部门") !== undefined && managerFolder("公司") === undefined, "重命名后的文件夹立即更新");
+
+    // Moving a list into a folder happens from its row's picker. A list already in a folder is
+    // told where to go to move out; an ungrouped one has nothing to move out of.
+    const workMove = managerButton(t.moveListToFolder("工作台"));
+    check(workMove !== null, "已在文件夹内的清单行有移动按钮");
+    await act(async () => workMove!.click());
+    await wait();
+    check(document.querySelector(".plugin-list-manager__move small")?.textContent === t.moveOutHint,
+      "已在文件夹内的清单提示移出需到客户端");
+    const learnMove = managerButton(t.moveListToFolder("学习"));
+    check(learnMove !== null, "未归组的清单行也有移动按钮");
+    await act(async () => learnMove!.click());
+    await wait();
+    const movePicker = document.querySelector<HTMLElement>(".plugin-list-manager__move");
+    check(movePicker !== null, "点移动摊开文件夹选择");
+    const moveTarget = [...(movePicker?.querySelectorAll<HTMLButtonElement>("button") ?? [])]
+      .find((entry) => entry.textContent === "项目");
+    check(moveTarget !== undefined, "选择里列出可移入的文件夹");
+    check(movePicker!.querySelector("small") === null, "未归组的清单不显示移出提示");
+    const beforeMove = ran.length;
+    await act(async () => moveTarget!.click());
+    await wait();
+    await wait();
+    check(ran.slice(beforeMove).some((entry) => entry.startsWith("dida365/list.group.new1.")),
+      "提交后按清单 id 和文件夹 id 移动");
+    const projectSection = [...document.querySelectorAll<HTMLElement>(".plugin-list-manager__section")]
+      .find((section) => section.querySelector(".plugin-list-manager__folder-name")?.textContent === "项目");
+    check(projectSection?.querySelector(".plugin-list-manager__name")?.textContent === "学习",
+      "移动后清单排进目标文件夹");
+
+    // Dissolving keeps the lists: the folder goes, its lists become ungrouped.
+    await act(async () => managerButton(t.deleteFolder("部门"))!.click());
+    await wait();
+    check(document.querySelector(".plugin-list-manager__confirm")?.textContent
+      ?.includes(t.confirmDeleteFolder("部门")), "解散文件夹前先确认");
+    check(!ran.some((entry) => entry.endsWith("/folder.delete.g1")), "确认前不发出解散动作");
+    const beforeDissolve = ran.length;
+    await act(async () => document.querySelector<HTMLButtonElement>(".plugin-list-manager__confirm-ok")!.click());
+    await wait();
+    await wait();
+    check(ran.slice(beforeDissolve).includes("dida365/folder.delete.g1"), "确认后解散文件夹");
+    check(managerFolder("部门") === undefined, "解散后管理器里不再有该文件夹");
+    check(managerRow("工作台") !== undefined, "解散文件夹保留其中的清单");
 
     await act(async () => managerButton(t.closeListManager)!.click());
     await wait();

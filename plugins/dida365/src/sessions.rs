@@ -171,7 +171,13 @@ pub(crate) fn snapshot_from_memory(state: &PluginState) -> Value {
             .map(|list| json!({"id": list.id, "name": list.name}))
             .collect();
         snapshot["taskLists"] = json!(lists);
-        snapshot["taskListActions"] = json!(["list.create.", "list.rename.", "list.delete."]);
+        let mut actions = vec!["list.create.", "list.rename.", "list.delete."];
+        // Folder management rides a newer capability: an older host caps the published list at
+        // three namespaces and would reject the whole snapshot over the extra ones.
+        if state.host_folder_actions {
+            actions.extend(["folder.create.", "folder.rename.", "folder.delete.", "list.group."]);
+        }
+        snapshot["taskListActions"] = json!(actions);
     }
     // Folders ride the same gated publish: a host that did not advertise the grouping wire field
     // rejects the extra key, so the previous snapshot stands without it.

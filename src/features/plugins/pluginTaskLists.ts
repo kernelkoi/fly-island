@@ -4,7 +4,8 @@ export type PluginTaskList = { key: string; id: string | null; name: string; cou
 
 /**
  * One folder's block in the list UI: the folder title plus the lists the provider says sit under
- * it. A folder with no lists is dropped — an empty folder on the island would be decoration.
+ * it. The menu drops empty folders (decoration on the island); the manager keeps them, because a
+ * folder with no lists yet is where a list is about to move.
  */
 export type PluginTaskListGroup = { groupId: string; groupName: string; lists: PluginTaskList[] };
 
@@ -75,16 +76,21 @@ export function pluginTaskLists(
       ungrouped.push(list);
     }
   }
+  // Every declared folder keeps its block: the menu filters empty ones out, the manager shows
+  // them so a newly created folder can receive its first list.
   const tiers: PluginTaskListGroup[] = [];
   for (const group of groups) {
-    const bucket = byGroup.get(group.id);
-    if (bucket) tiers.push({ groupId: group.id, groupName: group.name, lists: bucket });
+    tiers.push({ groupId: group.id, groupName: group.name, lists: byGroup.get(group.id) ?? [] });
   }
   // Folders the provider no longer reports but lists still claim (a failed folder read): keep
   // the bucket under its last known name rather than silently demoting the lists to ungrouped.
+  // A bucket with no name at all is not a folder anyone can act on (older snapshots kept the
+  // provider's `NONE` sentinel), so its lists join the ungrouped tail instead of an empty header.
   for (const [groupId, bucket] of byGroup) {
     if (groups.some((group) => group.id === groupId)) continue;
-    tiers.push({ groupId, groupName: bucket[0]?.groupName ?? "", lists: bucket });
+    const lastKnown = bucket[0]?.groupName ?? "";
+    if (lastKnown) tiers.push({ groupId, groupName: lastKnown, lists: bucket });
+    else ungrouped.push(...bucket);
   }
   return { lists, groups: tiers, ungrouped };
 }
@@ -99,6 +105,7 @@ export function pluginListSections(
   sections: { groups: PluginTaskListGroup[]; ungrouped: PluginTaskList[] },
   view: Map<string, PluginTaskList>,
   locale: string,
+  keepEmpty = false,
 ): { groups: PluginTaskListGroup[]; ungrouped: PluginTaskList[] } {
   const sorted = (items: PluginTaskList[]) =>
     [...items].sort((a, b) => a.name.localeCompare(b.name, locale) || a.key.localeCompare(b.key, locale));
@@ -106,7 +113,24 @@ export function pluginListSections(
   const extra = [...view.values()].filter((entry) => !sections.ungrouped.some((row) => row.key === entry.key)
     && !sections.groups.some((group) => group.lists.some((row) => row.key === entry.key)));
   return {
-    groups: sections.groups.map((group) => ({ ...group, lists: sorted(group.lists.map(resolve)) })),
+    groups: sections.groups
+      .map((group) => ({ ...group, lists: sorted(group.lists.map(resolve)) }))
+      .filter((group) => keepEmpty || group.lists.length > 0),
     ungrouped: sorted([...sections.ungrouped.map(resolve), ...extra]),
+  };
+}
+
+/**
+ * Both section sets the page needs. The filter menu drops empty folders; the manager keeps them,
+ * so a folder with no lists yet still has a place to receive its first one.
+ */
+export function pluginListSectionPair(
+  sections: { groups: PluginTaskListGroup[]; ungrouped: PluginTaskList[] },
+  view: Map<string, PluginTaskList>,
+  locale: string,
+) {
+  return {
+    menu: pluginListSections(sections, view, locale),
+    manager: pluginListSections(sections, view, locale, true),
   };
 }

@@ -772,6 +772,11 @@ fn task_lists_publish_their_own_management_namespaces() {
     let parsed = protocol::parse_publish(&publish(good), &m).unwrap().unwrap();
     assert_eq!(parsed.task_lists.len(), 1);
     assert_eq!(parsed.task_list_actions.len(), 3);
+    let seven = json!({"taskLists":[],"taskListActions":[
+        "list.create.","list.rename.","list.delete.",
+        "folder.create.","folder.rename.","folder.delete.","list.group."
+    ]});
+    assert_eq!(protocol::parse_publish(&publish(seven), &m).unwrap().unwrap().task_list_actions.len(), 7);
     // Lists may be published without management actions, but not with malformed ones.
     assert!(protocol::parse_publish(&publish(json!({"taskLists":[{"id":"p1","name":"工作"}]})), &m).unwrap().is_some());
     for bad in [
@@ -779,7 +784,7 @@ fn task_lists_publish_their_own_management_namespaces() {
         json!({"taskLists":[{"id":"p1","name":""}],"taskListActions":[]}),
         json!({"taskLists":[{"id":"p1","name":"a"},{"id":"p1","name":"b"}],"taskListActions":[]}),
         json!({"taskLists":[{"id":"p1","name":"x"}],"taskListActions":["list.create"]}),
-        json!({"taskLists":[],"taskListActions":["a.","b.","c.","d."]}),
+        json!({"taskLists":[],"taskListActions":["a.","b.","c.","d.","e.","f.","g.","h."]}),
     ] {
         assert!(protocol::parse_publish(&publish(bad), &m).is_err());
     }
@@ -802,14 +807,21 @@ fn list_management_actions_follow_the_published_namespaces() {
         status: "running".into(), settings_configured: true, settings_previews: Default::default(),
         data: protocol::Contributions {
             task_lists: vec![protocol::TaskList { id: "p1".into(), name: "工作".into() }],
-            task_list_actions: vec!["list.create.".into(), "list.rename.".into(), "list.delete.".into()],
+            task_list_actions: vec![
+                "list.create.".into(), "list.rename.".into(), "list.delete.".into(),
+                "folder.create.".into(), "folder.rename.".into(), "folder.delete.".into(), "list.group.".into(),
+            ],
             ..Default::default()
         },
     });
-    for action in ["list.create.新清单", "list.rename.p1.改名", "list.delete.p1"] {
+    for action in [
+        "list.create.新清单", "list.rename.p1.改名", "list.delete.p1",
+        "folder.create.新文件夹", "folder.rename.g1.改名", "folder.delete.g1", "list.group.p1.g1",
+    ] {
         assert_eq!(host.action("example-hello", action).unwrap_err(), "Plugin is stopped");
     }
     assert_eq!(host.action("example-hello", "list.sort.p1").unwrap_err(), "Unknown plugin action");
+    assert_eq!(host.action("example-hello", "folder.sort.g1").unwrap_err(), "Unknown plugin action");
     drop(host);
     std::fs::remove_dir_all(root).unwrap();
 }

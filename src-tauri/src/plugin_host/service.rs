@@ -144,6 +144,9 @@ impl Host {
         // Reserved host capability: the plugin may publish folders and lists' folder membership so
         // the page groups lists under folders; older hosts reject a publish carrying the keys.
         settings["_host-task-groups"] = json!(true);
+        // Reserved host capability: the plugin may manage folders and move lists into them. Older
+        // hosts cap the published list-action namespaces at three and would reject the snapshot.
+        settings["_host-list-folders"] = json!(true);
         // Reserved host capability: a row may declare a ninth action namespace for moving the
         // task to another list; older hosts reject a publish carrying it.
         settings["_host-task-move"] = json!(true);

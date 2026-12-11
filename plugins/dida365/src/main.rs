@@ -4,6 +4,7 @@
 
 mod actions;
 mod api;
+mod folders;
 mod model;
 mod poll;
 mod sessions;
@@ -36,6 +37,7 @@ fn main() {
         state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
         state.host_task_lists = settings["_host-task-lists"] == true;
         state.host_task_groups = settings["_host-task-groups"] == true;
+        state.host_folder_actions = settings["_host-list-folders"] == true;
         state.host_task_move = settings["_host-task-move"] == true;
         state.host_task_rename = settings["_host-task-rename"] == true;
         poll::poll_ticktick(&api::Api::new(token), &mut state)
@@ -51,8 +53,9 @@ fn main() {
             state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
             state.host_task_lists = settings["_host-task-lists"] == true;
             state.host_task_groups = settings["_host-task-groups"] == true;
+            state.host_folder_actions = settings["_host-list-folders"] == true;
             state.host_task_move = settings["_host-task-move"] == true;
-        state.host_task_rename = settings["_host-task-rename"] == true;
+            state.host_task_rename = settings["_host-task-rename"] == true;
         }
         actions::handle(action_id, &api::Api::new(token), &action_state, |snapshot| {
             publish_flag.store(true, Ordering::Relaxed);
@@ -81,8 +84,9 @@ fn main() {
                 state.host_task_actions_v3 = settings["_host-task-actions-v3"] == true;
                 state.host_task_lists = settings["_host-task-lists"] == true;
                 state.host_task_groups = settings["_host-task-groups"] == true;
+                state.host_folder_actions = settings["_host-list-folders"] == true;
                 state.host_task_move = settings["_host-task-move"] == true;
-        state.host_task_rename = settings["_host-task-rename"] == true;
+                state.host_task_rename = settings["_host-task-rename"] == true;
                 poll::poll_ticktick(&api::Api::new(token), &mut state)
             }) as Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>)
         } else {

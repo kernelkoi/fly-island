@@ -1,5 +1,6 @@
 // Fixtures and IPC mocks for the list management regression page: one plugin publishes rows in
-// two lists and an empty list of its own, and answers the list namespaces it declares.
+// two lists, an empty list and two folders (one empty), and answers every list and folder
+// namespace it declares.
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 
@@ -34,8 +35,11 @@ const live = {
     notifications: [],
     composer: true,
     taskLists: [{ id: "p1", name: "工作" }, { id: "p2", name: "空清单" }] as List[],
-    taskListActions: ["list.create.", "list.rename.", "list.delete."] as string[],
-    // "工作" sits in a folder; the empty folder proves an empty folder is not drawn.
+    taskListActions: [
+      "list.create.", "list.rename.", "list.delete.",
+      "folder.create.", "folder.rename.", "folder.delete.", "list.group.",
+    ] as string[],
+    // "工作" sits in a folder; the empty folder is hidden in the menu and kept in the manager.
     taskGroups: [{ id: "g1", name: "公司" }, { id: "g2", name: "空文件夹" }] as Group[],
     groupedTaskLists: [{ id: "p1", name: "工作", groupId: "g1", groupName: "公司" }] as GroupedList[],
   },
@@ -99,6 +103,40 @@ mockIPC((command, payload) => {
     live.dida365.taskLists = live.dida365.taskLists.filter((entry) => entry.id !== id);
     live.dida365.groupedTaskLists = live.dida365.groupedTaskLists.filter((entry) => entry.id !== id);
     live.dida365.sessions = live.dida365.sessions.filter((session) => session.listId !== id);
+    return true;
+  }
+  if (action.startsWith("folder.create.")) {
+    const groupName = action.slice("folder.create.".length);
+    const id = `g${100 + (created += 1)}`;
+    live.dida365.taskGroups.push({ id, name: groupName });
+    return { id, name: groupName };
+  }
+  if (action.startsWith("folder.rename.")) {
+    const rest = action.slice("folder.rename.".length);
+    const id = rest.slice(0, rest.indexOf("."));
+    const groupName = rest.slice(id.length + 1);
+    const group = live.dida365.taskGroups.find((entry) => entry.id === id);
+    if (!group) throw "Folder not found";
+    group.name = groupName;
+    for (const entry of live.dida365.groupedTaskLists) if (entry.groupId === id) entry.groupName = groupName;
+    return true;
+  }
+  if (action.startsWith("folder.delete.")) {
+    const id = action.slice("folder.delete.".length);
+    live.dida365.taskGroups = live.dida365.taskGroups.filter((entry) => entry.id !== id);
+    // The provider keeps the lists and makes them ungrouped.
+    live.dida365.groupedTaskLists = live.dida365.groupedTaskLists.filter((entry) => entry.groupId !== id);
+    return true;
+  }
+  if (action.startsWith("list.group.")) {
+    const rest = action.slice("list.group.".length);
+    const projectId = rest.slice(0, rest.indexOf("."));
+    const groupId = rest.slice(projectId.length + 1);
+    const group = live.dida365.taskGroups.find((entry) => entry.id === groupId);
+    const list = live.dida365.taskLists.find((entry) => entry.id === projectId);
+    if (!group || !list) throw "List or folder not found";
+    live.dida365.groupedTaskLists = live.dida365.groupedTaskLists.filter((entry) => entry.id !== projectId);
+    live.dida365.groupedTaskLists.push({ id: list.id, name: list.name, groupId, groupName: group.name });
     return true;
   }
   return true;
