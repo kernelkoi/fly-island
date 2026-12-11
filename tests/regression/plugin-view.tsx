@@ -122,6 +122,20 @@ try {
     await act(async () => sortButton().click()); await wait();
     await act(async () => sortItem(t.sortModes.due.label).click()); await wait();
     check(titles()[1] === "逾期的活" && stored().dida365.sort === "updated", "页面内切换排序只改变当前页面，不写默认值");
+    // An edit to the default sort in Settings re-seeds the page that is already open, without a remount.
+    const pickDefault = async (sort: string) => {
+      await act(async () => {
+        storeDefault({ view: "today", show: true, dateFilters: [], lists: [], priorities: [], sort });
+        document.documentElement.dispatchEvent(new Event("pointerenter"));
+      });
+      await wait();
+    };
+    await pickDefault("priority");
+    check(sortButton().getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.priority.label}`,
+      "设置里改了默认排序，已打开的页面立即跟着变");
+    await pickDefault("updated");
+    check(sortButton().getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.updated.label}`,
+      "再改回默认排序，已打开的页面同步恢复");
     await act(async () => lastRoot.unmount());
     lastRoot = await renderPanel();
     check(sortButton().getAttribute("aria-label") === `${t.sortMode}: ${t.sortModes.updated.label}`,

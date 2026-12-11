@@ -17,13 +17,14 @@ import { PluginQuickAdd } from "./PluginQuickAdd";
 import { PluginSortMenu } from "./PluginSortMenu";
 import { TaskRow } from "./PluginTaskRow";
 import type { PluginDateFilter } from "./pluginDateFilter";
-import { effectiveSortMode, sortModesFor, sortOpenSessions, type PluginSortMode } from "./pluginSort";
+import { effectiveSortMode, sortModesFor, sortOpenSessions } from "./pluginSort";
 import { pluginPriority, type PluginPriority } from "./pluginPriority";
 import { listLabel, pluginListSectionPair, pluginTaskLists, type PluginTaskList } from "./pluginTaskLists";
 import { pluginMoveTargets } from "./pluginTaskMenuActions";
 import { DEFAULT_PLUGIN_VIEW, readViewDefault, sameViewDefault, viewListKey, type PluginViewDefault, type PluginViewList } from "./pluginViewDefault";
 import { readLastView, writeLastView } from "./pluginLastView";
 import { usePluginViewDefault } from "./usePluginViewDefault";
+import { usePluginSort } from "./usePluginSort";
 import { usePluginFocusOrNone } from "./PluginFocusContext";
 import { usePluginSearch } from "./usePluginSearch";
 import { usePluginTaskControls } from "./usePluginTaskControls";
@@ -77,8 +78,7 @@ function PluginBlock({ id, name, quota, composer, composerPriority, composerUnda
   // Keep a picked destination after the last visible task in it is gone.
   const [pickedLists, setPicked] = useState<PluginTaskList[]>(() => controls.listFilter
     ? initialView.lists.map(listEntry).filter((entry): entry is PluginTaskList => entry !== null) : NO_LISTS);
-  // Read storage directly: a remount must start from what is saved now, not a cached snapshot.
-  const [sort, setSort] = useState<PluginSortMode>(() => readViewDefault(id)?.sort ?? "due");
+  const [sort, setSort] = usePluginSort(id);
   const [detailFor, setDetailFor] = useState<PluginSession | null>(null);
   const [managing, setManaging] = useState(false);
   const detailOpener = useRef<HTMLButtonElement | null>(null);
