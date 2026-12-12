@@ -9,7 +9,7 @@ import {
   AUTO_COLLAPSE_SECONDS, BROWSER_AUTO_TUCK_DELAY_SECONDS, COLLAPSED_ITEMS, COLLAPSED_SLOTS, PAGE_DOTS, TUCK_DELAY_SECONDS, DEFAULT_AUTO_COPY_OTP, GLASS_BLUR, TUCK_EDGE_HEIGHT,
   AGENT_QUOTA_SOURCES, TODO_VISIBLE_ROWS, COLLAPSED_CORNER_RADIUS, COLLAPSED_HEIGHT, COLLAPSED_PADDING, COLLAPSED_WIDTH, ISLAND_FONT_PERCENT,
   TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, MESSAGE_PREVIEW_SECONDS, MESSAGE_EXPAND_MAX_WIDTH, MESSAGE_EXPAND_MAX_HEIGHT,
-  MESSAGE_EXPAND_SECONDS, GAME_NOTICE_SECONDS,
+  MESSAGE_EXPAND_SECONDS, GAME_NOTICE_SECONDS, UNSEEN_BREATHE_SECONDS,
 } from "./settingsLimits.ts";
 import type { IslandSettings } from "./types";
 
@@ -140,6 +140,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   keepVisibleWhileLyrics: false,
   keepVisibleWhileUnseenMessages: false,
   breatheTuckedLineForUnseen: true,
+  unseenBreatheSeconds: UNSEEN_BREATHE_SECONDS.default,
   keepVisibleWhileTodoRunning: false,
   todoEnabled: true,
   ...DEFAULT_BATTERY_PREFERENCES,
@@ -154,6 +155,12 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   collapsedLayout: [...COLLAPSED_SLOTS],
   collapsedHidden: [],
   pageOrder: [...PAGE_DOTS],
+  barMaxIcons: null,
+  pageDrawer: [],
+  translationShowInBar: true,
+  fileShelfBarMode: "always",
+  batteryHideWhenFullInBar: false,
+  weatherShowInBar: true,
   shelfEnabled: true,
   translationEnabled: true,
   translationTarget: "island",
@@ -182,6 +189,11 @@ export const DEFAULT_SETTINGS: IslandSettings = {
 /** Owner's preferences (2026-11-27), seeded only into a completely new profile. */
 export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   ...DEFAULT_SETTINGS,
+  pageOrder: [...PAGE_DOTS, "qq"],
+  translationShowInBar: false,
+  fileShelfBarMode: "whenFiles",
+  batteryHideWhenFullInBar: true,
+  weatherShowInBar: false,
   musicPageStyle: "vinyl",
   localFontFamily: "KaiTi",
   glassIntensity: 100,

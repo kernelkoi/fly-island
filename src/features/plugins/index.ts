@@ -1,9 +1,8 @@
-export { usePlugins } from "./usePlugins";
+export { pluginsLoaded, refreshPlugins, usePlugins, usePluginsReady } from "./usePlugins";
 export { dida365OpenCount } from "./dida365SlotCount";
 export { useDida365Slot } from "./useDida365Slot";
 export { PluginTasksPanel } from "./PluginTasksPanel";
 export { PluginIcon } from "./PluginIcon";
-export { refreshPlugins } from "./usePlugins";
 export { hasAudioOutputSettings } from "./audioOutputs";
 export { usePluginAudioOutputs } from "./usePluginAudioOutputs";
 export { islandPanelActions } from "./panelActions";

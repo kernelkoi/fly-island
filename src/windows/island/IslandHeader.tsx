@@ -1,21 +1,24 @@
-import { useCallback } from "react";
+import { useRef } from "react";
 import { usePointerReorder } from "../../components/reorder/usePointerReorder";
 import { PageButtonContent } from "../../features/appearance/PageButtonContent";
-import { PAGE_ICONS } from "../../features/appearance/pageIcons";
-import { isPageDot } from "../../features/appearance/settingsLimits";
+import { barPageClass, barPageVisual, DRAWER_ICON } from "../../features/appearance/pageIcons";
+import { isPluginBarPage } from "../../features/appearance/barRegistry";
+import type { PageBarControls } from "../../features/appearance/barLayout";
 import { usePageButtonLabels } from "../../features/appearance/usePageButtonLabels";
 import type { HeaderPage, PageButtonStyle } from "../../features/appearance/types";
-import { Bell, Bot, CircleDot, CircleMinus, RotateCcw, Settings } from "lucide-react";
+import { Bot, CircleDot, CircleMinus, RotateCcw, Settings } from "lucide-react";
 import type { AgentVisualState } from "../../features/agent-status/status";
 import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import type { MessageSource, OfficeSource } from "../../features/messages/messagePreview";
-import { PLUGIN_PANEL_ICONS } from "../../features/plugins/panel";
-import { useLocale, useTranslation } from "../../i18n";
 import { PluginIcon, usePlugins } from "../../features/plugins";
+import { useLocale, useTranslation } from "../../i18n";
 import { useWindowDragGesture } from "./useWindowDragGesture";
-import { isPageEnabled, type IslandFeatures } from "./features";
+import type { IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
+import { IslandPageButton, type PageAttention } from "./IslandPageButton";
+import { PageDrawerPopover } from "./PageDrawerPopover";
+import { usePageDrawer } from "./usePageDrawer";
 import "./IslandHeader.css";
 import "./IslandUpdateDot.css";
 import "./IslandWindowButtons.css";
@@ -24,10 +27,9 @@ type IslandHeaderProps = {
   isExpanded: boolean;
   page: IslandPage;
   features: IslandFeatures;
-  /** Order of the page dots, plugin pages among them; a drag saves a new one. */
-  pageOrder: HeaderPage[];
+  /** The bar, the drawer and their saved order; a drag saves a new one. */
+  pageBar: PageBarControls;
   pageButtonStyle: PageButtonStyle;
-  onPageOrderChange: (order: HeaderPage[]) => void;
   showTitle: boolean;
   isDetached: boolean;
   agentVisualState: AgentVisualState;
@@ -99,15 +101,15 @@ function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen 
 }
 
 /**
- * Header of the expanded island: agent status, page dots (translation among them), collapse
- * target and window actions.
+ * Header of the expanded island: agent status, page dots (the shared plugin tasks page among
+ * them), collapse target and window actions.
  */
 export function IslandHeader({
+  isExpanded,
   page,
   features,
-  pageOrder,
+  pageBar,
   pageButtonStyle,
-  onPageOrderChange,
   showTitle,
   isDetached,
   agentVisualState,
@@ -132,54 +134,55 @@ export function IslandHeader({
   const community = useCommunityInvite();
   const communityPending = community.pending;
   const updatePending = useUpdatePending();
-  const showIcons = pageButtonStyle !== "capsule";
   const labeled = pageButtonStyle === "iconLabel";
-  const dotStyle = labeled ? "dot-button--icon dot-button--icon-label" : showIcons ? "dot-button--icon" : "dot-button--capsule";
   const reminderNames = [telegramPending ? t.messages.sourceLabels.telegram : null, officePending && t.messages.sourceLabels[officePending]].filter(Boolean);
   const messageBadgeLabel = t.messages.badge(qqNotificationCount, wechatPending, reminderNames.join(", "));
-  // One plugin page entry can wear that plugin's own mark; several plugins share the puzzle.
+  // One plugin publishing tasks lets the shared page wear that plugin's mark and name.
   const plugins = usePlugins();
-  const published = Object.values(plugins.registry.installed).filter((p) => p.enabled && p.manifest.contributes.includes("sessions"));
+  const published = Object.values(plugins.registry.installed).filter((plugin) => plugin.enabled && plugin.manifest.contributes.includes("sessions"));
   const pluginIcon = published.length === 1 ? published[0].manifest.icon : null;
-  // A lone plugin's entry is that plugin's page, so it says the plugin's name rather than "Plugins".
   const pluginName = published.length === 1 ? published[0].manifest.name[locale === "zh-CN" ? "zh-CN" : "en"] : null;
-  // The page dots, in the order the user dragged them into; a dot can be dragged sideways.
-  // Translation has one while it is on, also when it opens in its own window. Plugin pages, the
-  // plugins page and the messages entry sit in the same row and drag just like the built-in ones;
-  // any the saved order lacks (a newly installed plugin, an old save) line up after them in the
-  // original order: plugin pages, then the plugins page, then messages last.
-  const pluginPages = features.pluginPages ?? [];
-  const pluginPageOn = (dot: HeaderPage) => pluginPages.some((info) => info.page === dot);
-  const dots: HeaderPage[] = [
-    ...pageOrder.filter((dot) => {
-      if (dot === "plugins") return isPageEnabled("plugins", features);
-      if (dot === "qq") return isPageEnabled("qq", features);
-      if (!isPageDot(dot)) return pluginPageOn(dot);
-      return dot === "translation" ? onOpenTranslator !== null : features[dot];
-    }),
-    ...pluginPages.filter((info) => !pageOrder.includes(info.page)).map((info) => info.page),
-    ...(isPageEnabled("plugins", features) && !pageOrder.includes("plugins") ? ["plugins" as const] : []),
-    ...(isPageEnabled("qq", features) && !pageOrder.includes("qq") ? ["qq" as const] : []),
-  ];
-  const dotLabels = {
-    todo: t.island.todoList,
-    music: t.island.music,
-    clipboard: t.island.clipboardHistory,
-    shelf: t.island.shelf,
-    translation: t.translator.title,
-    battery: t.island.pageNames.battery,
-    offWorkCountdown: t.island.pageNames.offWorkCountdown,
-    history: t.island.pageNames.history,
-    forecast: t.island.pageNames.forecast,
-  };
-  const reorderDots = useCallback(
-    (next: HeaderPage[]) => onPageOrderChange([...next, ...pageOrder.filter((dot) => !next.includes(dot))]),
-    [onPageOrderChange, pageOrder],
-  );
-  const { containerRef: dotsRef, itemProps: dotProps, draggingId: draggingDot, wasDragged: wasDotDragged } =
-    usePointerReorder(dots, reorderDots, "x", labeled ? "midpoint" : "edge");
-  const labelRowProps = usePageButtonLabels(dotsRef, labeled, page);
+  const dotsRef = useRef<HTMLDivElement>(null);
+  const { containerRef, containerProps: reorder, itemProps: dotProps, draggingId: draggingDot, wasDragged: wasDotDragged, dragOverZone } =
+    usePointerReorder([...pageBar.bar, ...pageBar.drawer], pageBar.onReorder, "x", labeled ? "midpoint" : "edge", {
+      axes: { bar: "x", drawer: "grid" },
+      onDrop: (id, zone, before) => pageBar.onMove(id, zone === "drawer" ? "drawer" : "bar", before),
+    });
+  const drawer = usePageDrawer(isExpanded, pageBar.hasDrawer, page, wasDotDragged);
+  const drawerActive = pageBar.drawer.some((dot) => dot === page);
+  const labelRowProps = usePageButtonLabels(dotsRef, labeled, drawerActive ? "drawer" : page);
   const drag = useWindowDragGesture(!onDragHeader, () => onDragHeader?.());
+  const pluginPages = features.pluginPages ?? [];
+  const attention = (dot: HeaderPage): PageAttention | undefined => {
+    if (dot === "todo" && updatePending) return "update";
+    if (dot === "qq" && (qqNotificationCount > 0 || wechatPending || telegramPending || officePending)) return "messages";
+    if (pluginPages.some((plugin) => plugin.page === dot && plugin.attention)) return "plugin";
+  };
+  const renderDot = (dot: HeaderPage, cell = false) => {
+    const { Icon, label } = barPageVisual(dot, pluginPages, t, locale);
+    const plugin = isPluginBarPage(dot);
+    const sharedPage = dot === "plugins";
+    const dotLabel = sharedPage ? pluginName ?? label : label;
+    const iconNode = sharedPage ? <PluginIcon icon={pluginIcon} size={16} /> : undefined;
+    const ariaLabel = dot === "qq" ? t.messages.label(messageBadgeLabel)
+      : dot === "todo" ? updatePending ? t.island.todoListWithUpdate : t.island.todoList
+        : dot === "clipboard" ? t.island.clipboardHistory : dot === "translation" ? t.translator.title
+          : dot === "music" ? t.island.music : dot === "shelf" ? t.island.shelf : dotLabel;
+    return <IslandPageButton key={dot} idForPage={dot} kind={barPageClass(dot)} Icon={Icon} iconNode={iconNode} label={dotLabel}
+      styleMode={cell || plugin && labeled ? "icon" : pageButtonStyle} cell={cell}
+      fixedLabelWidth={!cell && (plugin || sharedPage) && labeled} active={page === dot} dragging={draggingDot === dot} attention={attention(dot)}
+      aria-label={ariaLabel} aria-pressed={dot === "qq" ? page === dot : undefined}
+      aria-current={dot !== "qq" && page === dot ? "page" : undefined}
+      title={cell ? dotLabel : undefined} {...dotProps(dot)}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (wasDotDragged()) return;
+        drawer.close(event.detail === 0 && cell);
+        if (dot === "translation") onOpenTranslator?.();
+        else if (dot === "qq") onOpenMessages(wechatPending ? "wechat" : telegramPending ? "telegram" : officePending ?? "qq");
+        else onPageChange(dot);
+      }} />;
+  };
 
   const agent = (
     <IslandHeaderAgent
@@ -204,153 +207,44 @@ export function IslandHeader({
       type="button"
       aria-label={t.island.collapseIsland}
       data-window-drag="false"
+      data-reorder-drop="bar"
       onClick={onCollapse}
     />
   );
 
   return (
     <header className={labeled ? "island__header island__header--icon-label" : "island__header"}
-      onPointerDown={drag.prepareWindowDrag} onPointerMove={drag.handleWindowDragMove}
-      onPointerUp={drag.cancelWindowDrag} onPointerCancel={drag.cancelWindowDrag}
+      ref={(node) => { containerRef.current = node; }}
+      onPointerDown={drag.prepareWindowDrag}
+      onPointerMove={(event) => { reorder.onPointerMove(event); drag.handleWindowDragMove(event); }}
+      onPointerUp={(event) => { reorder.onPointerUp(event); drag.cancelWindowDrag(); }}
+      onPointerCancel={() => { reorder.onPointerCancel(); drag.cancelWindowDrag(); }}
+      onLostPointerCapture={reorder.onLostPointerCapture}
     >
       {!labeled && title}
       <div
         className={labeled ? "editor-dots editor-dots--icon-label" : "editor-dots"}
         aria-label={t.island.editor}
+        data-reorder-zone="bar"
         {...labelRowProps}
-        ref={(node) => { dotsRef.current = node; }}
+        ref={dotsRef}
       >
         {agentInRow && agent}
         {labeled && (!agentInRow || showTitle) && title}
-        {dots.map((dot) => {
-          if (dot === "plugins") {
-            return (
-              <button
-                key="plugins"
-                className={[
-                  "dot-button",
-                  "dot-button--plugins",
-                  showIcons ? "dot-button--icon" : "dot-button--capsule",
-                  page === "plugins" ? "dot-button--active" : "",
-                  draggingDot === dot ? "dot-button--dragging" : "",
-                ].filter(Boolean).join(" ")}
-                type="button"
-                aria-label={pluginName ?? t.plugins.title}
-                aria-pressed={page === "plugins"}
-                data-tip={pluginName ?? t.plugins.title}
-                {...dotProps(dot)}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  // The click that ends dragging a dot to a new place does not open its page.
-                  if (wasDotDragged()) return;
-                  onPageChange("plugins");
-                }}
-              >
-                {showIcons && <PluginIcon icon={pluginIcon} size={16} />}
-              </button>
-            );
-          }
-          if (dot === "qq") {
-            return (
-              <button
-                key="qq"
-                className={[
-                  "dot-button",
-                  "dot-button--messages",
-                  dotStyle,
-                  page === "qq" ? "dot-button--active" : "",
-                  draggingDot === dot ? "dot-button--dragging" : "",
-                ].filter(Boolean).join(" ")}
-                type="button"
-                aria-label={t.messages.label(messageBadgeLabel)}
-                aria-pressed={page === "qq"}
-                data-tip={t.messages.title}
-                data-page-button={labeled ? "qq" : undefined}
-                data-page-button-current={labeled && page === "qq" ? "" : undefined}
-                {...dotProps(dot)}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  // The click that ends dragging a dot to a new place does not open its page.
-                  if (wasDotDragged()) return;
-                  onOpenMessages(wechatPending ? "wechat" : telegramPending ? "telegram" : officePending ?? "qq");
-                }}
-              >
-                {showIcons && <PageButtonContent
-                  icon={<Bell size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
-                  label={labeled ? t.messages.title : undefined}
-                />}
-                {(qqNotificationCount > 0 || wechatPending || telegramPending || officePending) && <span className="island-message-button__dot" aria-hidden="true" />}
-              </button>
-            );
-          }
-          if (isPageDot(dot)) {
-            const Icon = PAGE_ICONS[dot];
-            return (
-              <button
-                key={dot}
-                className={[
-                  "dot-button",
-                  `dot-button--${dot}`,
-                  dotStyle,
-                  page === dot ? "dot-button--active" : "",
-                  draggingDot === dot ? "dot-button--dragging" : "",
-                ].filter(Boolean).join(" ")}
-                type="button"
-                aria-label={dot === "todo" && updatePending ? t.island.todoListWithUpdate : dotLabels[dot]}
-                aria-current={page === dot ? "page" : undefined}
-                data-tip={t.island.pageNames[dot]}
-                data-page-button={labeled ? dot : undefined}
-                data-page-button-current={labeled && page === dot ? "" : undefined}
-                {...dotProps(dot)}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  // The click that ends dragging a dot to a new place does not open its page.
-                  if (wasDotDragged()) return;
-                  if (dot === "translation") onOpenTranslator?.();
-                  else onPageChange(dot);
-                }}
-              >
-                {showIcons && <PageButtonContent
-                  icon={<Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
-                  label={labeled ? t.island.pageNames[dot] : undefined}
-                />}
-                {dot === "todo" && updatePending && <span className="island-update-dot" aria-hidden="true" />}
-              </button>
-            );
-          }
-          const info = pluginPages.find((entry) => entry.page === dot);
-          if (!info) return null;
-          const Icon = PLUGIN_PANEL_ICONS[info.icon];
-          const label = info.name[locale === "zh-CN" ? "zh-CN" : "en"];
-          return (
-            <button
-              key={info.page}
-              className={[
-                "dot-button",
-                "dot-button--plugin",
-                showIcons ? "dot-button--icon" : "dot-button--capsule",
-                page === info.page ? "dot-button--active" : "",
-                draggingDot === dot ? "dot-button--dragging" : "",
-              ].filter(Boolean).join(" ")}
-              type="button"
-              aria-label={label}
-              aria-current={page === info.page ? "page" : undefined}
-              data-tip={label}
-              {...dotProps(dot)}
-              onClick={(event) => {
-                event.stopPropagation();
-                // The click that ends dragging a dot to a new place does not open its page.
-                if (wasDotDragged()) return;
-                onPageChange(info.page);
-              }}
-            >
-              {showIcons && <Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
-              {info.attention && <span className="island-plugin-button__dot" aria-hidden="true" />}
-            </button>
-          );
-        })}
+        {pageBar.bar.map((dot) => renderDot(dot))}
+        {pageBar.hasDrawer && <IslandPageButton ref={drawer.triggerRef} idForPage="drawer" kind="drawer" Icon={DRAWER_ICON}
+          label={t.island.drawer} styleMode={labeled ? "iconLabel" : "icon"} active={drawer.open || drawerActive || dragOverZone === "drawer"}
+          attention={pageBar.drawer.some((dot) => attention(dot)) ? "update" : undefined}
+          data-reorder-drop="drawer" aria-haspopup="dialog" aria-expanded={drawer.open} aria-controls={drawer.mounted ? "island-page-drawer" : undefined}
+          data-page-button-current={labeled && drawerActive ? "" : undefined}
+          onClick={(event) => { event.stopPropagation(); if (!wasDotDragged()) drawer.toggle(event.detail === 0); }}
+          onKeyDown={(event) => { if (drawer.open && event.key === "ArrowDown") { event.preventDefault(); drawer.focusFirst(); } }} />}
         {labeled && collapseTarget}
       </div>
+      {drawer.mounted && <PageDrawerPopover open={drawer.open} triggerRef={drawer.triggerRef} popupRef={drawer.popupRef}
+        count={pageBar.drawer.length} barKey={`${pageBar.bar.join()};${pageButtonStyle}`} label={t.island.drawer} emptyLabel={t.island.drawerEmpty}>
+        {pageBar.drawer.map((dot) => renderDot(dot, true))}
+      </PageDrawerPopover>}
       {!labeled && collapseTarget}
 
       <div className="window-actions">

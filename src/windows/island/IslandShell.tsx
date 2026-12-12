@@ -7,7 +7,8 @@ import type { BatteryAlert } from "../../features/device-battery/lowBattery";
 import type { QuotaAlert } from "../../features/agent-status/quotaAlerts";
 import type { RainAlert } from "../../features/weather";
 import type { AgentVisualState } from "../../features/agent-status/status";
-import type { CollapsedItem, CollapsedSlot, HeaderPage, IslandCornerShape, IslandShape, Material, PageButtonStyle, TuckStyle } from "../../features/appearance/types";
+import type { CollapsedItem, CollapsedSlot, IslandCornerShape, IslandShape, Material, PageButtonStyle, TuckStyle } from "../../features/appearance/types";
+import type { PageBarControls } from "../../features/appearance/barLayout";
 import type { MediaState } from "../../features/media/api";
 import type { MessagePreview, MessageSource } from "../../features/messages/messagePreview";
 import type { MailController } from "../../features/messages/mail/MailPanel";
@@ -102,10 +103,9 @@ type IslandShellProps = {
   collapsedCover: string | null;
   /** Where the collapsed island's lyric line comes from. */
   lyricsSettings: LyricsSettings & { lyricsOffsetMs: number };
-  /** Order of the header's page dots, plugin pages among them, and saving a new one after a drag. */
-  pageOrder: HeaderPage[];
+  /** The header's page buttons, drawer and their saved order. */
+  pageBar: PageBarControls;
   pageButtonStyle: PageButtonStyle;
-  onPageOrderChange: (order: HeaderPage[]) => void;
   /** Running agent session shown in place of the todo, or null. */
   agentSession: AgentSession | null;
   /** Agent sessions still working, displayed while the AI Agent switch is on. */
@@ -192,9 +192,8 @@ export function IslandShell({
   collapsedOrder,
   collapsedCover,
   lyricsSettings,
-  pageOrder,
+  pageBar,
   pageButtonStyle,
-  onPageOrderChange,
   agentSession,
   activeAgentSessionCount,
   mediaState,
@@ -366,9 +365,8 @@ export function IslandShell({
               isExpanded={isExpanded && !isTucked}
               page={page}
               features={features}
-              pageOrder={pageOrder}
+              pageBar={pageBar}
               pageButtonStyle={pageButtonStyle}
-              onPageOrderChange={onPageOrderChange}
               showTitle={showTitle}
               isDetached={isDetached}
               agentVisualState={agentVisualState}

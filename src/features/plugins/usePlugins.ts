@@ -4,7 +4,7 @@ import { PLUGIN_RUNTIME_ENABLED } from "../releaseFlags.ts";
 
 const EMPTY: PluginsSnapshot = { registry: { developerMode: false, indexUrl: "", installed: {} }, live: {} };
 let current = EMPTY;
-let loaded = false;
+let loaded = !PLUGIN_RUNTIME_ENABLED;
 const listeners = new Set<() => void>();
 let reading: Promise<void> | undefined;
 let dirty = false;
@@ -16,12 +16,10 @@ async function readPending() {
     dirty = false;
     try {
       const next = await getPlugins();
-      if (next?.registry?.installed && next.live) {
+      if (next?.registry?.installed && next.live && (!loaded || JSON.stringify(next) !== JSON.stringify(current))) {
+        current = next;
         loaded = true;
-        if (JSON.stringify(next) !== JSON.stringify(current)) {
-          current = next;
-          listeners.forEach((listener) => listener());
-        }
+        listeners.forEach((listener) => listener());
       }
     } catch { /* The web demo has no native plugin host. */ }
   }
@@ -62,7 +60,10 @@ function subscribe(listener: () => void) {
 }
 
 const getSnapshot = () => current;
+const getLoaded = () => loaded;
 // Settings search renders the current snapshot without subscriptions or native calls; the same
 // snapshot answers the server renderer, since its renderToStaticMarkup needs a getServerSnapshot
 // or every page using this hook fails.
 export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot, getSnapshot); }
+/** An initial empty registry is not proof that persisted plugin pages were uninstalled. */
+export function usePluginsReady() { return useSyncExternalStore(subscribe, getLoaded, getLoaded); }
