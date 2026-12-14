@@ -58,15 +58,23 @@
 
 .plugin-task-menu__chevron { margin-left: auto; color: var(--text-3); }
 
-/* The list picker: a back header, then the destinations, indented to the labels above. */
+/* The list picker: a back header, then the destinations, indented to the labels above.
+   The destinations grow with the content and only scroll when they no longer fit the window;
+   the scrollbar stays hidden, the wheel and the keyboard still scroll. */
 .plugin-task-menu__header { color: var(--text-2); }
 
 .plugin-task-menu__lists {
   display: grid;
   gap: 1px;
-  max-height: 200px;
+  max-height: calc(100vh - 64px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.plugin-task-menu__lists::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .plugin-task-menu__list { padding-left: 30px; }
