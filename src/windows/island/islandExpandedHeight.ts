@@ -14,6 +14,8 @@ type PanelHeightInput = Omit<ExpandedHeightInput, "pluginPanel" | "forecastDays"
 export function getIslandExpandedHeight({ pickerOpen, pluginPage, ...input }: PanelHeightInput) {
   return Math.max(pickerOpen && input.page === "todo" ? TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT : 0, getExpandedIslandHeight({
     ...input,
-    pluginPanel: pluginPage ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note } : undefined,
+    pluginPanel: pluginPage
+      ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note, snooze: pluginPage.snooze, home: pluginPage.home, icons: pluginPage.icons }
+      : undefined,
   }));
 }

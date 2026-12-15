@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { panelPreviewPage, previewCollapsedWidth } from "./panelPreviewPlan";
+import { useIslandWindowTopmost } from "./useIslandWindowTopmost";
 import { useIslandScreenshot } from "./useIslandScreenshot";
 import { visibleCollapsedSlots } from "../../features/appearance/collapsedLayout";
 import { useIslandPageBar } from "./useIslandPageBar";
@@ -57,6 +58,7 @@ import { usePluginAlerts } from "./usePluginAlerts";
 import { useClockWeather } from "../../features/weather";
 import { useIslandForecast } from "./useIslandForecast";
 import { collapsedContent } from "./collapsedContent";
+import { useExternalStorageAlerts } from "./useExternalStorageAlerts";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
 import "./IslandApp.css";
 
@@ -70,6 +72,7 @@ const NO_TODOS: TodoItem[] = [];
  */
 export function IslandApp() {
   useIslandScreenshot();
+  useIslandWindowTopmost();
   const t = useTranslation();
   const navigation = useIslandNavigation();
   const { mode, isTucked, page: currentPage, setPage, collapseIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
@@ -145,6 +148,7 @@ export function IslandApp() {
   });
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
+  useExternalStorageAlerts(features, game.quiet, mode, page, openIslandPage);
   const collapsed = mode === "collapsed" && !isTucked;
   const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert && !rainAlert;
   const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled;
