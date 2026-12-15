@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { SettingsInput } from "../../components/settings/SettingsInput";
@@ -58,13 +58,23 @@ function PluginSecretRow({ title, description, configured, preview, disabled, on
   const t = useTranslation().settings.plugins;
   const [draft, setDraft] = useState("");
   const [revealed, setRevealed] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const saved = configured && draft === "";
   const hint = secretFieldHint(configured, preview, { saved: t.saved, prompt: t.secret });
-  const reset = () => { setDraft(""); setRevealed(false); };
-  return <SettingsRow title={title} description={description} control={<>
-    {configured && <SettingsLinkButton tone="danger" disabled={disabled} onClick={() => { onSave(""); reset(); }}>{t.clear}</SettingsLinkButton>}
-    <SettingsLinkButton disabled={disabled || draft.trim() === ""} onClick={() => { onSave(draft); reset(); }}>{t.save}</SettingsLinkButton>
-  </>}>
+  const reset = () => { setDraft(""); setRevealed(false); setConfirmRemove(false); };
+  const remove = () => { onSave(""); reset(); };
+  const control = configured
+    ? confirmRemove
+      ? <span className="plugin-secret__confirm" role="alert">{t.confirmRemoveSecret}{" "}
+        <button type="button" className="plugin-secret__confirm-yes" disabled={disabled} onClick={remove}>{t.removeSecretConfirm}</button>
+        <button type="button" className="plugin-secret__confirm-no" disabled={disabled} onClick={() => setConfirmRemove(false)}>{t.cancelRemoveSecret}</button>
+      </span>
+      : <>
+        <button type="button" className="plugin-secret__remove" disabled={disabled} aria-label={t.removeSecret} title={t.removeSecret} onClick={() => setConfirmRemove(true)}><Trash2 size={14} aria-hidden="true" />{t.removeSecret}</button>
+        <SettingsLinkButton disabled={disabled || draft.trim() === ""} onClick={() => { onSave(draft); reset(); }}>{t.save}</SettingsLinkButton>
+      </>
+    : <SettingsLinkButton disabled={disabled || draft.trim() === ""} onClick={() => { onSave(draft); reset(); }}>{t.save}</SettingsLinkButton>;
+  return <SettingsRow title={title} description={description} control={control}>
     <div className="plugin-secret__field">
       <SettingsInput
         aria-label={title}

@@ -135,6 +135,8 @@ export const PAGES = [
   "release-features.html",
   "plugins-settings.html",
   "plugin-author-cache.html",
+  "plugin-secret-remove.html",
+  "plugin-secret-remove.html?lang=en",
   "plugins-settings.html?lang=en",
   "plugins-settings.html?features=enabled",
   "plugins-settings.html?lang=en&features=enabled",

@@ -1452,6 +1452,10 @@ const ja: Translations = {
       show: "資格情報を表示",
       hide: "資格情報を隠す",
       saved: "保存済み",
+      removeSecret: "API キーを削除",
+      confirmRemoveSecret: "保存済みの API キーを削除しますか？再入力が必要です： ",
+      removeSecretConfirm: "削除して確認",
+      cancelRemoveSecret: "キャンセル",
       status: {
         starting: "開始",
         running: "ランニング",

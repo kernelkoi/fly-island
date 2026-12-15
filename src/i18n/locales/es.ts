@@ -1452,6 +1452,10 @@ const es: Translations = {
       show: "Mostrar credencial",
       hide: "Ocultar credencial",
       saved: "Guardado",
+      removeSecret: "Eliminar clave API",
+      confirmRemoveSecret: "¿Eliminar la clave API guardada? Hay que volver a introducirla: ",
+      removeSecretConfirm: "Eliminar y confirmar",
+      cancelRemoveSecret: "Cancelar",
       status: {
         starting: "Comenzando",
         running: "corriendo",

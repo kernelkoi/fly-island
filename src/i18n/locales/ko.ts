@@ -1452,6 +1452,10 @@ const ko: Translations = {
       show: "자격 증명 표시",
       hide: "자격 증명 숨기기",
       saved: "저장됨",
+      removeSecret: "API 키 삭제",
+      confirmRemoveSecret: "저장된 API 키를 삭제하시겠습니까? 다시 입력해야 합니다: ",
+      removeSecretConfirm: "삭제 확인",
+      cancelRemoveSecret: "취소",
       status: {
         starting: "시작",
         running: "달리기",
