@@ -62,7 +62,6 @@ export function AgentToolList({ settings, onSettingsChange, placed, controller, 
     const connection = id === "zcode" ? <div data-settings-row="api-key" data-settings-search-labels={JSON.stringify([
       text.zcodeApiKey.platform, ...Object.values(text.zcodeApiKey.platformOptions), text.zcodeApiKey.apiKey,
       text.zcodeApiKey.settings, text.zcodeApiKey.save, text.zcodeApiKey.clear, text.zcodeApiKey.cancel,
-      text.zcodeApiKey.remove, text.zcodeApiKey.confirmRemove, text.zcodeApiKey.confirm,
       text.zcodeApiKey.show, text.zcodeApiKey.hide,
     ])}><ZcodeApiKeySettingsRow polling={polling} /></div>
       : id === "relay" ? <div data-settings-row="accounts" data-settings-search-labels={JSON.stringify([

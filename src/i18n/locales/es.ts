@@ -2105,9 +2105,6 @@ const es: Translations = {
         cancel: "Cancelar",
         show: "Mostrar clave API",
         hide: "Ocultar clave API",
-        remove: "Eliminar clave",
-        confirmRemove: "¿Eliminar la clave guardada? Hay que volver a introducirla: ",
-        confirm: "Eliminar y confirmar",
         status: {
           loading: "Cargando configuración…",
           checking: "Comprobando cuota...",

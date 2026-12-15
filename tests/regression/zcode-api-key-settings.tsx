@@ -154,25 +154,6 @@ try {
   await click(text.cancel);
   check(!dialog() && document.activeElement === trigger, "Cancel returns to the credential row");
 
-  await click(text.settings);
-  await act(async () => {
-    setValue.call(input(), key);
-    input().dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await click(text.save);
-  check(stored.hasKey && !!button(text.remove) && button(text.remove)!.getAttribute("aria-label") === text.remove,
-    "A saved key offers one-tap delete right on the settings row");
-  await click(text.remove);
-  check(dialog()?.textContent === undefined
-    && document.querySelector(".zcode-api-key__confirm")?.textContent?.includes(text.confirmRemove)
-    && !button(text.remove), "Deleting asks for confirmation inline before it runs");
-  await click(text.cancel);
-  check(button(text.remove) && stored.hasKey, "Declining the confirmation keeps the key");
-  await click(text.remove);
-  await click(text.confirm);
-  check(!stored.hasKey && stored.platform === "zai" && savedStatus() === text.empty && !button(text.remove)
-    && quota() === "", "Delete removes the key, drops the inline action and refreshes the desktop fallback");
-
   await act(async () => root.unmount());
   document.getElementById("results")!.textContent = [...results, "ALL PASS"].join("\n");
   document.documentElement.dataset.testResult = "passed";
