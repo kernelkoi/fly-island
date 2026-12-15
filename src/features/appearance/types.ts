@@ -59,7 +59,9 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  */
 export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history";
+export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast" | "qq";
+export type PluginPageDot = `plugin:${string}`;
+export type PageDot = BuiltinPageDot | PluginPageDot;
 
 export type IslandSettings = BatteryPreferences & {
   topEdgeLayoutVersion: 1;
@@ -134,6 +136,8 @@ export type IslandSettings = BatteryPreferences & {
   /** Claude's usage limits at the top of the Agent page, when claude-hud keeps a usage snapshot. */
   agentShowUsage: boolean;
   agentQuotaSources: AgentQuotaSource[];
+  /** MiniMax used to display every published quota. Absent in old settings means on. */
+  agentShowMinimaxQuota: boolean;
   /** Open the Agent page when a session finishes, fails or waits for the user. */
   agentAlertCompleted: boolean;
   agentAlertFailed: boolean;
@@ -223,9 +227,15 @@ export type IslandSettings = BatteryPreferences & {
   hoverCollapseDelayMs: number;
   minimizeAction: MinimizeAction;
   tuckedHoverAction: TuckedHoverAction;
-  // Keep the collapsed island visible during selected activities (idle timer B only).
+  // Keep the collapsed island visible during selected activities (idle timer B).
   keepVisibleWhileAgentRunning: boolean;
   keepVisibleWhileLyrics: boolean;
+  /** Also holds off browser auto-tuck, until a new message has been seen. */
+  keepVisibleWhileUnseenMessages: boolean;
+  /** Remind with the tucked line's opacity when a message has not been seen. */
+  breatheTuckedLineForUnseen: boolean;
+  /** Cycle duration (seconds) of the tucked line's unseen-message breathing animation. */
+  unseenBreatheSeconds: number;
   keepVisibleWhileTodoRunning: boolean;
   /**
    * Module switches. Off hides the module on the island and stops its background work;
@@ -233,10 +243,7 @@ export type IslandSettings = BatteryPreferences & {
    */
   todoEnabled: boolean;
   musicEnabled: boolean;
-  /** Hide the collapsed waveform while there is no available media session. */
   musicWaveformPlayingOnly: boolean;
-  /** Optional custom hex color for the music waveform bars; "" follows the theme ink. */
-  musicWaveColor: string;
   musicPageStyle: MusicPageStyle;
   agentStatusEnabled: boolean;
   shelfEnabled: boolean;
@@ -264,12 +271,6 @@ export type IslandSettings = BatteryPreferences & {
   lyricsChinese: boolean;
   /** Fill word-timed lyrics as they are sung, in both island states. */
   lyricWordFill: boolean;
-  /** Optional custom hex color for lyrics text; "" follows the island text color. */
-  lyricTextColor: string;
-  /** Optional custom hex color for the filled/sung part of word-timed lyrics. */
-  lyricFilledColor: string;
-  /** Optional custom hex color for the unfilled/unsung part of word-timed lyrics. */
-  lyricUnfilledColor: string;
   /** Scroll collapsed lyric lines that overflow the lyric slot. */
   lyricMarquee: boolean;
   /** Show a translated second lyric line on the collapsed island when available. */
@@ -296,6 +297,15 @@ export type IslandSettings = BatteryPreferences & {
   collapsedHidden: CollapsedSlot[];
   /** Order of the page dots in the expanded island's header. */
   pageOrder: PageDot[];
+  /** null leaves the number of permanent page buttons unrestricted. */
+  barMaxIcons: number | null;
+  pageDrawer: PageDot[];
+  /** Quick translation can rely on its global shortcut instead of a header button. */
+  translationShowInBar: boolean;
+  fileShelfBarMode: "always" | "whenFiles";
+  /** Independent of the full-charge setting for the collapsed battery readout. */
+  batteryHideWhenFullInBar: boolean;
+  weatherShowInBar: boolean;
   /** While a full-screen app (game, video, slides) is in front: no hover opening or focus, no message pop-ups. */
   gameDoNotDisturb: boolean;
   /** While a full-screen app is in front, the island tucks to the top edge and comes back after. */

@@ -22,6 +22,7 @@ import {
 } from "../../features/screenshot/api";
 import { useTranslation } from "../../i18n";
 import { overlayWindows } from "../../features/screenshot/geometry";
+import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
 import { waitForScreenshotViewport } from "../../features/screenshot/displayMetrics";
 import { drawAnnotation, measureHeight, measureText, type Point } from "../../features/screenshot/annotations";
 import type { Editing } from "./useScreenshotEditor";
@@ -48,7 +49,7 @@ type CaptureOptions = {
   /** 窗口矩形缓存，框选时用来吸附。 */
   windowRects: RefObject<ScreenRect[]>;
   /** 新的冻结帧画好后清空标注层；`cursor` 是冻结时光标在覆盖层里的位置。 */
-  onArm: (cursor: Point, id: number) => void;
+  onArm: (cursor: Point, id: number, payload: ArmPayload) => void;
   /** 导出完成或取消后收起覆盖层。 */
   onClose: (id?: number) => void;
   /** 点保存时把合成后的 PNG 交给弹窗（base64）。 */
@@ -126,7 +127,7 @@ export function useScreenshotCapture({
         setOcrBusy(false);
         setFailure(null);
         resetTranslation();
-        onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY }, payload.id);
+        onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY }, payload.id, payload);
       });
       await activateScreenshot(payload.id);
       fontJob.current ??= screenshotFonts();
@@ -165,14 +166,14 @@ export function useScreenshotCapture({
   const cropRaw = useCallback((): string | null => {
     const backdrop = backdropRef.current;
     if (!rect || !backdrop) return null;
-    const width = Math.max(1, Math.round(rect.width * scale));
-    const height = Math.max(1, Math.round(rect.height * scaleY));
+    const crop = cropPhysicalRect(rect, scale, scaleY, backdrop.width, backdrop.height);
     const output = document.createElement("canvas");
-    output.width = width;
-    output.height = height;
+    output.width = crop.width;
+    output.height = crop.height;
     const context = output.getContext("2d");
     if (!context) return null;
-    context.drawImage(backdrop, Math.round(rect.x * scale), Math.round(rect.y * scaleY), width, height, 0, 0, width, height);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(backdrop, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
     return output.toDataURL("image/png").split(",")[1] ?? null;
   }, [backdropRef, rect, scale, scaleY]);
 
@@ -181,16 +182,16 @@ export function useScreenshotCapture({
     const annotation = canvasRef.current;
     const backdrop = backdropRef.current;
     if (!rect || !annotation || !backdrop) return null;
-    const width = Math.max(1, Math.round(rect.width * scale));
-    const height = Math.max(1, Math.round(rect.height * scaleY));
+    const crop = cropPhysicalRect(rect, scale, scaleY, backdrop.width, backdrop.height);
     const output = document.createElement("canvas");
-    output.width = width;
-    output.height = height;
+    output.width = crop.width;
+    output.height = crop.height;
     const context = output.getContext("2d");
     if (!context) return null;
-    context.drawImage(backdrop, Math.round(rect.x * scale), Math.round(rect.y * scaleY), width, height, 0, 0, width, height);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(backdrop, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
     if (translation.active && translationCanvasRef.current) {
-      context.drawImage(translationCanvasRef.current, 0, 0, width, height);
+      context.drawImage(translationCanvasRef.current, 0, 0, crop.width, crop.height);
     }
     context.drawImage(annotation, 0, 0);
     if (editing?.value.trim()) {

@@ -10,6 +10,7 @@ const ESCAPE_EVENT = "screenshot-escape";
 /** 对应 screenshot/frame.rs 的 ArmPayload：冻结的显示器（物理像素）与当时的窗口矩形。 */
 export type ArmPayload = {
   id: number;
+  recording?: boolean;
   x: number;
   y: number;
   width: number;
@@ -73,9 +74,15 @@ export async function saveScreenshotPng(pngBase64: string): Promise<string> {
   return invoke<string>("screenshot_save_png", { pngBase64 });
 }
 
-/** 写到用户在保存弹窗里指定的路径。 */
-export async function saveScreenshotPngTo(pngBase64: string, path: string, quality?: number): Promise<string> {
-  return invoke<string>("screenshot_save_png_to", { pngBase64, path, quality });
+/** 写到用户在保存弹窗里指定的路径；可选宽高由原生侧以 Lanczos3 缩放。 */
+export async function saveScreenshotPngTo(
+  pngBase64: string,
+  path: string,
+  quality?: number,
+  width?: number,
+  height?: number,
+): Promise<string> {
+  return invoke<string>("screenshot_save_png_to", { pngBase64, path, quality, width, height });
 }
 
 /** 把截图钉到桌面（或打开提取文字结果窗口），返回窗口 label。origin 是框选区在屏幕上的逻辑坐标（CSS 像素）。 */

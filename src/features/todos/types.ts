@@ -1,6 +1,6 @@
 import type { TodoRepeat } from "./recurrence.ts";
 
-export type TodoPageMode = "today" | "daily" | "upcoming" | "calendar";
+export type TodoPageMode = "today" | "daily" | "noteHistory" | "upcoming" | "calendar";
 export type SetTodayTodoRepeat = (todoId: string, repeat: TodoRepeat | null, startDate?: string) => void;
 
 export type TodoItem = {

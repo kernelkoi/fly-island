@@ -1,4 +1,6 @@
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
+import * as externalStorage from "../sections/externalStorage.ts";
+import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
 const ja: Translations = {
@@ -290,8 +292,11 @@ const ja: Translations = {
       battery: "ノートPCバッテリー",
       offWorkCountdown: "退勤まで",
       history: "通知履歴",
+      forecast: "天気",
     },
     agentPage: "AI Agent",
+    drawer: "収納ボックス",
+    drawerEmpty: "アイコンをここにドラッグして収納",
     collapsedLyricsLabel: "歌詞",
     calendar: "カレンダー",
     shelfCount: (count) => (count === 1 ? "棚にファイルが 1 つあります" : `シェルフ上の ${count} ファイル`),
@@ -313,7 +318,9 @@ const ja: Translations = {
       badge: "半透明",
     },
     hideWhenFull: "満充電時に非表示",
-    hideWhenFullDescription: "電源接続中に満充電になると折りたたんだアイランドのバッテリー表示を隠し、98% を下回るか電源を抜くと戻ります。アイランドを展開すると詳細を確認できます。",
+    hideWhenFullDescription: "電源接続中に満充電になると折りたたんだアイランドのバッテリー表示を隠し、98% を下回るか電源を抜くと戻ります。",
+    hideFullInBar: "満充電時にアイコンを非表示",
+    hideFullInBarDescription: "電源接続中に満充電、または 80% 以上で充電が停止している場合はツールバーのバッテリーアイコンを隠します。電源を抜くと戻ります。",
     historyTitle: "充電履歴",
     historyDescription: "ノートPCバッテリーページに過去24時間の残量推移を表示します。メモリ上にのみ保持され、終了時に消去されます。",
     noBattery: "内蔵バッテリーが検出されないため、ノートPCバッテリーはアイランドに表示されません。",
@@ -453,6 +460,8 @@ const ja: Translations = {
         balance: (remaining, total) => `${remaining} / ${total} クレジットが残っています`,
         percent: (value) => `残り ${value}%`,
         source: "ワークバディのウェブサイト",
+        loginPrompt: "ログインの有効期限が切れました。タップして再度ログインしてください。",
+        signInPrompt: "ログインしていません。タップしてログインしてください。",
       },
       relay: {
         label: (name, adapter) => `${name} · ${({ "新しいAPIアカウント": "New API account", "newapiトークン": "New API token", sub2api: "Sub2API", custom: "カスタム" }                           as Record<string, string>)[adapter] ?? adapter}`,
@@ -654,6 +663,15 @@ const ja: Translations = {
     calendarGoToToday: "今日に戻る",
     dayTodos: (date, count) => count > 0 ? date + "、タスク " + count + " 件" : date,
     noTodosOnDay: "この日はタスクがありません",
+    noteHistory: "履歴",
+    openNoteHistory: "メモ履歴を見る",
+    backToDailyNote: "今日のメモ",
+    noNoteHistory: "過去のメモはまだありません",
+    dayNoteLabel: "この日のメモ",
+    copyNote: "メモをコピー",
+    copiedNote: "コピーしました",
+    editNote: "メモを編集",
+    doneEditingNote: "編集を完了",
   },
   archive: {
     noSavedLists: "保存されたリストはまだありません",
@@ -672,8 +690,8 @@ const ja: Translations = {
       verifying: "確認中…",
       copying: "取り付け/取り外し中…",
       untested: "このバージョンはテストされていません",
-      disclosure: "バンドルされているオープンソースの InfLink-rs と BetterNCM (GPL-3.0) を検証し、NetEase のフォルダーに配置します。ダウンロードするものは何もありません。いつでもアンインストールできます。",
-      license: "InfLink-rs と BetterNCM は、このアプリ (インストール ディレクトリの media-plugins フォルダーにある完全なライセンス テキスト) とともに無修正で出荷され、使用前に固定されたフィンガープリントに対して検証された GPL-3.0 プロジェクトです。ソースコード:",
+      disclosure: "クリック時にオープンソースの InfLink-rs と BetterNCM (GPL-3.0) をオンデマンドでダウンロードし、固定フィンガープリントを検証して導入します（ブロック時は手動配置を案内）。インストーラーには同梱されず、いつでもアンインストールできます。",
+      license: "InfLink-rs と BetterNCM は GPL-3.0 のオープンソースプロジェクトです。インストーラーには同梱されず、インストールをクリックしたときのみオンデマンドでダウンロードし、固定フィンガープリントを検証します。ソースコード:",
       success: "インストールされました。 NetEase Cloud Music を再起動して有効にします。",
       removed: "アンインストールされました。他のローダー データは保持され、手動で削除できます。",
       keptForeignLoader: "既存のローダーは保持されました。プラグインのみがインストールされました。",
@@ -735,6 +753,10 @@ const ja: Translations = {
     lyricsChineseHint: {
       text: "歌詞なし · Kugou と NetEase を試してください",
       label: "この曲の歌詞は見つかりませんでした。設定を開いてKugouとNetEaseも尋ねます",
+    },
+    lyricsRetry: {
+      text: "歌詞の読み込みに失敗 · クリックして再試行",
+      label: "歌詞の読み込みに失敗しました。クリックして再検索します",
     },
     lyricsOffset: {
       label: "この曲の歌詞のタイミング",
@@ -917,8 +939,49 @@ const ja: Translations = {
     lowThreshold: "通知しきい値",
     lowThresholdHint: "このパーセント以下になったら通知します。",
     reset: "既定値に戻す",
+    audioUnavailable: "音声出力を読み取れません。更新してください。",
+    switchFailed: "切り替えに失敗し、元の出力に戻しました。再試行してください。",
+    restoreFailed: "元の出力に戻せませんでした。Windows のサウンド設定を確認してください。",
+    chooseOutputs: "スピーカーとヘッドホンに異なる機器を選択してください。",
+    outputDisconnected: "選択した出力は切断されています。別の出力を選択してください。",
     lowAlert: (device, percent) => `${device} ${percent}% — 充電時間`,
   },
+  forecast: {
+    title: "天気予報",
+    today: "今日",
+    tomorrow: "明日",
+    feelsLike: (temperature) => `体感 ${temperature}°`,
+    humidity: (percent) => `湿度 ${percent}%`,
+    wind: (speed) => `風 ${speed} km/h`,
+    uv: (index, level) => `UV ${index} ${level}`,
+    uvLevels: { low: "弱い", moderate: "中程度", high: "強い", veryHigh: "非常に強い" },
+    sunrise: (time) => `日の出 ${time}`,
+    sunset: (time) => `日の入り ${time}`,
+    clothing: {
+      hot: "半袖と短パン、日差しと水分補給に注意",
+      warm: "半袖か薄手の長袖",
+      mild: "長袖に薄手の上着",
+      cool: "上着か薄手のニット",
+      cold: "ニットにコート、寒がりならマフラーも",
+      freezing: "ダウンか厚手のコート",
+      arctic: "厚手のダウン、帽子と手袋も",
+    },
+    clothingNotes: {
+      spread: "昼夜の寒暖差が大きい",
+      umbrella: "雨の予報、傘を忘れずに",
+      windy: "風が強いので防寒を",
+    },
+    noteChips: { spread: "寒暖差", umbrella: "傘", windy: "強風" },
+    trendColder: (delta) => `明日は ${delta}° 下がる`,
+    trendWarmer: (delta) => `明日は ${delta}° 上がる`,
+    unavailable: "予報を取得できません。しばらくして再試行します。",
+    rainAlert: (minutes, condition) => `約 ${minutes} 分後に${condition}、傘を忘れずに`,
+    rainNow: (condition) => `今${condition}が降っています、外出時は傘を`,
+    daySummary: (name, monthDay, condition, low, high, advice) => `${name} ${monthDay}、${condition}、${low}°〜${high}°、${advice}`,
+    settingsHint: "アイランドの天気をクリックすると、15日間の予報と服装の目安が見られます。",
+    rainAlerts: "アイランドに降雨の通知を表示",
+  },
+  externalStorage: externalStorage.ja,
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",
     collapsed: "勤務はお休みです",
@@ -1182,6 +1245,9 @@ const ja: Translations = {
       startupFailed: "構成のリカバリを完了できませんでした。 Fly Island を再起動して、もう一度試してください。",
     },
     fileShelf: {
+      barMode: "ファイル棚をアイコンバーに表示",
+      barAlways: "常に表示",
+      barWhenFiles: "ファイルがある時",
       autoCleanup: "自動クリーンアップ",
       cleanupNever: "決してしない",
       cleanupDays: (days) => (days === 1 ? "1日後" : `${days} 日後`),
@@ -1268,13 +1334,14 @@ const ja: Translations = {
       clipboard: "クリップボードとファイル",
       translation: "翻訳",
       shelf: "ファイル棚",
-      agents: "AIセッション",
-      agentConnect: "AIツールを接続する",
+      agents: "AI ツール",
       plugins: "プラグイン",
       about: "について",
     },
     plugins: {
       clockWeather: {
+        showInBar: "天気をアイコンバーに表示",
+        barRequired: "折りたたんだアイランドに天気がないため、アイコンバーに表示されます。",
         showClock: "島でのショータイム",
         showWeather: "島の天気を表示する",
         city: "都市",
@@ -1382,6 +1449,7 @@ const ja: Translations = {
         uninstall: "削除",
         installed: "インストール済み",
         inDevelopment: "開発中",
+        comingSoon: "近日公開",
         installNamed: (name) => `${name}をインストールする`,
         uninstallNamed: (name) => `${name}を削除`,
         enableNamed: (name) => `${name}を有効にする`,
@@ -1420,10 +1488,12 @@ const ja: Translations = {
           plugin_install_cancelled: "インストールがキャンセルされました。",
         },
         items: {
+          "externalStorage": { name: "外部ストレージ", description: "USB メモリや外付けディスクの読み取り前に確認し、島上でファイルを閲覧・管理してエクスプローラーやチャットへドラッグできます。" },
           appleMusicLyrics: {
             name: "Apple Musicの歌詞",
             description: "Apple Music の公式の単語同期歌詞と翻訳を表示します。",
           },
+          "window-topmost": { name: "常に最前面", description: "ショートカットで操作中のウィンドウを最前面に固定します。閉じると固定が解除されます。" },
           screenshot: {
             name: "スクリーンショット",
             description: "カスタマイズ可能なショートカットを使用して、画像のキャプチャ、注釈付け、認識、翻訳、固定を行います。",
@@ -1435,6 +1505,14 @@ const ja: Translations = {
           "eye-care": {
             name: "目のケア",
             description: "島での利用時間を追跡し、各ディスプレイで休憩リマインダーを受け取ります。",
+          },
+          "doubao-sessions": {
+            name: "Doubao の会話",
+            description: "Doubao デスクトップアプリで開いている会話を島に表示します。クリックすると Doubao に戻ります。",
+          },
+          "wireless-battery": {
+            name: "ワイヤレス機器のバッテリー",
+            description: "対応するワイヤレス機器の電池残量を確認し、低残量通知のしきい値を設定します。",
           },
           "device-battery": {
             name: "デバイスのバッテリーとオーディオ",
@@ -1524,10 +1602,16 @@ const ja: Translations = {
       hint: "これらのアクティビティ中、島は表示されたままになり、設定された時間待ってから頂上に戻ります。",
       keepVisibleWhileAgentRunning: "エージェントの勤務中は外出しないでください",
       keepVisibleWhileLyrics: "音楽が流れている間は外出しないでください",
+      keepVisibleWhileUnseenMessages: "未確認のメッセージがある間は隠れない",
+      breatheTuckedLineForUnseen: "未確認メッセージをラインの点滅で知らせる",
+      unseenBreatheSeconds: "点滅周期",
       keepVisibleWhileTodoRunning: "ToDoの時間が決まっている間は外出しないでください",
     },
     translation: {
       serviceTitle: "翻訳サービス",
+      showInBar: "翻訳ボタンをアイコンバーに表示",
+      showInBarDescription: (shortcut) => `オフの場合、${shortcut} で翻訳を開きます。`,
+      barRequired: "翻訳ショートカットが無効のため、ボタンは常に表示されます。",
     },
     position: {
       title: "ポジション",
@@ -1563,9 +1647,6 @@ const ja: Translations = {
     },
     lyrics: {
       wordFill: "単語ごとに歌詞を埋めていく",
-      textColor: "歌詞の色",
-      filledColor: "塗りつぶし色",
-      unfilledColor: "未塗りつぶし色",
       marquee: "長い歌詞をスクロール表示",
       width: "歌詞表示時のアイランド幅",
       widthHint: "独立した設定ウィンドウでドラッグすると、画面上部のアイランドの幅が外観で設定した自動調整の範囲内で変わります。",
@@ -1599,9 +1680,7 @@ const ja: Translations = {
     },
     musicSources: {
       title: "選手の順番",
-      waveColor: "波形の色",
-      waveformPlayingOnly: "プレーヤーが開いているときだけ波形を表示",
-      waveformPlayingOnlyHint: "一時停止中は波形が静止します。",
+      waveformPlayingOnly: "再生中のみ波形を表示",
       pageStyle: "音楽ページのスタイル",
       pageStyles: {
         classic: "クラシック",
@@ -1700,17 +1779,6 @@ const ja: Translations = {
         restore: "安定した場所に戻る",
         restoreLatest: "すでに最新の安定版リリースがリリースされています",
       },
-      githubMirror: {
-        title: "GitHub 高速化",
-        enabled: "GitHub のダウンロードを高速化",
-        enabledHint: "GitHub への直接接続に失敗した場合、更新・プラグイン・モデルはこれらの逆プロキシを順にフォールバックします。",
-        site: "プロキシサイト",
-        siteHint: "「自動」では各サイトを順に試します。サイトを固定するとそのサイトのみをフォールバックに使います。「計測」を押すと手動で応答速度を測れます。",
-        auto: "自動（順次）",
-        probe: "計測",
-        probing: "計測中…",
-        unavailable: "利用不可",
-      },
     },
     language: {
       title: "言語",
@@ -1753,6 +1821,12 @@ const ja: Translations = {
       collapsedScale: "折りたたみサイズ",
       expandedScale: "拡大サイズ",
       pageButtons: "ページボタン",
+      pageBar: {
+        title: "アイコンバーの最大表示数", description: "常時表示するアイコンのみ数えます。Agent、条件付きアイコン、収納ボックスは含みません。",
+        unlimited: "無制限", bar: "アイコンバー", emptyBar: "ここにドラッグして表示", emptyDrawer: "ここにドラッグして収納",
+        conditional: "条件付き表示・対象外", unavailable: "現在利用できません",
+        moveLabel: (name) => `「${name}」を移動：ドラッグ、または上下キーで並べ替え、左右キーでリスト間を移動`,
+      },
       capsules: "カプセル",
       icons: "アイコン",
       iconsAndLabels: "アイコンとラベル",
@@ -1914,6 +1988,7 @@ const ja: Translations = {
       visibleRows: "表示可能な行",
     },
     agent: {
+      tools: aiTools.ja,
       title: "AIエージェントステータスライト",
       install: "設置/修理",
       installing: "インストール中",
@@ -2094,7 +2169,7 @@ const ja: Translations = {
       approval: {
         title: "島で承認する",
         onIsland: "島でのエージェントのアクションを許可または拒否する",
-        hint: "Claude Code または Codex がコマンドを実行したり、ファイルを変更したりする場合、アイランド上のカードを使用して、コマンドを許可、拒否、または端末に戻すことができます (Ctrl+Alt+Y / N / T)。カードが稼働している間、端末にはプロンプトが表示されません。 2 分後、またはゲーム モードで島が静かになっている間、ターミナルに戻ります。まず下の [インストール/修復] をクリックし、Codex の /hooks にある新しいフックを信頼します。自動モードが自動的に承認するアクションは表示されません。",
+        hint: "Claude Code または Codex がコマンドを実行したり、ファイルを変更したりする場合、アイランド上のカードを使用して、コマンドを許可、拒否、または端末に戻すことができます (Ctrl+Alt+Y / N / T)。カードが稼働している間、端末にはプロンプトが表示されません。 2 分後、またはゲーム モードで島が静かになっている間、ターミナルに戻ります。まず対応するツールカードの接続セクションで [インストール/修復] をクリックし、Codex の /hooks にある新しいフックを信頼します。自動モードが自動的に承認するアクションは表示されません。",
       },
       replyMarker: {
         title: "返信ステータスマーカー",
@@ -2104,7 +2179,7 @@ const ja: Translations = {
         preview: "何が書かれるかを見てください",
       },
       hooksOutdated: "インストールされているフックは古いバージョンのものであるため、待機状態などの新しい機能は機能しません。 [インストール/修復] をクリックし、Codex と Claude Code を再起動します。",
-      hooksMissing: "フックはまだ取り付けられていません。 [インストール/修復] をクリックし、Codex と Claude Code を再起動すると、ステータス ライトとセッション タイトルが機能します。",
+      hooksMissing: "フックはまだ取り付けられていません。[インストール/修復] をクリックし、Codex と Claude Code を再起動すると、フックを使用するステータスライトの機能が有効になります。セッションタイトルにはフックは不要です。",
     },
     clipboard: {
       title: "保存されたもの",
@@ -2135,10 +2210,6 @@ const ja: Translations = {
       islandBackground: "島の背景",
       pageText: "ページテキストを開く",
       pageTextAuto: "背景をフォローする",
-      copyHex: "カラーコードをコピー",
-      copiedHex: "コピーしました",
-      eyedropper: "画面から色を取得",
-      resetDefault: "デフォルト",
       restore: "以前の色を復元する",
       presets: "プリセット",
       savePreset: "現在の色をプリセットとして保存する",

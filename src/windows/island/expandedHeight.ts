@@ -5,8 +5,10 @@ import type { AgentSessionGroup, AgentSessionSort, AgentSessionView } from "../.
 import type { AgentSessionSummary } from "../../features/agent-status/api";
 import { estimateAgentListHeight } from "../../features/agent-status/listHeight.ts";
 import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight.ts";
+import { getExternalStorageIslandHeight } from "../../features/external-storage/islandHeight.ts";
 import { getShelfLayout } from "../../features/file-shelf/fileShelf.ts";
 import type { IslandPage } from "./types";
+import type { PluginPageInfo } from "./features";
 
 // The shelf page fits what it holds (FileShelfPanel.css, FileShelfItem.css, FileShelfBar.css):
 // the island's padding, header and gap (86) around the panel's padding (22); then one 118px row
@@ -32,6 +34,20 @@ export function getShelfExpandedHeight(items: number) {
 }
 // Header, direction bar, a few lines of source, the result and the action row.
 const TRANSLATION_EXPANDED_ISLAND_HEIGHT = 420;
+// The weather page (ForecastPanel.css): the island's chrome (86) around the borderless current
+// block (77: the 38px headline with its trend pill, a 10px gap, the 17px what-to-wear line and
+// 12px of padding), the hairline + 6px scroll inset (7), plus 37px per listed day; past the panel
+// limit it scrolls.
+const FORECAST_CHROME = 86;
+const FORECAST_NOW = 77;
+const FORECAST_LIST_CHROME = 7;
+const FORECAST_DAY = 37;
+/** The island's height around the weather page listing `days` days; larger text grows every line. */
+export function getForecastExpandedHeight(days: number, fontScale = 1) {
+  const growth = Math.max(0, fontScale - 1);
+  return FORECAST_CHROME + FORECAST_NOW + (days > 0 ? FORECAST_LIST_CHROME : 0)
+    + Math.round(growth * 110) + Math.max(0, days) * (FORECAST_DAY + Math.round(growth * 12));
+}
 // Settings fit their open page (useSettingsPageHeight): the island's padding, header and gap
 // around it, between a floor that keeps short pages from looking cramped and about the tallest
 // island the window allows, past which the page scrolls. The fallback before the first measure.
@@ -101,10 +117,12 @@ type ExpandedHeightInput = {
   /** Entries on the file shelf; its page fits their rows of tiles. */
   shelfItems?: number;
   /** The open plugin page's entries, buttons and whether it carries a note line; its page fits them. */
-  pluginPanel?: { rows: number; actions: number; note: boolean };
+  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons">;
   showBatteryHistory?: boolean;
   /** The music page shows a song in its vinyl style. */
   vinylMusic?: boolean;
+  /** Days the weather page lists; its page fits them. */
+  forecastDays?: number;
 };
 
 /**
@@ -140,6 +158,7 @@ export function getExpandedIslandHeight({
   pluginPanel,
   showBatteryHistory = false,
   vinylMusic = false,
+  forecastDays = 0,
 }: ExpandedHeightInput) {
   // The upcoming list and calendar each scroll inside their fixed height.
   const isTodoArchivePage =
@@ -177,6 +196,8 @@ export function getExpandedIslandHeight({
       : page === "battery"
         // The summary, bar and stats (104px), plus the chart (120px); text grows with the font size.
         ? (showBatteryHistory ? 312 : 192) + Math.round(Math.max(0, fontScale - 1) * (showBatteryHistory ? 90 : 70))
+      : page === "forecast"
+        ? Math.min(getForecastExpandedHeight(forecastDays, fontScale), maxPanelHeight)
       : page === "translation"
         ? Math.min(TRANSLATION_EXPANDED_ISLAND_HEIGHT, maxPanelHeight)
       : page === "agents"
@@ -201,9 +222,17 @@ export function getExpandedIslandHeight({
             )
       : page === "clipboard"
         ? getClipboardExpandedHeight(clipboardVisibleRows)
-        : page === "plugin:device-battery" ? Math.min(420, maxPanelHeight)
+        : page === "plugin:device-battery" || page === "plugin:wireless-battery" ? Math.min(420, maxPanelHeight)
         : page === "plugin:eye-care"
           ? Math.min(getEyeCareIslandHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0, pluginPanel?.note ?? false), maxPanelHeight)
+        : page === "plugin:externalStorage"
+          ? Math.min(getExternalStorageIslandHeight(
+              pluginPanel?.rows ?? 0,
+              pluginPanel?.note ?? false,
+              pluginPanel?.snooze ?? false,
+              pluginPanel?.home ?? false,
+              pluginPanel?.icons ? "icons" : "list",
+            ), maxPanelHeight)
         : page.startsWith("plugin:")
           ? Math.min(getPluginExpandedHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0), maxPanelHeight)
           : Math.min(messagePanelHeight(messageSource, isReadingMail), maxPanelHeight);

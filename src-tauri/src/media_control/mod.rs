@@ -7,7 +7,6 @@ pub(crate) mod hotkeys;
 mod service;
 mod session;
 mod session_log;
-mod spectrum;
 mod timeline;
 mod watcher;
 mod worker;
@@ -23,12 +22,11 @@ pub async fn get_media_state(
     app: tauri::AppHandle,
     target: Option<String>,
 ) -> Result<service::MediaState, String> {
-    let state = tauri::async_runtime::spawn_blocking(move || service::get_state(target))
-        .await
-        .map_err(|error| format!("Failed to join the media state task: {error}"))??;
-    watcher::follow_netease(state.active_session_id.as_deref());
+    // Reading the state is what keeps the session event watcher alive.
     watcher::keep_alive(&app);
-    Ok(state)
+    tauri::async_runtime::spawn_blocking(move || service::get_state(target))
+        .await
+        .map_err(|error| format!("Failed to join the media state task: {error}"))?
 }
 
 #[tauri::command]
@@ -36,11 +34,6 @@ pub async fn get_audio_level() -> Result<service::AudioLevel, String> {
     tauri::async_runtime::spawn_blocking(service::get_audio_level)
         .await
         .map_err(|error| format!("Failed to join the audio level task: {error}"))?
-}
-
-#[tauri::command]
-pub fn set_audio_spectrum_active(app: tauri::AppHandle, active: bool) -> Result<(), String> {
-    spectrum::set_active(app, active)
 }
 
 #[tauri::command]
@@ -114,7 +107,6 @@ macro_rules! tauri_commands {
             crate::media_control::hotkeys::set_media_shortcuts,
             crate::media_control::hotkeys::get_media_shortcut_errors,
             crate::media_control::get_audio_level,
-            crate::media_control::set_audio_spectrum_active,
             crate::media_control::media_play_pause,
             crate::media_control::media_next,
             crate::media_control::media_previous,

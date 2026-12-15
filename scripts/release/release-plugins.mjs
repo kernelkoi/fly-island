@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSigningEnvironment } from "./release-signing.mjs";
+import { assertCleanWorktree, checkReleaseGate } from "./release-gate.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const REPO = "flyl1u/fly-island";
@@ -11,8 +12,8 @@ const TAG = "plugins-channel";
 const BASE_URL = `https://github.com/${REPO}/releases/download/${TAG}`;
 const OUTPUT = join(ROOT, "artifacts", "plugins");
 const INDEX = "plugins-index.json";
-// Signed with the updater key: the island accepts an index that came through a GitHub mirror only
-// when this signature checks out (src-tauri/src/plugin_host/index_signature.rs).
+// Signed with the updater key: every official index, direct or mirrored, must pass this
+// signature check (src-tauri/src/plugin_host/index_signature.rs).
 const SIGNATURE = `${INDEX}.sig`;
 const MAX_PACKAGE_BYTES = 100 * 1024 * 1024;
 const VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -61,8 +62,12 @@ export function selectPublishedPlugin(local, existing, previousEntry) {
 }
 
 function run(command, args, capture = false, allowNotFound = false) {
+  const env = { ...process.env };
+  // PowerShell 7 module directories prevent Windows PowerShell 5 loading its cmdlets.
+  if (command === "powershell") delete env.PSModulePath;
   const result = spawnSync(command, args, {
     cwd: ROOT, stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit", maxBuffer: MAX_PACKAGE_BYTES + 1024 * 1024,
+    env,
   });
   if (result.error) throw result.error;
   if (result.status === 0) return result.stdout;
@@ -106,8 +111,8 @@ function signIndex(indexPath) {
   const fromFile = existsSync(keyPath);
   const childEnv = { ...env };
   if (fromFile) delete childEnv.TAURI_SIGNING_PRIVATE_KEY;
-  const result = spawnSync("pnpm", ["tauri", "signer", "sign", ...(fromFile ? ["-f", keyPath] : []), indexPath], {
-    cwd: ROOT, env: childEnv, stdio: "inherit", shell: process.platform === "win32", windowsHide: true,
+  const result = spawnSync(process.execPath, [join(ROOT, "node_modules/@tauri-apps/cli/tauri.js"), "signer", "sign", ...(fromFile ? ["-f", keyPath] : []), indexPath], {
+    cwd: ROOT, env: childEnv, stdio: "inherit", windowsHide: true,
   });
   if (result.error || result.status !== 0) throw new Error("Signing the plugin index failed.");
   return readFileSync(`${indexPath}.sig`);
@@ -148,7 +153,17 @@ function publish(local, indexPath) {
 }
 
 function main(args) {
-  if (args.some((arg) => arg !== "--no-upload")) throw new Error("Usage: pnpm release:plugins [--no-upload]");
+  if (args.some((arg) => !["--no-upload", "--prepared", "--check-only", "--skip-ci-gate"].includes(arg))) {
+    throw new Error("用法：pnpm release:plugins [--no-upload] [--prepared] [--check-only] [--skip-ci-gate]");
+  }
+  const gateOptions = { cwd: ROOT, skipCiGate: args.includes("--skip-ci-gate") };
+  const revision = checkReleaseGate(gateOptions);
+  if (args.includes("--check-only")) {
+    console.log("✓ --check-only：仅检查发版门槛，未构建、签名或上传。");
+    return;
+  }
+  run(process.execPath, ["scripts/release/prepare-wireless-battery.mjs", ...(args.includes("--prepared") ? ["--check"] : [])]);
+  assertCleanWorktree({ cwd: ROOT });
   run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/release/build-plugins.ps1", "-MarketOnly", "-BaseUrl", BASE_URL]);
   const indexPath = join(OUTPUT, INDEX);
   const index = readFileSync(indexPath);
@@ -159,6 +174,7 @@ function main(args) {
     printAssets(packages, index);
     return;
   }
+  checkReleaseGate({ ...gateOptions, expectedRevision: revision });
   publish(packages, indexPath);
 }
 

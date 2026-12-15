@@ -31,6 +31,7 @@ export function getIslandStageStyle(
     "--collapsed-island-height": `${noticeHeight ?? settings.collapsedHeight}px`,
     "--collapsed-island-padding": `${settings.collapsedPadding}px`,
     "--island-tuck-edge-height": `${settings.tuckEdgeHeight}px`,
+    "--island-unseen-breathe-duration": `${settings.unseenBreatheSeconds}s`,
     "--expanded-island-height": `${expandedIslandHeight}px`,
     "--island-font-scale": settings.islandFontPercent / 100,
     // Unitless; IslandShell.css derives the collapsed, detached and inner panel radii from it.
@@ -48,10 +49,6 @@ export function getIslandStageStyle(
     "--island-panel-shown": settings.expandedScale === 1 ? "none" : `scale(${settings.expandedScale})`,
     "--island-panel-hidden": settings.expandedScale === 1 ? "translateY(-6px)" : `translateY(-6px) scale(${settings.expandedScale})`,
     "--task-text-color": colors.taskTextColor,
-    ...(settings.lyricTextColor ? { "--lyric-text-color": settings.lyricTextColor } : {}),
-    ...(settings.lyricFilledColor ? { "--lyric-filled-color": settings.lyricFilledColor } : {}),
-    ...(settings.lyricUnfilledColor ? { "--lyric-unfilled-color": settings.lyricUnfilledColor } : {}),
-    ...(settings.musicWaveColor ? { "--music-wave-color": settings.musicWaveColor } : {}),
     "--island-pulse-color": colors.pulseColor,
     "--island-pulse-glow-color": hexToRgba(colors.pulseColor, 0.72),
     "--island-pulse-brightness": `${settings.pulseBrightness}%`,

@@ -7,6 +7,7 @@ export type PreviewSnapshot = {
   page: IslandPage;
   isTucked: boolean;
   retractsAfterPeek: boolean;
+  peekRetractDelayMs: number | null;
 };
 
 const PREVIEW_PAGES: Partial<Record<PanelPreviewMode, IslandPage>> = {
@@ -31,6 +32,7 @@ export function previewTarget(request: PanelPreviewMode, current: PreviewSnapsho
     mode: request === "expanded" || panelPreviewPage(request) !== undefined ? "expanded" : "collapsed",
     isTucked: request === "tucked",
     retractsAfterPeek: false,
+    peekRetractDelayMs: null,
   };
 }
 

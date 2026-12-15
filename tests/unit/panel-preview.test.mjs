@@ -5,7 +5,7 @@ import { panelPreviewPage, previewCollapsedWidth, previewTarget, shouldRestorePr
 import { appearancePreviewMode, featurePreviewMode } from "../../src/windows/settings/appearancePreview.ts";
 import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 
-const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true };
+const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true, peekRetractDelayMs: 500 };
 const idle = { hovering: false, interacted: false, blocked: false };
 const pageModes = { todoPanel: "todo", agentsPanel: "agents", batteryPanel: "battery", offWorkCountdownPanel: "offWorkCountdown", musicPanel: "music" };
 const modes = ["expanded", "collapsed", "tucked", "lyrics", "todoIcon", "collapsedMin", "collapsedMax", "centeredClock", "message", ...Object.keys(pageModes)];
@@ -18,6 +18,9 @@ test("appearance controls preview their affected shape, with no requests for unc
     assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, ...patch }), "expanded");
   }
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, collapsedLayout: [...DEFAULT_SETTINGS.collapsedLayout] }), null);
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pageOrder: [...DEFAULT_SETTINGS.pageOrder].reverse() }), null);
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pageDrawer: ["music"] }), null);
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, barMaxIcons: 4 }), null);
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, autoTuck: false }), null);
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, tuckStyle: "edge" }), "tucked");
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, tuckEdgeHeight: DEFAULT_SETTINGS.tuckEdgeHeight + 1 }), "tucked");
@@ -65,10 +68,11 @@ test("feature appearance requests target their own content without duplicating l
     ["todoScrollSpeed", DEFAULT_SETTINGS.todoScrollSpeed + 1, "todoIcon"],
     ["agentVisibleRows", DEFAULT_SETTINGS.agentVisibleRows + 1, "agentsPanel"],
     ["musicPageStyle", "vinyl", "musicPanel"],
-    ["musicWaveColor", "#60A5FA", "musicWave"],
-    ["musicWaveformPlayingOnly", true, "collapsed"],
+    ["musicWaveformPlayingOnly", !DEFAULT_SETTINGS.musicWaveformPlayingOnly, "collapsed"],
     ["lyricMarquee", !DEFAULT_SETTINGS.lyricMarquee, "lyrics"],
     ["messageExpandMaxWidth", DEFAULT_SETTINGS.messageExpandMaxWidth + 20, "message"],
+    ["translationShowInBar", false, "expanded"],
+    ["fileShelfBarMode", "whenFiles", "expanded"],
     ["collapsedLyricsWidth", 340, undefined],
     ["messageExpandSeconds", DEFAULT_SETTINGS.messageExpandSeconds + 1, undefined],
   ]) {

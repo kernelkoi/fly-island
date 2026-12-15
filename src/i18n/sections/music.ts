@@ -33,6 +33,8 @@ export type MusicText = {
   lyricsLabel: string;
   /** No lyrics for a Chinese song while only LRCLIB is asked; opens Settings → Music. */
   lyricsChineseHint: { text: string; label: string };
+  /** Transient lyrics lookup failure after automatic retries; retries in place. */
+  lyricsRetry: { text: string; label: string };
   lyricsOffset: { label: string; earlier: string; later: string; reset: (seconds: number) => string; fast: string };
   unknownArtist: string;
   previous: string;
@@ -60,8 +62,8 @@ export const zhCN: MusicText = {
     player: "网易云音乐",
     install: "一键启用", uninstall: "卸载", confirmRemove: "确认卸载", retry: "重试", details: "了解详情",
     downloading: "正在下载…", verifying: "正在校验…", copying: "正在安装 / 卸载…", untested: "此版本未经测试",
-    disclosure: "把随岛屿附带的开源插件 InfLink-rs 与 BetterNCM（GPL-3.0）校验后放入网易云目录，不用下载，可随时卸载",
-    license: "InfLink-rs 与 BetterNCM 均为 GPL-3.0 开源项目，原样随安装包附带（许可证全文在安装目录的 media-plugins 文件夹），安装前按固定指纹校验；源代码见",
+    disclosure: "点击后按需下载开源插件 InfLink-rs 与 BetterNCM（GPL-3.0）并校验指纹后安装，不随安装包附带；如被拦截可一键引导手动放入，可随时卸载",
+    license: "InfLink-rs 与 BetterNCM 均为 GPL-3.0 开源项目，不随安装包附带，仅在点击安装后按固定指纹按需下载校验；源代码见",
     success: "已安装，重启网易云音乐后生效", removed: "已卸载；加载器生成的其他数据保留，可手动清理",
     keptForeignLoader: "检测到已有其他加载器，只安装了插件", preserved: "以下文件已被替换或不属于本次安装，已保留：",
     needsClose: "需要先关闭网易云音乐", userDeclined: "需要管理员权限才能写入网易云目录",
@@ -98,6 +100,7 @@ export const zhCN: MusicText = {
   resumeHint: "让上次用的播放器接着放",
   lyricsLabel: "歌词",
   lyricsChineseHint: { text: "没找到歌词 · 试试酷狗和网易云", label: "这首歌没找到歌词。打开设置，开启「也查酷狗和网易云」" },
+  lyricsRetry: { text: "歌词加载失败 · 点击重试", label: "歌词加载失败，点击重新查找歌词" },
   lyricsOffset: {
     label: "这首歌的歌词快慢",
     earlier: "歌词提前 0.5 秒",
@@ -131,8 +134,8 @@ export const en: MusicText = {
     player: "NetEase Cloud Music",
     install: "Enable precise progress", uninstall: "Uninstall", confirmRemove: "Confirm uninstall", retry: "Retry", details: "Learn more",
     downloading: "Downloading…", verifying: "Verifying…", copying: "Installing / removing…", untested: "This version is untested",
-    disclosure: "Verifies the bundled open-source InfLink-rs and BetterNCM (GPL-3.0) and puts them in NetEase's folders. Nothing to download; you can uninstall at any time.",
-    license: "InfLink-rs and BetterNCM are GPL-3.0 projects shipped unmodified with this app (full license text in the media-plugins folder of the install directory) and verified against pinned fingerprints before use. Source code:",
+    disclosure: "Downloads open-source InfLink-rs and BetterNCM (GPL-3.0) on demand, verifies pinned fingerprints, and installs them (or guides manual placement if blocked). Nothing is bundled; uninstall any time.",
+    license: "InfLink-rs and BetterNCM are GPL-3.0 open-source projects. They are not bundled with the installer and are downloaded on demand and verified against pinned fingerprints only when you click install. Source code:",
     success: "Installed. Restart NetEase Cloud Music to enable it.", removed: "Uninstalled. Other loader data is retained and can be removed manually.",
     keptForeignLoader: "An existing loader was retained; only the plugin was installed.", preserved: "Replaced or unowned files were retained:",
     needsClose: "NetEase Cloud Music needs to be closed first.", userDeclined: "Administrator permission is needed to write to the NetEase directory.",
@@ -169,6 +172,7 @@ export const en: MusicText = {
   resumeHint: "Ask the last player you used to carry on",
   lyricsLabel: "Lyrics",
   lyricsChineseHint: { text: "No lyrics · try Kugou and NetEase", label: "No lyrics found for this song. Open settings to also ask Kugou and NetEase" },
+  lyricsRetry: { text: "Lyrics failed to load · click to retry", label: "Failed to load lyrics. Click to look up lyrics again" },
   lyricsOffset: {
     label: "Lyrics timing for this song",
     earlier: "Lyrics 0.5 s earlier",

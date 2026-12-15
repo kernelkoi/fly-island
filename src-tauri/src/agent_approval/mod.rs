@@ -7,7 +7,7 @@
 //! versions show their own prompt while the hook waits and leave the hook's connection open once
 //! the user answers there; an activity hook (`PostToolUse`, `Stop`, ...) tells the island, which
 //! then closes the card (B6.2.7).
-//! Test results behind this: docs/architecture/agent-island-interaction-tasks.md, 实测记录.
+//! Test results behind this: docs/archive/architecture/agent-island-interaction-tasks.md, 实测记录.
 
 mod config;
 mod decision;
@@ -67,7 +67,6 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     let (mut saved, mut changed) = config::load_config(&path)?;
     let emitter = app.clone();
     let notify: server::Notify = Arc::new(move |event| {
-        crate::island::wake_island_webview(&emitter);
         let _ = match event {
             ApprovalEvent::Requested(request) => emitter.emit(REQUESTED_EVENT, request),
             ApprovalEvent::Closed { id, reason } => emitter.emit(CLOSED_EVENT, ClosedPayload { id, reason }),

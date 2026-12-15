@@ -123,7 +123,7 @@ function Fixture() {
       mode={mode} page="todo" expandedHeight={306} isTucked={tucked} tuckStyle="edge" topEdgeShoulders={false} positionLocked={false} isDetached={true} showTitle={title} brandText={title ? "fly-island" : null} pendingText={null}
       showCollapsedText={true} collapsedTaskTitle={task ?? `剩余${count}个待办`} collapsedTodoCount={null} agentSession={agent} activeAgentSessionCount={agentCount}
       collapsedItem={music ? "lyrics" : agent ? "agent" : "todo"} collapsedLayout={["pulse", "text", "mail", "shelf", "music", "agents", ...(countdownHidden ? [] : ["offWorkCountdown" as const])]} collapsedCover={music ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" : null} lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 }}
-      pageOrder={["todo", "music", "clipboard", "shelf"]} onPageOrderChange={() => {}}
+      pageBar={{ bar: ["todo", "music", "clipboard", "shelf", "qq"], drawer: [], hasDrawer: false, onReorder: () => {}, onMove: () => {} }}
       pageButtonStyle="capsule"
       material="classic" nativeGlassState="disabled" agentVisualState="idle" agentStatusLabel="AI Agent 空闲或已完成"
       mediaState={music ? { ...UNAVAILABLE_MEDIA, title: "示例歌词" } : UNAVAILABLE_MEDIA}
@@ -296,12 +296,14 @@ async function runChecks() {
     check(!agentCount() && !tuckDot(), "AI Agent 开启且没有运行中的会话时不显示灰点和数量");
     await act(async () => changeAgentCount(2));
     check(agentCount()?.textContent === "2" && !tuckDot() && agentCount()?.getAttribute("aria-label")?.includes("2"), "收起岛显示运行中的会话数量");
+    const agentSlot = agentCount()!.closest(".island__status-slot")!;
     openedPage = null;
     await act(async () => agentCount()!.click());
     check(openedPage === "agents", "点击会话数量打开 Agent 页");
     await act(async () => { changeAgentsEnabled(false); changeAgent(null); });
     await settle();
     check(!tuckDot() && !agentCount(), "关闭 AI 会话后，收起岛没有旧灰色按钮或会话数量");
+    check(!agentSlot.isConnected, "收起岛不为关闭的 AI 会话保留布局空位");
     await act(async () => { button().click(); });
     check(openedPage === "todo", "没有 Agent 标题时点击小岛仍打开原页面");
     const cursorOf = (selector: string) => { const element = document.querySelector(selector); return element ? getComputedStyle(element).cursor : "missing"; };

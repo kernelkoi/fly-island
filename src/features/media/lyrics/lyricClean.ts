@@ -1,3 +1,6 @@
+import type { MediaState } from "../api";
+import type { LyricLine } from "./lrc";
+
 const SEPARATORS = [" - ", " — ", " – ", " · ", " / "] as const;
 const SMTC_LYRIC_WINDOW_MS = 25_000;
 
@@ -54,8 +57,27 @@ export function stripTrailingTrackInfo(text: string, title: string | null, artis
   return current;
 }
 
+/** Remove suffixes from both displayed text and word spans, without changing any word time. */
+export function cleanLyricLine(line: LyricLine, title: string | null, artist: string | null): LyricLine {
+  const text = stripTrailingTrackInfo(line.text, title, artist);
+  const translation = line.translation === undefined ? undefined : stripTrailingTrackInfo(line.translation, title, artist);
+  if (text === line.text && translation === line.translation) return line;
+  let words = line.words;
+  if (words && text !== line.text) {
+    const joined = words.map((word) => word.text).join("");
+    let remaining = joined.length - joined.trimStart().length + text.length;
+    words = joined.trimStart().startsWith(text) ? words.flatMap((word) => {
+      const kept = word.text.slice(0, Math.max(0, remaining));
+      remaining -= word.text.length;
+      return kept ? [{ ...word, text: kept }] : [];
+    }) : undefined;
+  }
+  return { ...line, text, translation, words };
+}
+
 export type SmtcLyricTracker = {
   sourceKey: string;
+  trackTitle: string;
   lastTitle: string;
   lastChangedAt: number;
   lastDurationMs: number;
@@ -66,6 +88,7 @@ export type SmtcLyricTracker = {
 
 export const INITIAL_SMTC_LYRIC_TRACKER: SmtcLyricTracker = {
   sourceKey: "",
+  trackTitle: "",
   lastTitle: "",
   lastChangedAt: 0,
   lastDurationMs: 0,
@@ -83,6 +106,9 @@ export function advanceSmtcLyricTracker(
   prev: SmtcLyricTracker,
   input: {
     sourceApp: string | null;
+    activeSessionId?: string | null;
+    trackId?: string | null;
+    album?: string | null;
     title: string | null;
     artist: string | null;
     durationMs: number;
@@ -92,14 +118,22 @@ export function advanceSmtcLyricTracker(
 ): SmtcLyricTracker {
   const title = (input.title ?? "").trim();
   const artist = (input.artist ?? "").trim();
-  const sourceKey = `${input.sourceApp ?? ""}\u001f${artist}`;
+  const sourceKey = [input.sourceApp, input.activeSessionId, input.trackId, input.album, artist].join("\u001f");
+  const artistLooksCombined = SEPARATORS.some((sep) => artist.includes(sep));
+  // With no explicit track id, a different duration or restart at the beginning of a song
+  // by the same artist can also be a real track change, rather than another lyric line.
+  const changedTrack = !input.trackId && prev.lastTitle !== title && (
+    (prev.lastDurationMs > 0 && input.durationMs > 0 && prev.lastDurationMs !== input.durationMs)
+    || (!artistLooksCombined && prev.lastPositionMs > 1_500 && input.positionMs <= 1_500)
+  );
 
   if (!title || !artist) {
     return INITIAL_SMTC_LYRIC_TRACKER;
   }
-  if (prev.sourceKey !== sourceKey) {
+  if (prev.sourceKey !== sourceKey || changedTrack) {
     return {
       sourceKey,
+      trackTitle: input.title ?? title,
       lastTitle: title,
       lastChangedAt: input.now,
       lastDurationMs: input.durationMs,
@@ -109,7 +143,7 @@ export function advanceSmtcLyricTracker(
     };
   }
   if (prev.lastTitle === title) {
-    return prev;
+    return { ...prev, lastDurationMs: input.durationMs, lastPositionMs: input.positionMs };
   }
 
   const elapsed = input.now - prev.lastChangedAt;
@@ -120,19 +154,29 @@ export function advanceSmtcLyricTracker(
     && input.positionMs - prev.lastPositionMs < 30_000
     && input.positionMs > 1_500;
   const rapidChanges = elapsed >= 0 && elapsed <= SMTC_LYRIC_WINDOW_MS ? prev.rapidChanges + 1 : 0;
-  const artistLooksCombined = SEPARATORS.some((sep) => artist.includes(sep));
   const streaming = prev.streaming
     || sameContinuousTrack
     || (rapidChanges >= 1 && artistLooksCombined && input.durationMs === prev.lastDurationMs);
 
   return {
     sourceKey,
+    trackTitle: streaming ? prev.trackTitle : input.title ?? title,
     lastTitle: title,
     lastChangedAt: input.now,
     lastDurationMs: input.durationMs,
     lastPositionMs: input.positionMs,
     rapidChanges,
     streaming,
+  };
+}
+
+/** One detector per media reader, shared by prefetch, the expanded page and the collapsed leaf. */
+export function createSmtcLyricReader() {
+  let tracker = INITIAL_SMTC_LYRIC_TRACKER;
+  return (state: MediaState, now = Date.now()): MediaState => {
+    tracker = advanceSmtcLyricTracker(tracker, { ...state, now });
+    if (!tracker.streaming) return state;
+    return { ...state, title: formatFallbackLyric(state.title, state.artist, true), smtcLyricTrackTitle: tracker.trackTitle };
   };
 }
 

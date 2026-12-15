@@ -1,4 +1,6 @@
 import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
+import * as externalStorage from "../sections/externalStorage.ts";
+import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
 const ko: Translations = {
@@ -290,8 +292,11 @@ const ko: Translations = {
       battery: "노트북 배터리",
       offWorkCountdown: "퇴근까지",
       history: "알림 기록",
+      forecast: "날씨",
     },
     agentPage: "AI Agent",
+    drawer: "보관함",
+    drawerEmpty: "아이콘을 여기로 끌어 보관하세요",
     collapsedLyricsLabel: "가사",
     calendar: "달력",
     shelfCount: (count) => (count === 1 ? "선반에 파일 1개" : `선반에 있는 ${count} 파일`),
@@ -313,7 +318,9 @@ const ko: Translations = {
       badge: "반투명",
     },
     hideWhenFull: "완충 시 숨기기",
-    hideWhenFullDescription: "전원이 연결된 상태에서 완충되면 접힌 아일랜드의 배터리 표시를 숨기고, 98% 아래로 내려가거나 전원을 뽑으면 다시 표시합니다. 아일랜드를 펼치면 세부 정보를 확인할 수 있습니다.",
+    hideWhenFullDescription: "전원이 연결된 상태에서 완충되면 접힌 아일랜드의 배터리 표시를 숨기고, 98% 아래로 내려가거나 전원을 뽑으면 다시 표시합니다.",
+    hideFullInBar: "완충 시 아이콘 숨기기",
+    hideFullInBarDescription: "전원이 연결되고 완충되었거나 80% 이상에서 충전이 중지되면 아이콘 막대의 배터리 버튼을 숨깁니다. 전원을 뽑으면 다시 표시합니다.",
     historyTitle: "충전 기록",
     historyDescription: "노트북 배터리 페이지에 최근 24시간 잔량 변화를 그래프로 표시합니다. 메모리에만 저장되며 종료 시 삭제됩니다.",
     noBattery: "내장 배터리가 감지되지 않아 아일랜드에 노트북 배터리가 표시되지 않습니다.",
@@ -453,6 +460,8 @@ const ko: Translations = {
         balance: (remaining, total) => `${total} 크레딧 중 ${remaining}가 남음`,
         percent: (value) => `${value}% 남음`,
         source: "워크버디 웹사이트",
+        loginPrompt: "로그인이 만료되었습니다. 탭하여 다시 로그인하세요.",
+        signInPrompt: "로그인되어 있지 않습니다. 탭하여 로그인하세요.",
       },
       relay: {
         label: (name, adapter) => `${name} · ${({ "newapi-계정": "New API account", "newapi-토큰": "New API token", sub2api: "Sub2API", custom: "맞춤" }                           as Record<string, string>)[adapter] ?? adapter}`,
@@ -654,6 +663,15 @@ const ko: Translations = {
     calendarGoToToday: "오늘로 돌아가기",
     dayTodos: (date, count) => count > 0 ? date + ", 할 일 " + count + "개" : date,
     noTodosOnDay: "오늘은 할 일이 없습니다",
+    noteHistory: "기록",
+    openNoteHistory: "메모 기록 보기",
+    backToDailyNote: "오늘 메모",
+    noNoteHistory: "이전 메모가 아직 없습니다",
+    dayNoteLabel: "이날의 메모",
+    copyNote: "메모 복사",
+    copiedNote: "복사됨",
+    editNote: "메모 편집",
+    doneEditingNote: "편집 완료",
   },
   archive: {
     noSavedLists: "아직 저장된 목록이 없습니다.",
@@ -672,8 +690,8 @@ const ko: Translations = {
       verifying: "확인 중…",
       copying: "설치/제거…",
       untested: "이 버전은 테스트되지 않았습니다.",
-      disclosure: "번들로 제공되는 오픈 소스 InfLink-rs 및 BetterNCM(GPL-3.0)을 확인하고 이를 NetEase 폴더에 넣습니다. 다운로드할 것이 없습니다. 언제든지 제거할 수 있습니다.",
-      license: "InfLink-rs 및 BetterNCM은 이 앱과 함께 수정되지 않은 상태로 제공되는 GPL-3.0 프로젝트(설치 디렉터리의 media-plugins 폴더에 있는 전체 라이선스 텍스트)이며 사용하기 전에 고정된 지문에 대해 확인됩니다. 소스 코드:",
+      disclosure: "클릭 시 오픈 소스 InfLink-rs 및 BetterNCM(GPL-3.0)을 온디맨드로 다운로드하고 고정 지문을 검증해 설치합니다(차단 시 수동 배치 안내). 설치 프로그램에 포함되지 않으며 언제든지 제거할 수 있습니다.",
+      license: "InfLink-rs 및 BetterNCM은 GPL-3.0 오픈 소스 프로젝트로 설치 프로그램에 포함되지 않으며, 설치를 클릭할 때만 온디맨드로 다운로드하고 고정 지문을 검증합니다. 소스 코드:",
       success: "설치되었습니다. 활성화하려면 NetEase Cloud Music을 다시 시작하세요.",
       removed: "제거되었습니다. 다른 로더 데이터는 유지되며 수동으로 제거할 수 있습니다.",
       keptForeignLoader: "기존 로더가 유지되었습니다. 플러그인만 설치되었습니다.",
@@ -735,6 +753,10 @@ const ko: Translations = {
     lyricsChineseHint: {
       text: "가사 없음 · Kugou 및 NetEase를 사용해 보세요",
       label: "이 노래에 대한 가사를 찾을 수 없습니다. 설정을 열어 Kugou 및 NetEase에도 문의하세요.",
+    },
+    lyricsRetry: {
+      text: "가사 불러오기 실패 · 클릭하여 재시도",
+      label: "가사를 불러오지 못했습니다. 클릭하여 다시 찾습니다",
     },
     lyricsOffset: {
       label: "이 노래의 가사 타이밍",
@@ -917,8 +939,49 @@ const ko: Translations = {
     lowThreshold: "알림 임계값",
     lowThresholdHint: "이 퍼센트 이하일 때 알립니다.",
     reset: "재설정",
+    audioUnavailable: "오디오 출력을 읽을 수 없습니다. 새로 고침하세요.",
+    switchFailed: "전환에 실패하여 이전 출력을 복원했습니다. 다시 시도하세요.",
+    restoreFailed: "이전 출력을 복원하지 못했습니다. Windows 소리 설정을 확인하세요.",
+    chooseOutputs: "스피커와 헤드폰에 서로 다른 장치를 선택하세요.",
+    outputDisconnected: "선택한 출력의 연결이 끊겼습니다. 다른 출력을 선택하세요.",
     lowAlert: (device, percent) => `${percent}%의 ${device} — 충전 시간`,
   },
+  forecast: {
+    title: "날씨 예보",
+    today: "오늘",
+    tomorrow: "내일",
+    feelsLike: (temperature) => `체감 ${temperature}°`,
+    humidity: (percent) => `습도 ${percent}%`,
+    wind: (speed) => `바람 ${speed} km/h`,
+    uv: (index, level) => `자외선 ${index} ${level}`,
+    uvLevels: { low: "약함", moderate: "보통", high: "강함", veryHigh: "매우 강함" },
+    sunrise: (time) => `일출 ${time}`,
+    sunset: (time) => `일몰 ${time}`,
+    clothing: {
+      hot: "반팔과 반바지, 자외선과 수분 보충에 유의",
+      warm: "반팔이나 얇은 긴팔",
+      mild: "긴팔에 얇은 겉옷",
+      cool: "재킷이나 얇은 스웨터",
+      cold: "스웨터에 코트, 추위를 타면 목도리까지",
+      freezing: "패딩이나 두꺼운 코트",
+      arctic: "두꺼운 패딩, 모자와 장갑",
+    },
+    clothingNotes: {
+      spread: "일교차가 커요",
+      umbrella: "비 소식, 우산을 챙기세요",
+      windy: "바람이 강하니 방풍에 신경 쓰세요",
+    },
+    noteChips: { spread: "일교차", umbrella: "우산", windy: "강풍" },
+    trendColder: (delta) => `내일 ${delta}° 내려가요`,
+    trendWarmer: (delta) => `내일 ${delta}° 올라가요`,
+    unavailable: "예보를 가져오지 못했습니다. 잠시 후 다시 시도합니다.",
+    rainAlert: (minutes, condition) => `약 ${minutes}분 후 ${condition}, 우산을 챙기세요`,
+    rainNow: (condition) => `지금 ${condition} 내리고 있습니다, 외출 시 우산을 챙기세요`,
+    daySummary: (name, monthDay, condition, low, high, advice) => `${name} ${monthDay}, ${condition}, ${low}°~${high}°, ${advice}`,
+    settingsHint: "아일랜드의 날씨를 클릭하면 15일 예보와 옷차림 안내를 볼 수 있습니다.",
+    rainAlerts: "아일랜드에 강수 알림 표시",
+  },
+  externalStorage: externalStorage.ko,
   offWorkCountdown: {
     title: "조금만 참아, 퇴근해",
     collapsed: "퇴근 후",
@@ -1182,6 +1245,9 @@ const ko: Translations = {
       startupFailed: "구성 복구를 완료할 수 없습니다. Fly Island를 다시 시작하고 다시 시도해 보세요.",
     },
     fileShelf: {
+      barMode: "아이콘 막대에 파일 보관함 표시",
+      barAlways: "항상 표시",
+      barWhenFiles: "파일이 있을 때 표시",
       autoCleanup: "자동 정리",
       cleanupNever: "절대로",
       cleanupDays: (days) => (days === 1 ? "1일 후" : `${days}일 후`),
@@ -1268,13 +1334,14 @@ const ko: Translations = {
       clipboard: "클립보드 및 파일",
       translation: "번역",
       shelf: "파일 선반",
-      agents: "AI 세션",
-      agentConnect: "AI 도구 연결",
+      agents: "AI 도구",
       plugins: "플러그인",
       about: "소개",
     },
     plugins: {
       clockWeather: {
+        showInBar: "아이콘 막대에 날씨 표시",
+        barRequired: "접힌 아일랜드에 날씨가 표시되지 않아 아이콘 막대에 버튼을 유지합니다.",
         showClock: "섬의 시간을 보여주세요",
         showWeather: "섬의 날씨 표시",
         city: "도시",
@@ -1382,6 +1449,7 @@ const ko: Translations = {
         uninstall: "제거",
         installed: "설치됨",
         inDevelopment: "개발 중",
+        comingSoon: "출시 예정",
         installNamed: (name) => `${name} 설치`,
         uninstallNamed: (name) => `${name} 제거`,
         enableNamed: (name) => `${name} 활성화`,
@@ -1420,10 +1488,12 @@ const ko: Translations = {
           plugin_install_cancelled: "설치가 취소되었습니다.",
         },
         items: {
+          "externalStorage": { name: "외부 저장 장치", description: "USB 드라이브나 외장 디스크를 읽기 전에 확인하고, 섬에서 파일을 탐색·관리한 뒤 탐색기나 채팅으로 끌어다 놓을 수 있습니다." },
           appleMusicLyrics: {
             name: "애플 뮤직 가사",
             description: "Apple Music의 공식 단어 동기화 가사와 번역을 표시합니다.",
           },
+          "window-topmost": { name: "항상 위에 표시", description: "단축키로 활성 창을 고정합니다. 창을 닫으면 고정이 해제됩니다." },
           screenshot: {
             name: "스크린샷",
             description: "사용자 정의 가능한 바로가기를 사용하여 이미지를 캡처하고, 주석을 달고, 인식하고, 번역하고 고정하세요.",
@@ -1435,6 +1505,14 @@ const ko: Translations = {
           "eye-care": {
             name: "눈 관리",
             description: "섬에서의 화면 시간을 추적하고 각 디스플레이에서 휴식 시간 알림을 받으세요.",
+          },
+          "doubao-sessions": {
+            name: "Doubao 대화",
+            description: "Doubao 데스크톱 앱에서 열린 대화를 섬에 표시합니다. 대화를 클릭하면 Doubao로 돌아갑니다.",
+          },
+          "wireless-battery": {
+            name: "무선 장치 배터리",
+            description: "지원하는 무선 장치의 배터리를 확인하고 배터리 부족 알림 기준을 설정하세요.",
           },
           "device-battery": {
             name: "장치 배터리 및 오디오",
@@ -1524,10 +1602,16 @@ const ko: Translations = {
       hint: "이러한 활동 중에도 섬은 계속 눈에 띄는 상태를 유지하며, 설정된 시간을 기다린 후 정상으로 올라갑니다.",
       keepVisibleWhileAgentRunning: "상담원이 일하는 동안 자리를 비우세요",
       keepVisibleWhileLyrics: "음악이 흐르는 동안 밖에 나가세요",
+      keepVisibleWhileUnseenMessages: "확인하지 않은 메시지가 있으면 숨기지 않기",
+      breatheTuckedLineForUnseen: "확인하지 않은 메시지를 선의 깜박임으로 알리기",
+      unseenBreatheSeconds: "깜박임 주기",
       keepVisibleWhileTodoRunning: "할 일이 정해진 시간 동안 밖에 나가세요",
     },
     translation: {
       serviceTitle: "번역 서비스",
+      showInBar: "아이콘 막대에 번역 버튼 표시",
+      showInBarDescription: (shortcut) => `끄면 ${shortcut} 단축키로 번역을 엽니다.`,
+      barRequired: "번역 단축키가 비활성화되어 버튼이 항상 표시됩니다.",
     },
     position: {
       title: "위치",
@@ -1563,9 +1647,6 @@ const ko: Translations = {
     },
     lyrics: {
       wordFill: "단어별 가사 채우기",
-      textColor: "가사 색상",
-      filledColor: "채워진 가사 색상",
-      unfilledColor: "채워지지 않은 가사 색상",
       marquee: "긴 가사 스크롤 표시",
       width: "가사 표시 시 아일랜드 너비",
       widthHint: "별도 설정 창에서 드래그하면 화면 상단의 아일랜드가 모양 설정의 자동 너비 범위 안에서 즉시 조정됩니다.",
@@ -1599,9 +1680,7 @@ const ko: Translations = {
     },
     musicSources: {
       title: "플레이어 순서",
-      waveColor: "파형 색상",
-      waveformPlayingOnly: "플레이어가 열려 있을 때만 파형 표시",
-      waveformPlayingOnlyHint: "재생을 일시 정지하면 파형이 멈춥니다.",
+      waveformPlayingOnly: "재생 중에만 파형 표시",
       pageStyle: "음악 페이지 스타일",
       pageStyles: {
         classic: "클래식",
@@ -1700,17 +1779,6 @@ const ko: Translations = {
         restore: "안정으로 돌아 가기",
         restoreLatest: "이미 최신 안정 릴리스에 있음",
       },
-      githubMirror: {
-        title: "GitHub 가속",
-        enabled: "GitHub 다운로드 가속",
-        enabledHint: "GitHub 직접 연결에 실패하면 업데이트, 플러그인, 모델 다운로드가 이 역방향 프록시를 순서대로 대체 시도합니다.",
-        site: "프록시 사이트",
-        siteHint: "자동은 각 사이트를 순서대로 시도합니다. 사이트를 고정하면 해당 사이트만 대체 경로로 사용합니다. 측정을 누르면 수동으로 지연을 확인합니다.",
-        auto: "자동(순차)",
-        probe: "측정",
-        probing: "측정 중…",
-        unavailable: "사용 불가",
-      },
     },
     language: {
       title: "언어",
@@ -1753,6 +1821,12 @@ const ko: Translations = {
       collapsedScale: "축소된 크기",
       expandedScale: "확장된 크기",
       pageButtons: "페이지 버튼",
+      pageBar: {
+        title: "아이콘 막대 최대 표시 수", description: "항상 표시되는 아이콘만 계산합니다. Agent, 조건부 아이콘 및 보관함은 제외됩니다.",
+        unlimited: "제한 없음", bar: "아이콘 막대", emptyBar: "여기로 끌어 표시", emptyDrawer: "여기로 끌어 보관",
+        conditional: "조건부 표시, 제외됨", unavailable: "현재 사용할 수 없음",
+        moveLabel: (name) => `"${name}" 이동: 끌거나 위아래 키로 정렬, 좌우 키로 목록 사이 이동`,
+      },
       capsules: "캡슐",
       icons: "아이콘",
       iconsAndLabels: "아이콘 및 라벨",
@@ -1914,6 +1988,7 @@ const ko: Translations = {
       visibleRows: "보이는 행",
     },
     agent: {
+      tools: aiTools.ko,
       title: "AI 에이전트 상태 표시등",
       install: "설치/수리",
       installing: "설치 중",
@@ -2094,7 +2169,7 @@ const ko: Translations = {
       approval: {
         title: "섬에서 승인",
         onIsland: "섬에서 에이전트 작업을 허용하거나 거부합니다.",
-        hint: "Claude Code 또는 Codex가 명령을 실행하거나 파일을 변경하려고 할 때 섬에 있는 카드를 사용하여 이를 허용, 거부하거나 터미널에 다시 전달할 수 있습니다(Ctrl+Alt+Y / N / T). 카드가 켜져 있는 동안 터미널에는 메시지가 표시되지 않습니다. 2분 후 또는 게임 모드가 섬을 조용하게 유지하는 동안 터미널로 돌아갑니다. 먼저 아래 설치/복구를 클릭하고 Codex의 /hooks에 있는 새 후크를 신뢰하십시오. 자동 모드가 자체적으로 승인하는 작업은 표시되지 않습니다.",
+        hint: "Claude Code 또는 Codex가 명령을 실행하거나 파일을 변경하려고 할 때 섬에 있는 카드를 사용하여 이를 허용, 거부하거나 터미널에 다시 전달할 수 있습니다(Ctrl+Alt+Y / N / T). 카드가 켜져 있는 동안 터미널에는 메시지가 표시되지 않습니다. 2분 후 또는 게임 모드가 섬을 조용하게 유지하는 동안 터미널로 돌아갑니다. 먼저 해당 도구 카드의 연결 섹션에서 설치/복구를 클릭하고 Codex의 /hooks에 있는 새 후크를 신뢰하십시오. 자동 모드가 자체적으로 승인하는 작업은 표시되지 않습니다.",
       },
       replyMarker: {
         title: "답장 상태 마커",
@@ -2104,7 +2179,7 @@ const ko: Translations = {
         preview: "무엇이 쓰여질지 보세요",
       },
       hooksOutdated: "설치된 후크는 이전 버전에서 가져온 것이므로 대기 상태와 같은 새로운 기능은 작동하지 않습니다. 설치/복구를 클릭한 다음 Codex와 Claude Code를 다시 시작하세요.",
-      hooksMissing: "아직 후크가 설치되지 않았습니다. 설치/복구를 클릭한 다음 Codex와 Claude Code를 다시 시작하면 상태 표시등과 세션 제목이 작동합니다.",
+      hooksMissing: "아직 후크가 설치되지 않았습니다. 설치/복구를 클릭한 다음 Codex와 Claude Code를 다시 시작하면 후크 기반 상태 표시등 기능이 작동합니다. 세션 제목에는 후크가 필요하지 않습니다.",
     },
     clipboard: {
       title: "저장된 내용",
@@ -2135,10 +2210,6 @@ const ko: Translations = {
       islandBackground: "섬 배경",
       pageText: "페이지 텍스트 열기",
       pageTextAuto: "배경 따르기",
-      copyHex: "색상 코드 복사",
-      copiedHex: "복사됨",
-      eyedropper: "화면에서 색상 추출",
-      resetDefault: "기본값",
       restore: "이전 색상 복원",
       presets: "사전 설정",
       savePreset: "현재 색상을 사전 설정으로 저장",

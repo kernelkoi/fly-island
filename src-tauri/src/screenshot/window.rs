@@ -38,7 +38,6 @@ fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
     // 注意：URL 里只能有 window=screenshot 这一个查询参数。
     // 额外参数会让资产解析丢掉查询串，页面就会退化成小岛、收不到快捷键事件。
     let window = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html?window=screenshot".into()))
-        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
         .decorations(false)
         // 不透明：整屏画面由页面自己画，透明窗口会让 WebView2 不合成、不接收点击。
         .transparent(false)
@@ -77,21 +76,41 @@ pub(crate) fn prewarm(app: &AppHandle) {
 
 /// 打开覆盖层。截图进行中或正在关闭时再按直接忽略，不排队。
 pub(crate) fn show_overlay(app: &AppHandle) -> Result<(), String> {
-    open(app, None)
+    open(app, None, false)
 }
 
-pub(super) fn show_from_hotkey(app: &AppHandle, anchor: windows::Win32::Foundation::HWND) -> Result<(), String> {
-    open(app, Some(anchor))
+pub(super) fn show_from_hotkey(app: &AppHandle, anchor: windows::Win32::Foundation::HWND, recording: bool) -> Result<(), String> {
+    open(app, Some(anchor), recording)
 }
 
-fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>) -> Result<(), String> {
+pub(super) fn show_recording(app: &AppHandle) -> Result<(), String> {
+    open(app, None, true)
+}
+
+pub(super) fn return_recording_focus(window: &WebviewWindow) {
+    if let Ok(hwnd) = window.hwnd() {
+        activation::return_foreground(hwnd.0 as isize, PREVIOUS_FOREGROUND.load(Ordering::Acquire));
+    }
+}
+
+pub(super) fn restore_recording_selection(window: &WebviewWindow, [x, y, w, h]: [i64; 4]) -> Result<(), String> {
+    let position = tauri::PhysicalPosition::new(x as i32, y as i32);
+    let size = tauri::PhysicalSize::new(w as u32, h as u32);
+    window.set_position(position).map_err(|error| error.to_string())?;
+    window.set_size(size).map_err(|error| error.to_string())?;
+    window.set_fullscreen(true).map_err(|error| error.to_string())?;
+    window.show().map_err(|error| error.to_string())?;
+    window.set_focus().map_err(|error| error.to_string())
+}
+
+fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>, recording: bool) -> Result<(), String> {
     super::runtime::require_enabled()?;
     let Some(id) = SESSION.open() else { return Ok(()) };
     let previous = activation::foreground_id();
     let frozen = crate::win32::window::cursor_monitor_rect()
         .ok_or_else(|| "找不到可用的显示器".to_string())
         .and_then(|monitor| super::frame::freeze(id, (monitor.left, monitor.top, monitor.right, monitor.bottom)));
-    let payload = match frozen {
+    let mut payload = match frozen {
         Ok(payload) => payload,
         Err(error) => {
             if SESSION.begin_close(id) { SESSION.finish_close(id); }
@@ -102,6 +121,7 @@ fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>) -> Re
         super::frame::discard(id);
         return Ok(());
     }
+    payload.recording = recording;
     PREVIOUS_FOREGROUND.store(previous, Ordering::Release);
     // Retain the foreground grant while the UI thread positions and paints the WebView.
     if let Some(anchor) = anchor { super::hotkey::prepare_activation(anchor, id); }
@@ -168,6 +188,12 @@ fn abort(app: &AppHandle, id: u64) {
 }
 
 fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Result<(), String> {
+    if super::recording::panel::forget(id) {
+        if let Some(hwnd) = overlay.and_then(|window| window.hwnd().ok()) {
+            let _ = crate::win32::recording::set_capture_exclusion(hwnd, false);
+        }
+    }
+    super::recording::export::discard(app, id);
     super::frame::clear();
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::hotkey::set_escape(false);
@@ -193,11 +219,18 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
     Ok(())
 }
 
-fn restore_main(app: &AppHandle) {
-    if RESTORE_MAIN.swap(false, Ordering::AcqRel) {
-        if let Ok(main) = crate::island::main_window(app) {
-            let _ = crate::island::reveal_window(&main);
+pub(super) fn hide_main_for_overlay(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        if main.is_visible().unwrap_or(false) {
+            RESTORE_MAIN.store(true, Ordering::Release);
+            let _ = main.hide();
         }
+    }
+}
+
+pub(super) fn restore_main(app: &AppHandle) {
+    if RESTORE_MAIN.swap(false, Ordering::AcqRel) {
+        if let Some(main) = app.get_webview_window("main") { let _ = main.show(); }
     }
 }
 
@@ -219,16 +252,20 @@ pub(crate) async fn screenshot_frame(id: u64) -> Result<tauri::ipc::Response, St
         .map(tauri::ipc::Response::new)
 }
 
-pub(crate) fn destroyed() {
+pub(crate) fn destroyed(app: &AppHandle) {
+    super::recording::stop_active();
     READY.store(false, Ordering::Release);
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::frame::clear();
     super::hotkey::set_escape(false);
-    if let Some(id) = SESSION.active_id() {
+    let id = SESSION.active_id();
+    SESSION.invalidate();
+    if let Some(id) = id {
+        super::recording::export::discard(app, id);
+        super::recording::panel::forget(id);
         super::scroll_capture::cancel(id);
         super::hotkey::release_activation(id);
     }
-    SESSION.invalidate();
 }
 
 pub(crate) async fn shutdown(app: &AppHandle) -> Result<(), String> {
@@ -238,7 +275,7 @@ pub(crate) async fn shutdown(app: &AppHandle) -> Result<(), String> {
         if let Some(id) = SESSION.active_id() {
             let _ = hide_overlay(&handle, handle.get_webview_window(WINDOW_LABEL).as_ref(), id);
         }
-        destroyed();
+        destroyed(&handle);
         restore_main(&handle);
         let mut errors = Vec::new();
         for (label, window) in handle.webview_windows() {
@@ -306,9 +343,7 @@ pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), Strin
             let result = (|| {
             let hwnd = overlay.hwnd().map_err(|error| error.to_string())?;
             if attempt == 0 {
-                if let Some(main) = overlay.app_handle().get_webview_window("main") {
-                    if main.is_visible().unwrap_or(false) { RESTORE_MAIN.store(true, Ordering::Release); let _ = main.hide(); }
-                }
+                hide_main_for_overlay(overlay.app_handle());
                 overlay.show().map_err(|error| error.to_string())?;
                 if activation::is_cloaked(hwnd) { activation::reveal(hwnd)?; }
                 let _ = overlay.set_always_on_top(true);

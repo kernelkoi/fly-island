@@ -2,7 +2,10 @@
 //! source has one, turned into the LRC text the island shows. Credit lines ("作词：…") and a
 //! leading "Artist - Title" line are dropped, as they are not sung.
 
-use std::time::Duration;
+use std::{
+    sync::{Mutex, OnceLock, PoisonError},
+    time::Duration,
+};
 
 use super::matching::{clean_title, fold};
 use crate::system::updater::get_updater_proxy;
@@ -34,14 +37,16 @@ const CREDIT_WORDS: &[&str] = &[
 /// Separators players and lyric providers use between a song title and artist.
 const META_SEPARATORS: &[&str] = &[" - ", " — ", " – ", " · ", " / "];
 
+fn has_credit_prefix(text: &str) -> bool {
+    fold(text).split_once([':', '：']).is_some_and(|(head, _)| CREDIT_WORDS.contains(&head.trim()))
+}
+
 /// Whether a line credits someone rather than being sung.
 pub(super) fn is_credit(text: &str, title: &str) -> bool {
-    let text = fold(text);
-    if let Some((head, _)) = text.split_once([':', '：']) {
-        if CREDIT_WORDS.contains(&head.trim()) {
-            return true;
-        }
+    if has_credit_prefix(text) {
+        return true;
     }
+    let text = fold(text);
     // "张小九 - 余香" or "Yesterday (Remaster) - The Beatles (披头士)", which some sources put
     // first: one side is the title. The artist is not compared, as sources add to it.
     let title = clean_title(title);
@@ -70,6 +75,22 @@ fn matches_track_part(part: &str, clean_track_title: &str, folded_artist: &str) 
         return true;
     }
     false
+}
+
+// At display time we know the artist as well as the title. A sung line ending in " - Title"
+// must not be mistaken for a heading; both sides of a heading are track metadata.
+fn is_metadata_heading(text: &str, title: &str, artist: &str) -> bool {
+    let title = clean_title(title);
+    let artist = fold(artist);
+    if title.is_empty() || artist.is_empty() {
+        return false;
+    }
+    META_SEPARATORS.iter().copied().chain(["-"]).any(|sep| {
+        text.split_once(sep).is_some_and(|(left, right)| {
+            (clean_title(left) == title && matches_track_part(right, "", &artist))
+                || (clean_title(right) == title && matches_track_part(left, "", &artist))
+        })
+    })
 }
 
 /// Strips a trailing " - Artist", " - Title", " - Artist - Title", or " · Artist" suffix appended
@@ -136,11 +157,18 @@ pub(super) fn clean_lrc(lrc: &str, title: &str, artist: &str) -> String {
             continue;
         }
         let body = rest.trim();
-        if !body.is_empty() && is_credit(&plain_text(body), title) {
+        let plain = plain_text(body);
+        if has_credit_prefix(&plain) || is_metadata_heading(&plain, title, artist) {
             continue;
         }
         if body.is_empty() {
             kept.push(trimmed[..prefix_end].to_string());
+            continue;
+        }
+        // Enhanced LRC is cleaned after parsing in the UI. Removing its suffix here could
+        // remove the terminal word-time tag and shorten the last real sung word.
+        if plain != body {
+            kept.push(trimmed.to_string());
             continue;
         }
         let cleaned = strip_appended_metadata(body, title, artist);
@@ -220,16 +248,33 @@ pub(super) fn lrc_lines(lrc: &str) -> Vec<(u64, String)> {
         .collect()
 }
 
+struct CachedClient {
+    proxy: Option<String>,
+    client: reqwest::Client,
+}
+
+static BROWSER_CLIENT: OnceLock<Mutex<Option<CachedClient>>> = OnceLock::new();
+
 /// An HTTP client that looks like a browser, as the Chinese music sites expect, through the
-/// updater's proxy.
+/// updater's proxy. Reused across requests while the proxy is unchanged so TCP/TLS connections stay pooled.
 pub(super) fn browser_client() -> Result<reqwest::Client, String> {
+    let proxy = get_updater_proxy();
+    let cache = BROWSER_CLIENT.get_or_init(|| Mutex::new(None));
+    let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(cached) = guard.as_ref() {
+        if cached.proxy == proxy {
+            return Ok(cached.client.clone());
+        }
+    }
     let mut builder = reqwest::Client::builder()
         .timeout(Duration::from_secs(8))
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36");
-    if let Some(proxy) = get_updater_proxy() {
-        builder = builder.proxy(reqwest::Proxy::all(&proxy).map_err(|error| format!("Invalid proxy {proxy}: {error}"))?);
+    if let Some(proxy_url) = proxy.as_deref() {
+        builder = builder.proxy(reqwest::Proxy::all(proxy_url).map_err(|error| format!("Invalid proxy {proxy_url}: {error}"))?);
     }
-    builder.build().map_err(|error| format!("Could not create the HTTP client: {error}"))
+    let client = builder.build().map_err(|error| format!("Could not create the HTTP client: {error}"))?;
+    *guard = Some(CachedClient { proxy, client: client.clone() });
+    Ok(client)
 }
 
 #[cfg(test)]
@@ -255,6 +300,13 @@ mod tests {
             clean_lrc("[offset:+100]\n[00:00.00]张小九 - 余香\n[00:10.00]划一根火柴 - 张小九 - 余香\n", "余香", "张小九"),
             "[offset:+100]\n[00:10.00]划一根火柴\n"
         );
+    }
+
+    #[test]
+    fn display_cleanup_preserves_sung_lines_breaks_offsets_and_word_times() {
+        let lrc = "[offset:+150]\n[00:01.00]微光 · 林歌\n[00:05.00][01:05.00]夜雨轻轻落下 - 林歌 - 微光\n[00:09.00]街灯映出归路 - 微光\n[00:13.00]穿过海 - 等天亮\n[00:17.00]\n[00:21.00]<00:21.00>等天亮 - 林歌<00:23.00>\n";
+        assert_eq!(clean_lrc(lrc, "微光", "林歌"),
+            "[offset:+150]\n[00:05.00][01:05.00]夜雨轻轻落下\n[00:09.00]街灯映出归路\n[00:13.00]穿过海 - 等天亮\n[00:17.00]\n[00:21.00]<00:21.00>等天亮 - 林歌<00:23.00>\n");
     }
 
     #[test]

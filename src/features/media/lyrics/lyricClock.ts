@@ -8,11 +8,10 @@ export function lyricClockAt(
   mediaState: Parameters<typeof playbackPosition>[0],
   now: number,
   offsetMs: number,
-  leadMs = LYRIC_LEAD_MS,
 ) {
   const playing = mediaState.playbackStatus === "playing";
   const position = playbackPosition(mediaState, now) - offsetMs;
-  const linePosition = position + leadMs;
+  const linePosition = position + LYRIC_LEAD_MS;
   return {
     index: lines ? lineIndexAt(lines, linePosition) : -1,
     position,

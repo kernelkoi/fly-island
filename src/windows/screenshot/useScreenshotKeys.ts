@@ -17,6 +17,7 @@ type Options = {
   actions: ScreenshotSettings["actions"];
   escapeScroll: () => boolean;
   scrolling: boolean;
+  recordingPrepared?: boolean;
   saving: boolean;
   closeSave: () => void;
   probe: React.RefObject<ColorProbe>;
@@ -46,7 +47,12 @@ export function useScreenshotKeys(options: Options) {
       const id = sessionId.current;
       if (id === null) return;
       const target = event.target;
-      if (event.key === "Escape") { event.preventDefault(); if (!event.repeat) escape(); return; }
+      if (event.key === "Escape") {
+        if (document.fullscreenElement) return;
+        event.preventDefault();
+        if (!event.repeat) escape();
+        return;
+      }
       if (saving || scrolling) return;
       const pressed = buildShortcutFromEvent(event);
       if (target instanceof HTMLElement && target.closest(TEXT_TARGET)) {
@@ -85,6 +91,7 @@ export function useScreenshotKeys(options: Options) {
         });
         return;
       }
+      if (latest.current.recordingPrepared) return;
       const action = CAPTURE_ACTIONS.find((name) => actions[name] === pressed);
       if (action && !editor.editing) {
         event.preventDefault();

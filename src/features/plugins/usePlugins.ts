@@ -1,24 +1,24 @@
 import { useSyncExternalStore } from "react";
-import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { getPlugins, onPluginsChanged, type PluginsSnapshot } from "./api";
 import { PLUGIN_RUNTIME_ENABLED } from "../releaseFlags.ts";
 
 const EMPTY: PluginsSnapshot = { registry: { developerMode: false, indexUrl: "", installed: {} }, live: {} };
 let current = EMPTY;
+let loaded = !PLUGIN_RUNTIME_ENABLED;
 const listeners = new Set<() => void>();
 let reading: Promise<void> | undefined;
 let dirty = false;
 let generation = 0;
 let unlisten: (() => void) | undefined;
-let stopVisibilityRefresh: (() => void) | undefined;
 
 async function readPending() {
   while (dirty) {
     dirty = false;
     try {
       const next = await getPlugins();
-      if (next?.registry?.installed && next.live && JSON.stringify(next) !== JSON.stringify(current)) {
+      if (next?.registry?.installed && next.live && (!loaded || JSON.stringify(next) !== JSON.stringify(current))) {
         current = next;
+        loaded = true;
         listeners.forEach((listener) => listener());
       }
     } catch { /* The web demo has no native plugin host. */ }
@@ -39,7 +39,6 @@ function subscribe(listener: () => void) {
   if (!PLUGIN_RUNTIME_ENABLED) return () => {};
   listeners.add(listener);
   if (listeners.size === 1) {
-    stopVisibilityRefresh = refreshWhenVisible(refreshPlugins);
     const subscribed = ++generation;
     void onPluginsChanged(() => { void refreshPlugins(); }).then((stop) => {
       if (subscribed !== generation) { stop(); return; }
@@ -53,11 +52,13 @@ function subscribe(listener: () => void) {
       generation += 1;
       unlisten?.();
       unlisten = undefined;
-      stopVisibilityRefresh?.();
-      stopVisibilityRefresh = undefined;
     }
   };
 }
 
 const getSnapshot = () => current;
-export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot); }
+const getLoaded = () => loaded;
+// Settings search renders the current snapshot without subscriptions or native calls.
+export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot, getSnapshot); }
+/** An initial empty registry is not proof that persisted plugin pages were uninstalled. */
+export function usePluginsReady() { return useSyncExternalStore(subscribe, getLoaded, getLoaded); }

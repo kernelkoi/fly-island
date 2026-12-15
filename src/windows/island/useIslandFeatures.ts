@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import type { IslandSettings } from "../../features/appearance/types";
 import type { MessageView } from "../../features/messages/Messages";
 import type { MailController } from "../../features/messages/mail/MailPanel";
 import { useOfficeSources } from "../../features/messages/office-im/useOfficeIm";
 import { getCaptureConfig, listenCaptureChanged } from "../../features/notification-capture/api";
 import { useNativePlugins, usePlugins } from "../../features/plugins";
+import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
-import { islandPageFor, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures } from "./features";
+import { TRANSLATIONS } from "../../i18n";
+import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
 import type { IslandPage } from "./types";
 import type { IslandModeReason } from "./diagnosticMode";
 
@@ -21,6 +22,7 @@ type IslandFeatureOptions = {
   page: IslandPage;
   /** The Battery plugin is installed and this computer has a battery. */
   hasBattery: boolean;
+  forecastEnabled: boolean;
   messageSource: MessageView;
   setPage: (page: IslandPage) => void;
   setMessageSource: (source: MessageView) => void;
@@ -42,6 +44,7 @@ export function useIslandFeatures({
   qqMail,
   page,
   hasBattery,
+  forecastEnabled,
   messageSource,
   setPage,
   setMessageSource,
@@ -49,6 +52,9 @@ export function useIslandFeatures({
 }: IslandFeatureOptions) {
   const plugins = usePlugins();
   const nativePlugins = useNativePlugins();
+  const externalEnabled = nativePlugins["externalStorage"] === true;
+  useExternalStorageWatcher(externalEnabled);
+  const external = useExternalStorage();
   const office = useOfficeSources();
   const [captureEnabled, setCaptureEnabled] = useState(false);
   useEffect(() => {
@@ -60,13 +66,44 @@ export function useIslandFeatures({
       if (cancelled) unlisten();
       else off = unlisten;
     }).catch(() => {});
-    const stopVisibilityRefresh = refreshWhenVisible(load);
-    return () => { cancelled = true; off?.(); stopVisibilityRefresh(); };
+    return () => { cancelled = true; off?.(); };
   }, []);
   const hasPluginMessages = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("notifications"));
+  const nativePluginPages = useMemo<PluginPageInfo[]>(() => {
+    if (!externalEnabled) return [];
+    const asking = hasPending(external);
+    const home = !asking && !external.browsingId && external.devices.length > 0;
+    return [{
+      page: pluginPageId("externalStorage"),
+      id: "externalStorage",
+      // Straight from the shared translations, so the tab title cannot drift from
+      // the page it opens (it used to be a second, hand-maintained pair of strings).
+      name: {
+        "zh-CN": TRANSLATIONS["zh-CN"].externalStorage.title,
+        en: TRANSLATIONS.en.externalStorage.title,
+        es: TRANSLATIONS.es.externalStorage.title,
+        ja: TRANSLATIONS.ja.externalStorage.title,
+        ko: TRANSLATIONS.ko.externalStorage.title,
+      },
+      icon: "puzzle",
+      rows: external.browsingId
+        ? Math.min(external.preferences.maxRows, external.entries.length)
+        : asking ? 3 : external.devices.length,
+      actions: external.browsingId ? 2 : 0,
+      note: asking,
+      snooze: external.snoozeOpen,
+      home,
+      icons: external.browsingId ? external.preferences.view === "icons" : false,
+      attention: asking,
+      islandAlert: false,
+    }];
+  }, [external, externalEnabled]);
   const pluginPages = useMemo(
-    () => (PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),
-    [plugins],
+    () => [
+      ...(PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),
+      ...nativePluginPages,
+    ],
+    [plugins, nativePluginPages],
   );
   const features = useMemo<IslandFeatures>(() => ({
     history: captureEnabled,
@@ -87,12 +124,13 @@ export function useIslandFeatures({
     pluginPages,
     battery: hasBattery,
     offWorkCountdown: nativePlugins.offWorkCountdown,
-  }), [clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, captureEnabled]);
+    forecast: forecastEnabled,
+  }), [clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, forecastEnabled, captureEnabled]);
 
   useEffect(() => {
     const next = islandPageFor(page, features, settings.clipboardDetached);
     if (next && next !== page) setPage(next);
-    else if (!next && page === "battery") setPage("settings");
+    else if (!next && (page === "battery" || page === "forecast")) setPage("settings");
   }, [features, page, setPage, settings.clipboardDetached]);
 
   useEffect(() => {

@@ -207,10 +207,7 @@ async fn check_with_endpoints(
 
 async fn check_update(app: &tauri::AppHandle, channel: &str, proxy: Option<String>, allow_downgrade: Option<bool>) -> Result<Option<UpdateInfo>, String> {
     let endpoints = channel_endpoints(&configured_endpoints(app)?, channel)?;
-    let groups: Vec<Vec<String>> = endpoint_groups(&endpoints)
-        .into_iter()
-        .map(|group| group.iter().flat_map(|url| github_sources::mirrored(url)).collect())
-        .collect();
+    let groups = endpoint_groups(&endpoints);
     let mut last_error = String::from("No update endpoints configured");
     let mut found = None;
     let mut succeeded = false;
@@ -341,17 +338,14 @@ mod tests {
     fn packages_try_the_manifest_address_first_then_each_mirror() {
         let url = Url::parse("https://github.com/o/r/releases/download/v1/app-setup.exe").expect("url");
         let candidates: Vec<String> = package_urls(&url).iter().map(ToString::to_string).collect();
-        let expected: Vec<String> = std::iter::once(url.to_string())
-            .chain(github_sources::SITES.iter().map(|site| format!("{site}{url}")))
-            .collect();
-        assert_eq!(candidates, expected);
-    }
-
-    #[test]
-    fn an_undecided_race_reads_the_first_addresses_of_each_group_in_order() {
-        let group = |name: &str, count: usize| (0..count).map(|index| format!("{name}{index}")).collect::<Vec<_>>();
-        let groups = vec![group("beta", 9), group("stable", 2)];
-        assert_eq!(fallback_order(&groups), ["beta0", "beta1", "beta2", "stable0", "stable1"]);
+        assert_eq!(
+            candidates,
+            [
+                "https://github.com/o/r/releases/download/v1/app-setup.exe",
+                "https://ghfast.top/https://github.com/o/r/releases/download/v1/app-setup.exe",
+                "https://gh-proxy.com/https://github.com/o/r/releases/download/v1/app-setup.exe",
+            ]
+        );
     }
 
     #[test]

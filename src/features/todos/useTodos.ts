@@ -64,7 +64,7 @@ export function useTodos({
   const [dailyNote, setDailyNote] = useState(loadDailyNote);
   const [currentTodoDate, setCurrentTodoDate] =
     useState<string>(loadCurrentTodoDate);
-  const { archives, upsertArchive } = useTodoArchives();
+  const { archives, upsertArchive, updateArchiveNote } = useTodoArchives();
   const { scheduledTodos, scheduleTodo, deleteScheduledTodo, setTodoRepeat, updateScheduledTodo, advanceAfterDelete } =
     useScheduledTodos(currentTodoDate, todos);
   // Day the next added todo is for; null is the list's own day.
@@ -108,6 +108,11 @@ export function useTodos({
 
   const showDaily = useCallback(() => {
     setTodoPageMode("daily");
+    setDraftTodo("");
+  }, [setDraftTodo]);
+
+  const showNoteHistory = useCallback(() => {
+    setTodoPageMode("noteHistory");
     setDraftTodo("");
   }, [setDraftTodo]);
 
@@ -214,8 +219,10 @@ export function useTodos({
       onReorderTodo: list.moveTodoToIndex,
       onSaveToday: saveTodayTodos,
       onShowDaily: showDaily,
+      onShowNoteHistory: showNoteHistory,
       onShowToday: showToday,
       onDailyNoteChange: setDailyNote,
+      onUpdateArchivedNote: updateArchiveNote,
     },
   };
 }

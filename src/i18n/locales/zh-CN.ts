@@ -1,4 +1,5 @@
 import { zhCN as deviceBattery } from "../sections/deviceBattery.ts";
+import * as externalStorage from "../sections/externalStorage.ts";
 import type { Translations } from "../types";
 import * as common from "../sections/common.ts";
 import * as messages from "../sections/messages.ts";
@@ -17,6 +18,7 @@ import * as clipboard from "../sections/clipboard.ts";
 import * as fileShelf from "../sections/fileShelf.ts";
 import * as eyeCare from "../sections/eyeCare.ts";
 import * as offWorkCountdown from "../sections/offWorkCountdown.ts";
+import * as forecast from "../sections/forecast.ts";
 import * as pluginPanel from "../sections/pluginPanel.ts";
 import * as screenshot from "../sections/screenshot.ts";
 import * as settings from "../sections/settings/index.ts";
@@ -55,6 +57,8 @@ const zhCN: Translations = {
   pluginPanel: pluginPanel.zhCN,
   eyeCare: eyeCare.zhCN,
   deviceBattery,
+  forecast: forecast.zhCN,
+  externalStorage: externalStorage.zhCN,
   offWorkCountdown: offWorkCountdown.zhCN,
 
   screenshot: screenshot.zhCN,

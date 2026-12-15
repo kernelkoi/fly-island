@@ -1,0 +1,154 @@
+{
+  "id": "doubao-sessions",
+  "name": {
+    "zh-CN": "豆包会话",
+    "en": "Doubao Sessions"
+  },
+  "description": {
+    "zh-CN": "读取豆包桌面端正在使用的会话。点击会话可打开豆包窗口。",
+    "en": "Reads the conversation open in the Doubao desktop app. Click a conversation to open Doubao."
+  },
+  "version": "1.3.0",
+  "apiVersion": 1,
+  "runtime": {
+    "command": "doubao-sessions.exe"
+  },
+  "permissions": [
+    "sessions",
+    "desktop-windows",
+    "notifications"
+  ],
+  "contributes": [
+    "sessions",
+    "notifications"
+  ],
+  "settings": [
+    {
+      "key": "enabled",
+      "label": {
+        "zh-CN": "在岛上显示",
+        "en": "Show on the island"
+      },
+      "description": {
+        "zh-CN": "读豆包正在用的会话，显示成一张卡片；豆包等你点「允许 / 拒绝」时亮红灯。",
+        "en": "Show the conversation Doubao is using as a card, and turn red while Doubao waits for you to allow or deny."
+      },
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "notify",
+      "label": {
+        "zh-CN": "写完提醒",
+        "en": "Finish notice"
+      },
+      "description": {
+        "zh-CN": "这一轮写完时提醒一次，并带上用了多久。",
+        "en": "Tell me when a round finishes, with how long it took."
+      },
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "interval",
+      "label": {
+        "zh-CN": "刷新间隔",
+        "en": "Refresh interval"
+      },
+      "description": {
+        "zh-CN": "切换会话或新开对话后，卡片出现的延迟。",
+        "en": "How soon the card appears after you switch or start a conversation."
+      },
+      "type": "select",
+      "default": "5",
+      "options": [
+        {
+          "value": "3",
+          "label": {
+            "zh-CN": "3 秒",
+            "en": "3 seconds"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "zh-CN": "5 秒",
+            "en": "5 seconds"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "zh-CN": "10 秒",
+            "en": "10 seconds"
+          }
+        }
+      ]
+    },
+    {
+      "key": "keep",
+      "label": {
+        "zh-CN": "关闭豆包后卡片保留",
+        "en": "Keep the card after Doubao closes"
+      },
+      "description": {
+        "zh-CN": "豆包关掉后会话卡片还留多久，这段时间里点卡片会把豆包重新拉起来。",
+        "en": "How long the card stays after Doubao closes. Clicking it during this window reopens Doubao."
+      },
+      "type": "select",
+      "default": "5",
+      "options": [
+        {
+          "value": "0",
+          "label": {
+            "zh-CN": "立即消失",
+            "en": "Disappear at once"
+          }
+        },
+        {
+          "value": "1",
+          "label": {
+            "zh-CN": "1 分钟",
+            "en": "1 minute"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "zh-CN": "2 分钟",
+            "en": "2 minutes"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "zh-CN": "5 分钟",
+            "en": "5 minutes"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "zh-CN": "15 分钟",
+            "en": "15 minutes"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "zh-CN": "1 小时",
+            "en": "1 hour"
+          }
+        },
+        {
+          "value": "120",
+          "label": {
+            "zh-CN": "2 小时",
+            "en": "2 hours"
+          }
+        }
+      ]
+    }
+  ],
+  "actions": []
+}

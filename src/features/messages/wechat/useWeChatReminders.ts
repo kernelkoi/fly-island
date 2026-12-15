@@ -1,8 +1,7 @@
 import { useTranslation } from "../../../i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { refreshWhenVisible } from "../../../lib/refreshWhenVisible";
 import { isTauri } from "@tauri-apps/api/core";
-import type { MessagePreview } from "../messagePreview";
+import type { MessageArrivalListener, MessagePreview } from "../messagePreview";
 import {
   clearWeChatReminders, dismissWeChatConversation, getWeChatReminderState, launchWeChat, launchWeChatConversation, listenWeChatReminderChanged,
   setWeChatMessagePreviewEnabled, setWeChatMinimizedTaskbarHidden, setWeChatRemindersEnabled, type ReminderSnapshot,
@@ -20,7 +19,7 @@ const EMPTY_SNAPSHOT: ReminderSnapshot = {
   previewEnabled: false, previewStatus: "off", hideMinimizedTaskbar: false, messages: [],
 };
 
-export function useWeChatReminders(canPreview: boolean, { restore = true, previewSeconds = 5 } = {}) {
+export function useWeChatReminders(canPreview: boolean, { restore = true, previewSeconds = 5 } = {}, onArrival?: MessageArrivalListener) {
   const t = useTranslation();
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [busy, setBusy] = useState(isTauri);
@@ -30,6 +29,7 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
   const canPreviewRef = useRef(canPreview);
   const revisionRef = useRef(-1);
   const attentionRef = useRef<number | null>(null);
+  const receivedAtRef = useRef(0);
   const actionPending = useRef(false);
 
   useLayoutEffect(() => { previewSecondsRef.current = previewSeconds; }, [previewSeconds]);
@@ -56,19 +56,24 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
         const newlyPending = payload.snapshot.pending
           && payload.snapshot.lastAttentionAt !== attentionRef.current;
         if (cancelled || !acceptSnapshot(payload.snapshot)) return;
-        if (!payload.snapshot.enabled || !payload.snapshot.pending
-          || payload.snapshot.status !== "listening" || !payload.windowVisible || !canPreviewRef.current) {
+        const eligible = payload.snapshot.enabled && payload.snapshot.pending
+          && payload.snapshot.status === "listening" && payload.windowVisible;
+        const previewAllowed = canPreviewRef.current;
+        if (!eligible || !previewAllowed) {
           setPreviewWindow(null);
-        } else if (newlyPending) {
+        }
+        if (eligible && newlyPending && (previewAllowed || onArrival)) {
           const revision = payload.snapshot.revision;
           const item = payload.snapshot.messages[0];
           void isCaptureBlocked("WeChat", item?.contact ?? "", item?.body ?? "").then((blocked) => {
-            if (cancelled || !canPreviewRef.current || revisionRef.current !== revision) return;
+            if (cancelled || revisionRef.current !== revision) return;
             if (blocked) { setPreviewWindow(null); return; }
-            setPreviewWindow((previous) => {
-              const receivedAt = Math.max(Date.now(), (previous?.receivedAt ?? 0) + 1);
-              return { receivedAt, expiresAt: receivedAt + previewSecondsRef.current * 1_000 };
-            });
+            const receivedAt = Math.max(Date.now(), receivedAtRef.current + 1);
+            receivedAtRef.current = receivedAt;
+            onArrival?.(receivedAt);
+            if (previewAllowed && canPreviewRef.current) {
+              setPreviewWindow({ receivedAt, expiresAt: receivedAt + previewSecondsRef.current * 1_000 });
+            }
           });
         }
       });
@@ -82,13 +87,8 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
     }).finally(() => {
       if (!cancelled) setBusy(false);
     });
-    const stopVisibilityRefresh = refreshWhenVisible(() => {
-      void getWeChatReminderState().then((next) => {
-        if (!cancelled) acceptSnapshot(next);
-      }).catch((error: unknown) => { if (!cancelled) setActionError(String(error)); });
-    });
-    return () => { cancelled = true; unlisten?.(); stopVisibilityRefresh(); };
-  }, [acceptSnapshot, restore]);
+    return () => { cancelled = true; unlisten?.(); };
+  }, [acceptSnapshot, restore, onArrival]);
 
   useEffect(() => {
     if (previewWindow === null) return;

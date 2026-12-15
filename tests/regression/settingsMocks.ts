@@ -44,13 +44,11 @@ mockIPC((command, payload) => {
     case "search_weather_cities": return [{ name: "北京 · 中国", latitude: 39.9, longitude: 116.4 }];
     case "locate_weather": return { location: { name: "深圳市 · 广东省", latitude: 22.54, longitude: 114.06 }, source: "windows" };
     case "get_current_weather": return { temperature: 23, code: 2, observedAt: Date.now(), fetchedAt: Date.now() };
-    case "get_notification_capture_config": return { enabled: false, captureSound: "", apps: [] };
+    case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
     case "get_captured_notifications":
     case "get_notification_history": return [];
     case "list_notification_app_entries": return [
       { appId: "example.mail", name: "Example Mail" },
-      { appId: "example.legacy", name: "  " },
-      { appId: "", name: "" },
       { appId: "example.long", name: "Microsoft.Windows.NotificationCapture.Example.".repeat(5) },
       ...Array.from({ length: 12 }, (_, i) => ({ appId: `example.${i}`, name: `App ${i + 1}` })),
     ];
@@ -90,6 +88,8 @@ mockIPC((command, payload) => {
       clipboardSettings = { ...clipboardSettings, ...(args.settings as object | undefined) };
       return { settings: clipboardSettings, items: [] };
     case "get_agent_status": return { codex: { phase: "idle", updatedAt: 0 }, claudeCode: { phase: "idle", updatedAt: 0 }, updatedAt: 0, statusPath: "C:\\Users\\demo\\AppData\\Roaming\\com.flyisland.app\\agent-status.json" };
+    case "list_agent_sessions":
+    case "get_relay_accounts": return [];
     case "get_zcode_api_key_settings": return zcodeApiKeySettings;
     case "save_zcode_api_key_settings":
       zcodeApiKeySettings = {
@@ -128,8 +128,6 @@ mockIPC((command, payload) => {
       return args.shortcut;
     case "updater_configured": return true;
     case "get_updater_proxy": return null;
-    case "github_mirror_sites": return ["https://gh-proxy.com", "https://wget.la"];
-    case "github_mirror_probe": return [{ site: "https://gh-proxy.com", ms: 420 }, { site: "https://wget.la", ms: -1 }];
     case "plugin:app|version": return "0.0.0-test";
     case "get_agent_hooks_state": return { codex: "notInstalled", claudeCode: "notInstalled", scriptsOutdated: false };
     case "list_sound_packs": return [{ id: "chimes-1", name: "Chimes", author: "Ann", license: "CC0-1.0", sounds: { complete: "complete.wav", error: "error.wav" } }];
