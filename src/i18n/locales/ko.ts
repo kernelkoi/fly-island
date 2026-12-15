@@ -2105,6 +2105,9 @@ const ko: Translations = {
         cancel: "취소",
         show: "API 키 표시",
         hide: "API 키 숨기기",
+        remove: "키 삭제",
+        confirmRemove: "저장된 키를 삭제하시겠습니까? 다시 입력해야 합니다: ",
+        confirm: "삭제 확인",
         status: {
           loading: "설정 로드 중…",
           checking: "할당량 확인 중…",

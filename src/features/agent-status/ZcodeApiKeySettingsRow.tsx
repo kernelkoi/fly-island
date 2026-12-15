@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { SettingsDialog } from "../../components/settings/SettingsDialog";
 import { SettingsInput } from "../../components/settings/SettingsInput";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
@@ -23,6 +23,7 @@ export function ZcodeApiKeySettingsRow({ polling }: { polling: boolean }) {
   const [feedback, setFeedback] = useState<ZcodeApiKeyFeedback | null>({ kind: "loading" });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [reload, setReload] = useState(0);
   const saveRevision = useRef(0);
   const saving = useRef(false);
@@ -91,6 +92,43 @@ export function ZcodeApiKeySettingsRow({ polling }: { polling: boolean }) {
   const disabled = busy || config === null;
   const close = () => setDraft(null);
 
+  const removeKey = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    saveRevision.current += 1;
+    setBusy(true);
+    setConfirmDelete(false);
+    setFeedback({ kind: "checking" });
+    try {
+      const next = await clearZcodeApiKey();
+      setConfig(next);
+      const removedDraft = { ...EMPTY_DRAFT };
+      setDraft((current) => current === draft ? removedDraft : current);
+      const result = await checkZcodeQuota(next.hasKey);
+      setFeedback(result.feedback);
+      void notifyZcodeUsageChanged(result.usage).catch((error) => console.error("Failed to refresh the Z Code quota ring", error));
+      if (!result.feedback || !next.hasKey) setDraft((current) => current === removedDraft ? null : current);
+    } catch (error) {
+      setFeedback(zcodeApiKeyError(error));
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+
+  const keyActions = <>
+    {config?.hasKey && !confirmDelete
+      ? <button type="button" className="zcode-api-key__remove" disabled={disabled} aria-label={text.remove} title={text.remove} onClick={() => setConfirmDelete(true)}><Trash2 size={14} aria-hidden="true" />{text.remove}</button>
+      : null}
+    {config?.hasKey && confirmDelete
+      ? <span className="zcode-api-key__confirm" role="alert">{text.confirmRemove}{" "}
+        <button type="button" className="zcode-api-key__confirm-yes" disabled={disabled} onClick={() => void removeKey()}>{text.confirm}</button>
+        <button type="button" className="zcode-api-key__confirm-no" disabled={disabled} onClick={() => setConfirmDelete(false)}>{text.cancel}</button>
+      </span>
+      : null}
+    <SettingsLinkButton onClick={open}>{text.settings}</SettingsLinkButton>
+  </>;
+
   return (
     <SettingsRow
       title={text.title}
@@ -98,7 +136,7 @@ export function ZcodeApiKeySettingsRow({ polling }: { polling: boolean }) {
         {summary}{summary && message && " · "}
         {message && <span className={isError ? "zcode-api-key__error" : undefined}>{message}</span>}
       </span>}
-      control={<SettingsLinkButton onClick={open}>{text.settings}</SettingsLinkButton>}
+      control={keyActions}
     >
       {draft && (
         <SettingsDialog title={text.title} onClose={close} actions={<>

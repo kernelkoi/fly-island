@@ -2104,7 +2104,10 @@ const ja: Translations = {
         clear: "クリアキー",
         cancel: "キャンセル",
         show: "APIキーを表示",
-        hide: "APIキーを隠す",
+        hide: "APIキーを非表示",
+        remove: "キーを削除",
+        confirmRemove: "保存済みのキーを削除しますか？再入力が必要です： ",
+        confirm: "削除して確認",
         status: {
           loading: "設定を読み込み中…",
           checking: "割り当てを確認しています…",

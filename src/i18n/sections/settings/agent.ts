@@ -36,6 +36,7 @@ export type SettingsAgentText = {
     platform: string; platformOptions: { bigmodel: string; zai: string }; platformNames: { bigmodel: string; zai: string };
     apiKey: string; apiKeyHint: string; placeholder: string; savedPlaceholder: (maskedKey: string) => string;
     save: string; clear: string; cancel: string; show: string; hide: string;
+    remove: string; confirmRemove: string; confirm: string;
     status: {
       loading: string; checking: string; noQuota: string; invalidKey: string; network: string; http: (status: string) => string;
       response: string; storage: string; invalidInput: string; desktopError: string;
@@ -140,6 +141,9 @@ export const zhCN: SettingsAgentText = {
     cancel: "取消",
     show: "显示 API Key",
     hide: "隐藏 API Key",
+    remove: "删除 Key",
+    confirmRemove: "确认删除已保存的 Key？恢复需重新填写：",
+    confirm: "确认删除",
     status: {
       loading: "正在读取设置…",
       checking: "正在检查额度…",
@@ -286,6 +290,9 @@ export const en: SettingsAgentText = {
     cancel: "Cancel",
     show: "Show API Key",
     hide: "Hide API Key",
+    remove: "Remove Key",
+    confirmRemove: "Remove the saved key? It has to be entered again: ",
+    confirm: "Remove and confirm",
     status: {
       loading: "Loading settings…",
       checking: "Checking quota…",
