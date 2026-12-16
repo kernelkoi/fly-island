@@ -58,7 +58,9 @@ export async function verifyCalendarEdit(
   check(!document.querySelector(".plugin-schedule-edit__popover [data-date], .plugin-schedule-edit__inline [data-date]"), "日历日程编辑不显示第二个月历");
   if (!editor()) return;
   check(editor()?.querySelector("input[type=time]")?.getAttribute("value") === "18:30", "编辑器读回原到期时刻");
-  check(!editor()?.querySelector(".plugin-schedule-edit__kind"), "未设置重复时不预选每天");
+  check(editor()?.querySelector('[data-repeat-kind="none"]')?.getAttribute("aria-checked") === "true"
+    && editor()?.querySelector('[data-repeat-kind="daily"]')?.getAttribute("aria-checked") === "false",
+    "未设置重复时默认落在「不重复」，不预选每天");
   const beforePick = ran.length;
   await pickDay(dayFromNow(1));
   check(ran.length === beforePick && document.querySelector(".todo-day-detail")?.getAttribute("data-date") === dayFromNow(0),
@@ -71,13 +73,13 @@ export async function verifyCalendarEdit(
   check(rowOf("今天要做的活").querySelector(".todo-day-row__error")?.textContent === "TickTick time update failed with status 500",
     "日历里改期失败在原行显示插件错误原文");
   check(editor() !== null, "失败后编辑区保持打开，便于重试");
-  await act(async () => editor()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__repeat-enable")!.click());
-  await act(async () => editor()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__kind")!.click());
+  await act(async () => editor()!.querySelector<HTMLButtonElement>('[data-repeat-kind="daily"]')!.click());
   await wait();
   const beforeCombined = ran.length;
   await act(async () => editor()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!.click());
   await wait();
-  check(ran.length === beforeCombined + 1 && ran[ran.length - 1]?.startsWith(`dida365/schedule.p1.today.${dayFromNow(1)}.18:30.0:RRULE:`),
+  check(ran.length === beforeCombined + 1
+    && ran[ran.length - 1] === `dida365/schedule.p1.today.${dayFromNow(1)}.18:30.0:RRULE:FREQ=DAILY`,
     "同时改日期与重复只发一个日程动作，并保留原时刻");
   check(editor() !== null && rowOf("今天要做的活").querySelector(".todo-day-row__error")?.textContent === "TickTick schedule update failed with status 401",
     "组合日程请求失败时保留原行、草稿和错误");
@@ -90,9 +92,13 @@ export async function verifyCalendarEdit(
   await act(async () => scheduleOf("学习清单的活")!.click());
   await wait();
   await pickDay(dayFromNow(2));
+  await act(async () => editor()!.querySelector<HTMLButtonElement>('[data-repeat-kind="daily"]')!.click());
+  await wait();
   const beforeLegacySave = ran.length;
-  await act(async () => editor()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__repeat-enable")!.click());
-  await act(async () => editor()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!.click());
+  const legacySave = editor()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!;
+  check(legacySave.disabled && editor()!.textContent?.includes(t.scheduleSplitUpdates),
+    "旧插件不支持组合改期时保存不可点并说明原因");
+  await act(async () => legacySave.click());
   await wait();
   check(ran.length === beforeLegacySave && editor(), "旧插件不支持组合改期时不执行部分写入");
   await closeEditor();
@@ -118,11 +124,15 @@ export async function verifyCalendarEdit(
   await pickDay(dayFromNow(2));
   check(editor()?.querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")?.disabled,
     "旧插件未提供时刻时，不允许改期隐式写成全天");
-  await act(async () => [...editor()!.querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__clear")]
-    .find((button) => button.textContent === clearDateText)!.click());
+  const clearLink = [...editor()!.querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__link")]
+    .find((button) => button.textContent === clearDateText)!;
+  await act(async () => clearLink.click());
   await wait();
-  check(ran.includes("dida365/due.inbox.quick.clear"), "明确清除日期时把 clear 动作交给插件");
-  check(!editor(), "清除成功后关闭编辑区");
+  check(!ran.includes("dida365/due.inbox.quick.clear") && editor(), "清除日期只改草稿，不立刻发动作");
+  await act(async () => editor()!.querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!.click());
+  await wait();
+  check(ran.includes("dida365/due.inbox.quick.clear"), "保存清除日期时把 clear 动作交给插件");
+  check(!editor(), "清除保存成功后关闭编辑区");
 
   // Back to today, so the page's later checks read the same day they started on.
   await act(async () => document.querySelector<HTMLButtonElement>(".todo-calendar__today")!.click());

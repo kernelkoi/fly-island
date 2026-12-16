@@ -41,8 +41,8 @@ try {
     check(rows.length === 9, "只有启用的、发布会话的插件出任务行（空会话且无状态的插件整块不显示）");
     check(titles().join("|") === "重复的活|逾期的活|今天要做的活|收件箱的活|学习清单的活|生活清单的活|刚完成的活|已完成的活|上次拉到的活",
       "未完成任务在上，已完成分组在列表底部，组内最近完成的在上");
-    check(rows[0].querySelector(".plugin-tasks__detail")?.textContent === `重复 · ${t.repeatsOverdue(1)}`,
-      "过去到期的重复任务显示逾期，而不是今天");
+    check(rows[0].querySelector(".plugin-tasks__detail")?.textContent === `重复 · ${t.repeatsOverdue(1)} · ${t.repeatSummaryDaily(1)}`,
+      "过去到期的重复任务显示逾期，而不是今天，并带规则摘要");
     check(rows[1].querySelector(".plugin-tasks__detail")?.textContent === `工作 · ${t.overdueDays(1)}`, "详情行显示清单和到期信息");
     check(!rows.some((row) => row.querySelector(".plugin-tasks__detail")?.textContent?.includes("进行中")), "任务行不显示 Agent 的状态词");
     check(rows[0].classList.contains("todo-item"), "任务行使用待办页的行样式");
@@ -233,8 +233,8 @@ try {
       "收集箱行用前端文案命名清单和到期");
     const loopRow = [...document.querySelectorAll(".plugin-tasks__row")]
       .find((row) => row.querySelector(".todo-title")?.textContent === "重复的活")!;
-    check(loopRow.querySelector(".plugin-tasks__detail")?.textContent === `重复 · ${t.repeatsOverdue(1)}`,
-      "重复任务的过去到期日显示逾期，而不是今天的重复文案");
+    check(loopRow.querySelector(".plugin-tasks__detail")?.textContent === `重复 · ${t.repeatsOverdue(1)} · ${t.repeatSummaryDaily(1)}`,
+      "重复任务的过去到期日显示逾期，而不是今天的重复文案，并带规则摘要");
     // A rejected quick add keeps the text and shows the host's error as-is.
     const failAdd = document.querySelector<HTMLInputElement>(".plugin-tasks__add input");
     await act(async () => {

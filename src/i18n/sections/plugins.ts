@@ -90,6 +90,26 @@ export type PluginPageText = {
   scheduleTimeRequired: string;
   scheduleCannotKeepTime: string;
   scheduleSplitUpdates: string;
+  scheduleSectionDue: string;
+  scheduleSectionRepeat: string;
+  scheduleNoDate: string;
+  scheduleQuickToday: string;
+  scheduleQuickTomorrow: string;
+  scheduleQuickNextWeek: string;
+  scheduleTimeLoading: string;
+  /** One readable line for the draft: when it is due, then how it repeats. */
+  scheduleSummary: (when: string, repeat: string) => string;
+  scheduleUnchanged: string;
+  /** The repeat section's short labels and readable rule summaries (row detail and editor). */
+  repeatNone: string;
+  repeatCustomKind: string;
+  repeatAnchorHint: string;
+  repeatAnchorSummary: (anchor: string) => string;
+  repeatNeedsDay: string;
+  repeatWeekdaySeparator: string;
+  repeatSummaryDaily: (every: number) => string;
+  repeatSummaryWeekly: (every: number, days: string) => string;
+  repeatSummaryMonthly: (every: number, day: number) => string;
   /** The schedule popover's repeat section: the common presets, the anchor choice, and the
    *  read-only note for rules the editor cannot spell (provider custom-date rules included). */
   repeatKind: string;
@@ -276,6 +296,24 @@ export const zhCN: PluginPageText = {
   scheduleTimeRequired: "请选择全天或填写到期时刻，再保存新日期。",
   scheduleCannotKeepTime: "此插件版本无法保留原到期时刻。请更新插件后再改期。",
   scheduleSplitUpdates: "此插件版本不支持同时保存日期、时刻与重复规则。请分开修改。",
+  scheduleSectionDue: "到期",
+  scheduleSectionRepeat: "重复",
+  scheduleNoDate: "无日期",
+  scheduleQuickToday: "今天",
+  scheduleQuickTomorrow: "明天",
+  scheduleQuickNextWeek: "下周一",
+  scheduleTimeLoading: "读取中…",
+  scheduleSummary: (when, repeat) => `${when} · ${repeat}`,
+  scheduleUnchanged: "未修改",
+  repeatNone: "不重复",
+  repeatCustomKind: "自定义",
+  repeatAnchorHint: "按完成时间：完成后从完成当天重新计算下一次",
+  repeatAnchorSummary: (anchor) => `（${anchor}）`,
+  repeatNeedsDay: "每周至少选择一天",
+  repeatWeekdaySeparator: "、",
+  repeatSummaryDaily: (every) => every === 1 ? "每天" : `每 ${every} 天`,
+  repeatSummaryWeekly: (every, days) => every === 1 ? `每周${days}` : `每 ${every} 周 ${days}`,
+  repeatSummaryMonthly: (every, day) => every === 1 ? `每月 ${day} 号` : `每 ${every} 个月 ${day} 号`,
   repeatKind: "重复频率",
   repeatKinds: { daily: "每天", weekly: "每周", monthly: "每月" },
   repeatEvery: "每",
@@ -431,6 +469,24 @@ export const en: PluginPageText = {
   scheduleTimeRequired: "Choose All day or enter a due time before saving the new date.",
   scheduleCannotKeepTime: "This plugin version cannot preserve the original due time. Update it before changing the date.",
   scheduleSplitUpdates: "This plugin version cannot save the date, time and repeat rule together. Edit them separately.",
+  scheduleSectionDue: "Due",
+  scheduleSectionRepeat: "Repeat",
+  scheduleNoDate: "No date",
+  scheduleQuickToday: "Today",
+  scheduleQuickTomorrow: "Tomorrow",
+  scheduleQuickNextWeek: "Next Monday",
+  scheduleTimeLoading: "Loading…",
+  scheduleSummary: (when, repeat) => `${when} · ${repeat}`,
+  scheduleUnchanged: "No changes",
+  repeatNone: "Never",
+  repeatCustomKind: "Custom",
+  repeatAnchorHint: "By completion: the next one counts from the day you finish it",
+  repeatAnchorSummary: (anchor) => ` (${anchor})`,
+  repeatNeedsDay: "Pick at least one weekday",
+  repeatWeekdaySeparator: ", ",
+  repeatSummaryDaily: (every) => every === 1 ? "Daily" : `Every ${every} days`,
+  repeatSummaryWeekly: (every, days) => every === 1 ? `Weekly on ${days}` : `Every ${every} weeks on ${days}`,
+  repeatSummaryMonthly: (every, day) => every === 1 ? `Monthly on day ${day}` : `Every ${every} months on day ${day}`,
   repeatKind: "Frequency",
   repeatKinds: { daily: "Daily", weekly: "Weekly", monthly: "Monthly" },
   repeatEvery: "Every",

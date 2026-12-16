@@ -80,6 +80,79 @@
   font: inherit;
 }
 
+.plugin-schedule-edit__row select {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-1);
+  background: var(--color-popover);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font: inherit;
+}
+
+/* The draft in one line, then the two sections it summarizes: due date/time and repeat. */
+.plugin-schedule-edit__summary {
+  margin: 0;
+  padding: 3px 6px;
+  color: var(--text-1);
+  background: var(--color-white-a04);
+  border-radius: var(--corner-xs);
+  line-height: 1.35;
+}
+
+.plugin-schedule-edit__section {
+  display: grid;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--color-white-a08);
+}
+
+.plugin-schedule-edit__heading {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.92em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.plugin-schedule-edit__quick-row { flex-wrap: wrap; gap: 4px; }
+
+.plugin-schedule-edit__quick {
+  padding: 2px 6px;
+  color: var(--text-2);
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.plugin-schedule-edit__quick:hover:not(:disabled),
+.plugin-schedule-edit__quick[aria-pressed="true"] { color: var(--text-1); }
+.plugin-schedule-edit__quick[aria-pressed="true"] { border-color: var(--color-accent); }
+.plugin-schedule-edit__quick:disabled { opacity: 0.5; cursor: default; }
+.plugin-schedule-edit__quick:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-schedule-edit__link {
+  margin-left: auto;
+  padding: 2px 4px;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--corner-xs);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.plugin-schedule-edit__link:hover:not(:disabled) { color: var(--text-1); }
+.plugin-schedule-edit__link:disabled { opacity: 0.5; cursor: default; }
+.plugin-schedule-edit__link:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-schedule-edit__note { margin: 0; color: var(--text-2); line-height: 1.35; }
+
 .plugin-schedule-edit__kinds {
   display: grid;
   grid-auto-flow: column;
@@ -91,6 +164,7 @@
 }
 
 .plugin-schedule-edit__kind {
+  min-width: 0;
   padding: 2px 0;
   color: var(--text-2);
   background: transparent;
@@ -146,7 +220,8 @@
 }
 
 .plugin-schedule-edit__clear,
-.plugin-schedule-edit__save {
+.plugin-schedule-edit__save,
+.plugin-schedule-edit__pick {
   padding: 4px 0;
   color: var(--text-1);
   background: var(--color-white-a08);
@@ -158,7 +233,8 @@
 }
 
 .plugin-schedule-edit__clear:hover:not(:disabled),
-.plugin-schedule-edit__save:hover:not(:disabled) { background: var(--color-white-a10); }
+.plugin-schedule-edit__save:hover:not(:disabled),
+.plugin-schedule-edit__pick:hover:not(:disabled) { background: var(--color-white-a10); }
 .plugin-schedule-edit__clear:disabled,
 .plugin-schedule-edit__save:disabled { opacity: 0.5; cursor: default; }
 .plugin-schedule-edit__clear:focus-visible,
@@ -193,15 +269,6 @@
 .plugin-schedule-edit__inline .plugin-schedule-edit__date { justify-content: space-between; flex-wrap: wrap; }
 .plugin-schedule-edit__inline .plugin-schedule-edit__title { color: var(--text-1); overflow-wrap: anywhere; }
 .plugin-schedule-edit__inline .plugin-schedule-edit__note { margin: 0; color: var(--text-2); }
-.plugin-schedule-edit__inline select {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-1);
-  background: var(--color-popover);
-  border: 1px solid var(--color-white-a10);
-  border-radius: var(--corner-xs);
-  font: inherit;
-}
 .plugin-schedule-edit__pick[aria-pressed="true"] { border-color: var(--color-accent); }
 .plugin-calendar .todo-calendar__day[data-schedule-target] { box-shadow: inset 0 0 0 2px var(--color-accent); }
 .plugin-calendar .plugin-calendar__view-date { align-self: flex-start; }
