@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { visiblePluginSettings } from "../../src/features/plugins/pluginSettings.ts";
+import { secretFieldHint, visiblePluginSettings } from "../../src/features/plugins/pluginSettings.ts";
 
 const localized = (text) => ({ "zh-CN": text, en: text });
 const mode = {
@@ -23,4 +23,14 @@ test("a conditional setting follows the value of the setting it waits for", () =
 test("a rule that points at a setting the manifest no longer has keeps its row visible", () => {
   const orphan = { ...idle, key: "skip", showWhen: { key: "gone", value: "lock" } };
   assert.deepEqual(visiblePluginSettings([orphan], {}).map((setting) => setting.key), ["skip"]);
+});
+test("a secret field shows only the saved mask or a neutral hint", () => {
+  const labels = { saved: "已保存", prompt: "输入以替换凭据" };
+  assert.equal(secretFieldHint(false, undefined, labels), labels.prompt);
+  assert.equal(secretFieldHint(false, "abcd****wxyz", labels), labels.prompt,
+    "nothing saved means no mask, even if one is passed in");
+  assert.equal(secretFieldHint(true, "abcd****wxyz", labels), "abcd****wxyz");
+  assert.equal(secretFieldHint(true, undefined, labels), labels.saved,
+    "configured without a host mask falls back to the neutral text, not a made-up mask");
+  assert.equal(secretFieldHint(true, "   ", labels), labels.saved);
 });

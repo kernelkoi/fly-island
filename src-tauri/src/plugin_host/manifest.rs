@@ -16,6 +16,9 @@ pub struct Manifest {
     pub id: String,
     pub name: Localized,
     pub description: Localized,
+    /// A name in the host's own icon set (e.g. "ticktick"); the host draws it, never the plugin.
+    #[serde(default)]
+    pub icon: Option<String>,
     pub version: String,
     pub api_version: u32,
     pub runtime: Runtime,
@@ -55,6 +58,10 @@ pub struct Setting {
     /// notify mode). Absent means always shown.
     #[serde(rename = "showWhen", default, skip_serializing_if = "Option::is_none")]
     pub show_when: Option<ShowWhen>,
+    /// The card this row belongs on; rows with the same card title share it. Absent means the
+    /// plugin's plain settings card. Actions may name the same card to sit beside its settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<Localized>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -67,7 +74,22 @@ pub struct SettingOption { pub value: String, pub label: Localized }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Action { pub id: String, pub label: Localized }
+pub struct Action {
+    pub id: String,
+    pub label: Localized,
+    /// What a successful run confirms, when "Done" would say too little ("Connected" for a
+    /// connection test). Shown in the settings card instead of the generic action message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done: Option<Localized>,
+    /// What a failed run reports before the provider's own detail, when the action has a meaning
+    /// of its own ("Connection failed" rather than "Could not run the action").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<Localized>,
+    /// The card this action belongs on, beside that card's settings; absent keeps the separate
+    /// actions card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<Localized>,
+}
 
 /// A plugin page's button in the island header. Icons are a closed set the host draws, not
 /// image files: a plugin cannot bring its own artwork.
@@ -98,6 +120,11 @@ pub fn relative_path(text: &str) -> bool {
         && Path::new(text).components().all(|c| matches!(c, Component::Normal(_)))
 }
 
+fn icon_name(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 32
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 fn field_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 100 && id.as_bytes()[0].is_ascii_lowercase()
         && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'.' | b'_'))
@@ -121,7 +148,8 @@ impl Manifest {
     pub fn validate(&self) -> Result<(), String> {
         if !valid_id(&self.id) || self.api_version != 1 || semver::Version::parse(&self.version).is_err()
             || !relative_path(&self.runtime.command) || !self.runtime.command.ends_with(".exe")
-            || self.name.zh.is_empty() || self.name.en.is_empty() {
+            || self.name.zh.is_empty() || self.name.en.is_empty()
+            || self.icon.as_deref().is_some_and(|icon| !icon_name(icon)) {
             return Err("Invalid plugin identity, API version or executable path".into());
         }
         let allowed = ["network", "read-home-files", "write-home-files", "notifications", "quota", "sessions", "panel", "desktop-windows", "private-browser", "system-devices"];

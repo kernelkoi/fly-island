@@ -7,7 +7,7 @@ import { PageButtonContent } from "./PageButtonContent";
 import { barPageClass, barPageVisual, DRAWER_ICON } from "./pageIcons";
 import { isPluginBarPage, type BarPluginPage } from "./barRegistry";
 import { usePageButtonLabels } from "./usePageButtonLabels";
-import type { PageButtonStyle, PageDot } from "./types";
+import type { HeaderPage, PageButtonStyle } from "./types";
 import "./AgentPagePreview.css";
 
 /** Product names, the same in every language. */
@@ -58,7 +58,7 @@ function Row({ light, project, title, status, model, below }: {
  * (IslandHeader, AgentQuotaRings, AgentSessionsPanel) with sample sessions.
  */
 export function AgentPagePreview({ pageOrder, showDrawer, plugins, pageButtonStyle }: {
-  pageOrder: PageDot[]; showDrawer: boolean; plugins: readonly BarPluginPage[]; pageButtonStyle: PageButtonStyle;
+  pageOrder: HeaderPage[]; showDrawer: boolean; plugins: readonly BarPluginPage[]; pageButtonStyle: PageButtonStyle;
 }) {
   const t = useTranslation();
   const { locale } = useLocale();

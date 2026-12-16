@@ -1,5 +1,6 @@
 import type { MarketPluginId } from "../../../features/plugins/native/catalog";
 import type { PluginFailure } from "../../../features/plugins/errors";
+import type { PluginTaskControl } from "../../../features/plugins/task-controls/storage";
 
 import { zhCN as clockWeatherZh, en as clockWeatherEn, type ClockWeatherText } from "./clockWeather.ts";
 import { zhCN as centeredClockZh, en as centeredClockEn, type CenteredClockText } from "./centeredClock.ts";
@@ -7,12 +8,22 @@ import { zhCN as centeredClockZh, en as centeredClockEn, type CenteredClockText 
 export type SettingsPluginsText = {
   clockWeather: ClockWeatherText;
   centeredClock: CenteredClockText;
+  taskControls: { title: string; hint: string; labels: Record<PluginTaskControl, string> };
+  defaultView: {
+    title: string; hint: string; view: string;
+    views: { today: string; calendar: string };
+    list: string; date: string; priority: string;
+  };
+  filtersSort: { title: string; hint: string; defaultSort: string; defaultSortHint: string };
+  islandSlot: { title: string; show: string; description: string; hint: string };
   empty: string; installed: string; available: string; install: string; update: string;
   uninstall: string; enabled: string; permissions: string; retry: string; save: string;
   developer: string; developerMode: string; develop: string; unavailable: string; index: string; directory: string; load: string; secret: string;
+  clear: string; show: string; hide: string; saved: string;
+  removeSecret: string; confirmRemoveSecret: string; removeSecretConfirm: string; cancelRemoveSecret: string;
   status: Record<string, string>; permission: Record<string, string>;
   guide: string; checkUpdate: string;
-  guideHint: string; readGuide: string; openGuideFailed: string; runAction: string; openSettings: string;
+  guideHint: string; readGuide: string; openGuideFailed: string; runAction: string; actionDone: string; actions: string; openSettings: string;
   market: SettingsPluginMarketText;
 };
 
@@ -33,11 +44,45 @@ export type SettingsPluginMarketText = {
 export const zhCN: SettingsPluginsText = {
   clockWeather: clockWeatherZh,
   centeredClock: centeredClockZh,
-  checkUpdate: "检查更新", runAction: "执行", openSettings: "打开设置", guide: "插件开发规范", guideHint: "插件是什么、怎么改造小岛源码、提交 PR 要附的演示和信息，以及审核上线流程。",
-  readGuide: "查看规范", openGuideFailed: "没能打开开发规范，请再试一次。",
+  checkUpdate: "检查更新", runAction: "执行", actionDone: "操作成功", actions: "操作", openSettings: "打开设置", guide: "插件开发规范", guideHint: "插件是什么、怎么改造小岛源码、提交 PR 要附的演示和信息，以及审核上线流程。",
+  readGuide: "查看规范",
+  taskControls: {
+    title: "岛上显示",
+    hint: "选择岛上任务页显示的控件。关闭开关不会更改任务或清单。",
+    labels: {
+      calendar: "日历视图", sync: "立即同步", search: "搜索任务", bookmark: "回到默认视图",
+      listFilter: "按清单筛选", dateFilter: "按日期筛选", priorityFilter: "按优先级筛选", sort: "排序方式",
+      quickAdd: "快速添加任务", quickAddDate: "选择日期", quickAddPriority: "选择优先级",
+      details: "任务详情", editBody: "编辑正文", schedule: "编辑日程", moveTask: "移动清单", focus: "专注", deleteTask: "删除任务",
+    },
+  },
+  defaultView: {
+    title: "默认视图",
+    hint: "第一次打开任务页时套用这里的视图和筛选，之后打开继续上次离开的页面，工具栏的书签可随时回到这里；收起岛上的图标也按同一组清单、日期和优先级统计未完成数。同一组内选中多个时任一命中即可，三组条件需同时满足；一组都不选时统计该组的全部值。",
+    view: "打开时",
+    views: { today: "待办", calendar: "日历" },
+    list: "清单",
+    date: "日期",
+    priority: "优先级",
+  },
+  filtersSort: {
+    title: "筛选与排序",
+    hint: "选择岛上任务页显示的筛选与排序控件。关闭开关不会更改任务或清单；默认排序只决定打开页面时的顺序，页面上临时切换不会改动这里。",
+    defaultSort: "默认排序",
+    defaultSortHint: "每次打开任务页按这个顺序排列；在页面上切换只影响当前页面。",
+  },
+  islandSlot: {
+    title: "岛上图标",
+    show: "在收起的岛上显示未完成数",
+    description: "关闭后收起岛不再显示滴答清单图标；展开岛上的任务页不受影响。",
+    hint: "未完成数按「默认视图」的清单、日期和优先级统计。",
+  },
+  openGuideFailed: "没能打开开发规范，请再试一次。",
   empty: "暂无插件", installed: "已安装", available: "可安装", install: "安装", update: "更新",
   uninstall: "卸载", enabled: "启用", permissions: "权限", retry: "刷新", save: "保存",
   developer: "开发者", developerMode: "开发者模式", develop: "开发插件", unavailable: "暂无可安装插件", index: "插件索引", directory: "本地插件目录", load: "加载", secret: "输入以替换凭据",
+  clear: "清除", show: "显示凭据", hide: "隐藏凭据", saved: "已保存",
+  removeSecret: "删除 API 口令", confirmRemoveSecret: "确认删除已保存的 API 口令？恢复需重新填写：", removeSecretConfirm: "确认删除", cancelRemoveSecret: "取消",
   status: { starting: "启动中", running: "运行中", restarting: "正在重启", stopped: "已停用", failed: "启动失败" },
   permission: { network: "联网", "read-home-files": "读取本地文件", "write-home-files": "配置本地钩子", notifications: "消息", quota: "额度", sessions: "会话", panel: "岛上页面", "system-devices": "设备与音频输出", "desktop-windows": "桌面窗口", "private-browser": "独立登录" },
   market: {
@@ -102,11 +147,45 @@ export const zhCN: SettingsPluginsText = {
 export const en: SettingsPluginsText = {
   clockWeather: clockWeatherEn,
   centeredClock: centeredClockEn,
-  checkUpdate: "Check for updates", runAction: "Run", openSettings: "Open settings", guide: "Plugin development guide", guideHint: "What a plugin is, how to change the island's source, the demo and details a PR needs, and how review and release work.",
-  readGuide: "Read guide", openGuideFailed: "Could not open the guide. Please try again.",
+  checkUpdate: "Check for updates", runAction: "Run", actionDone: "Done", actions: "Actions", openSettings: "Open settings", guide: "Plugin development guide", guideHint: "What a plugin is, how to change the island's source, the demo and details a PR needs, and how review and release work.",
+  readGuide: "Read guide",
+  taskControls: {
+    title: "Show on the island",
+    hint: "Choose which controls appear on the island’s task page. Hiding controls doesn’t change your tasks or lists.",
+    labels: {
+      calendar: "Calendar view", sync: "Sync now", search: "Search tasks", bookmark: "Back to default view",
+      listFilter: "Filter by list", dateFilter: "Filter by date", priorityFilter: "Filter by priority", sort: "Sort order",
+      quickAdd: "Quick add", quickAddDate: "Choose a date", quickAddPriority: "Choose a priority",
+      details: "Task details", editBody: "Edit task description", schedule: "Edit schedule", moveTask: "Move to list", focus: "Focus", deleteTask: "Delete tasks",
+    },
+  },
+  defaultView: {
+    title: "Default view",
+    hint: "The task page opens with this view and these filters on its first open; later opens continue from the page you left, and the toolbar bookmark returns to these at any time. The collapsed island’s icon counts open tasks with the same lists, dates and priorities. Within a group, any pick counts; across groups, all must match; an empty group means every value.",
+    view: "Opens with",
+    views: { today: "Tasks", calendar: "Calendar" },
+    list: "Lists",
+    date: "Dates",
+    priority: "Priority",
+  },
+  filtersSort: {
+    title: "Filters & sorting",
+    hint: "Choose which filter and sorting controls the island’s task page shows. Turning one off doesn’t change your tasks or lists; the default order only decides how the page opens, and switching on the page doesn’t change it.",
+    defaultSort: "Default sort",
+    defaultSortHint: "Each time the task page opens it uses this order; changing it on the page affects only that page.",
+  },
+  islandSlot: {
+    title: "Island icon",
+    show: "Show the open-task count on the collapsed island",
+    description: "When off, the collapsed island no longer shows the TickTick icon; the task page inside the island stays as it is.",
+    hint: "The count follows the lists, dates and priorities of the default view.",
+  },
+  openGuideFailed: "Could not open the guide. Please try again.",
   empty: "No plugins yet", installed: "Installed", available: "Available", install: "Install", update: "Update",
   uninstall: "Uninstall", enabled: "Enable", permissions: "Permissions", retry: "Refresh", save: "Save",
   developer: "Developer", developerMode: "Developer mode", develop: "Develop plugins", unavailable: "No plugins available", index: "Plugin index", directory: "Local plugin folder", load: "Load", secret: "Enter to replace credential",
+  clear: "Clear", show: "Show credential", hide: "Hide credential", saved: "Saved",
+  removeSecret: "Remove API token", confirmRemoveSecret: "Remove the saved API token? It has to be entered again: ", removeSecretConfirm: "Remove and confirm", cancelRemoveSecret: "Cancel",
   status: { starting: "Starting", running: "Running", restarting: "Restarting", stopped: "Disabled", failed: "Failed to start" },
   permission: { network: "Network", "read-home-files": "Read local files", "write-home-files": "Configure local hooks", notifications: "Messages", quota: "Quota", sessions: "Sessions", panel: "Island page", "system-devices": "Devices and audio output", "desktop-windows": "Desktop windows", "private-browser": "Private sign-in" },
   market: {

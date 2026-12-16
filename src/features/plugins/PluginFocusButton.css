@@ -1,0 +1,70 @@
+/* The row's focus control: Start/Stop and the length menu share one pill, so the two halves read
+   as a single control. The menu panel borrows the ⋯ menu's skin (PluginTaskMenu.css). */
+
+.plugin-focus {
+  align-self: start;
+  display: inline-flex;
+  align-items: stretch;
+  height: 22px;
+  border-radius: var(--radius-pill);
+}
+
+/* The Start half keeps its built-in look, squared off on the side the menu sits on. The selector
+   is more specific than `.todo-start` because this file loads before TodoListItem.css. */
+.plugin-focus .plugin-tasks__focus {
+  min-width: 0;
+  padding: 0 7px 0 9px;
+  gap: 4px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+.plugin-focus__more {
+  width: 16px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 4px 0 1px;
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--color-white-a10);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  outline: none;
+  cursor: pointer;
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.plugin-focus__more:hover,
+.plugin-focus__more[aria-expanded="true"] {
+  color: var(--text-1);
+  background: var(--color-white-a08);
+}
+
+.plugin-focus__more:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+/* While a round runs the whole pill carries the running colour, with a light divider: the two
+   halves stay one control even though only the left one counts down. */
+.plugin-focus--active { background: var(--color-danger); }
+
+.plugin-focus--active .plugin-tasks__focus,
+.plugin-focus--active .plugin-tasks__focus:hover {
+  background: transparent;
+}
+
+.plugin-focus--active .plugin-focus__more {
+  color: var(--color-white);
+  border-left-color: color-mix(in srgb, var(--color-white) 34%, transparent);
+}
+
+.plugin-focus--active .plugin-focus__more:hover,
+.plugin-focus--active .plugin-focus__more[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--color-white) 16%, transparent);
+}
+
+.plugin-focus--active .todo-countdown {
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+/* The length menu: the same panel, narrowed to its four short choices. */
+.plugin-focus-menu { width: 152px; }

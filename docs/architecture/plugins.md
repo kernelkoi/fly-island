@@ -17,6 +17,9 @@
 ## 前端
 
 - `features/plugins/native/catalog.ts`、`native/storage.ts`：内置原生插件注册、装/启用；独立市场目录、设置归属。前端 `features/plugins/api.ts` 为 IPC 边界，`usePlugins.ts` 合并公共快照变化，`placement.ts` 计算设置归属，`PluginSettingRow.tsx` 渲染 manifest 控件。
+- `features/plugins/PluginIcon.tsx` 按 manifest 的 `icon` 名字画宿主自带的标识（未知或不填用拼图）；`PluginTasksPanel.tsx` 是插件页，显示 `kind: task` 的会话行，不进 Agent 页与会话计数，插件不能自带图标或样式。
+
+- `features/plugins/native/catalog.ts`、`native/storage.ts`：内置原生插件注册、装/启用；独立市场目录、设置归属。前端 `features/plugins/api.ts` 为 IPC 边界，`usePlugins.ts` 合并公共快照变化，`placement.ts` 计算设置归属，`PluginSettingRow.tsx` 渲染 manifest 控件。
 - `windows/settings/PluginMarket.tsx`：市场安装管理与任务进度，不渲染业务设置。AI 工具页通过 `AgentToolList`、`PackagedAgentToolCard`、`agentToolPlacement.ts` 使用宿主 v1 适配，不改包协议。
 - `features/agent-status/PluginQuotaRings.tsx` / `pluginSessions.ts` 适配额度与会话，`features/messages/pluginNotifications.ts` 适配消息，继续由主岛组合与仲裁。通用插件 panel 与专用设备/护眼/下班倒计时面板按需求加载，未打开不渲染。
 - 下载/校验/安装/启动等错误映射本地化提示，诊断见应用数据目录 `plugin-logs/catalog.log`、`plugin-logs/<id>.log`（脱敏）。

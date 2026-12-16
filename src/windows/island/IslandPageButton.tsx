@@ -12,6 +12,8 @@ type Props = Omit<ComponentProps<"button">, "children" | "className" | "type"> &
   idForPage: string;
   kind: string;
   Icon: LucideIcon;
+  /** A mark a plugin supplies in place of the lucide icon (the shared plugin tasks page). */
+  iconNode?: ReactNode;
   label: string;
   styleMode: PageButtonStyle;
   active: boolean;
@@ -23,7 +25,7 @@ type Props = Omit<ComponentProps<"button">, "children" | "className" | "type"> &
 };
 
 /** The same page-button hit area, icon, selection, tooltip and badge in the bar and the drawer. */
-export function IslandPageButton({ idForPage, kind, Icon, label, styleMode, active, dragging, attention, cell,
+export function IslandPageButton({ idForPage, kind, Icon, iconNode, label, styleMode, active, dragging, attention, cell,
   fixedLabelWidth, children, ...buttonProps }: Props) {
   const labeled = styleMode === "iconLabel";
   const showIcon = styleMode !== "capsule";
@@ -40,7 +42,7 @@ export function IslandPageButton({ idForPage, kind, Icon, label, styleMode, acti
       data-page-button-current={labeled && active ? "" : undefined}
       {...buttonProps}
     >
-      {showIcon && <PageButtonContent icon={<Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
+      {showIcon && <PageButtonContent icon={iconNode ?? <Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
         label={labeled ? label : undefined} />}
       {attention && <span className={ATTENTION_CLASS[attention]} aria-hidden="true" />}
       {children}

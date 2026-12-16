@@ -1,33 +1,93 @@
 //! API v1 stdio runtime. Only JSON-RPC goes to stdout; credentials never go to diagnostics.
 //! Local credential algorithm reference: Renly1994/xiaotang-daozai src/native_auth.rs (MIT).
 //! Copyright (c) 2026 小唐的Token and Daozai contributors.
-use std::{io::{self, BufRead, Read, Write}, path::Path, sync::mpsc, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{io::{self, BufRead, Read, Write}, path::Path, sync::{mpsc, Mutex, MutexGuard, PoisonError}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 pub use serde_json::{json, Value};
 pub mod credentials;
 const MAX_LINE: usize = 256 * 1024;
-static READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Default)]
+struct PublishState {
+    ready: bool,
+    latest: Option<Value>,
+}
+
+static PUBLISH_STATE: Mutex<PublishState> = Mutex::new(PublishState { ready: false, latest: None });
+
+fn publish_state() -> MutexGuard<'static, PublishState> {
+    PUBLISH_STATE.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 pub fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64) }
 pub fn empty() -> Value { json!({"quota":[],"sessions":[],"notifications":[]}) }
+/// Marks a snapshot as last known data after a failed refresh.
+pub fn stale(data: Value) -> Value {
+    let mut data = data;
+    if let Some(object) = data.as_object_mut() { object.insert("stale".into(), json!(true)); }
+    data
+}
 pub fn quota(id: &str, label: &str, percent: Option<f64>, balance: Option<String>, reset: Option<i64>) -> Value {
     json!({"id":id,"label":label,"remainingPercent":percent.map(|v| v.clamp(0.0,100.0)),"secondaryPercent":null,"balance":balance,"resetsAt":reset,"updatedAt":now()})
 }
 pub fn session(id: &str, title: &str, cwd: Option<&str>, status: &str, updated: i64, action: Option<&str>) -> Value {
     json!({"id":id,"title":title,"cwd":cwd,"status":status,"updatedAt":updated,"action":action})
 }
+/// A session row that also carries the detail line under its title.
+pub fn session_with_detail(id: &str, title: &str, cwd: Option<&str>, status: &str, updated: i64, action: Option<&str>, detail: Option<&str>) -> Value {
+    json!({"id":id,"title":title,"cwd":cwd,"status":status,"updatedAt":updated,"action":action,"detail":detail})
+}
+/// A to-do-like row: the plugin page lists it instead of the Agent page, which only takes
+/// ai-agent sessions. `due` is the local calendar day ("YYYY-MM-DD") the row belongs on.
+/// `repeat` marks a repeating task; the UI owns its wording, so send no `detail` for it.
+/// `repeat_rule` is the provider's own recurrence string ("RRULE:…"/"ERULE:…"), for a row
+/// editor that shows and modifies the actual rule; `repeat_from` says what the repetition
+/// counts from ("0" due date, "1" completion time, "2" default). Both stay unset for plain rows.
+/// `priority` is the provider's own importance (0 = none); the UI decides how to show it.
+/// `bucket` is the row's calendar group — "overdue", "today" or "future" (future covers a row
+/// without a day) — instead of borrowing the agent status word to say the same thing.
+/// `action_prefixes` declares id namespaces the row also accepts (an empty slice for none),
+/// such as `due.<project>.<task>.` for a due-day editor. Each prefix must end with `.`.
+#[allow(clippy::too_many_arguments)] // one row's fields, not a call graph; mirrors `Session`
+pub fn task(id: &str, title: &str, list: Option<&str>, status: &str, updated: i64, action: Option<&str>, detail: Option<&str>, due: Option<&str>, list_id: Option<&str>, repeat: bool, repeat_rule: Option<&str>, repeat_from: Option<&str>, priority: Option<i64>, bucket: Option<&str>, action_prefixes: &[String]) -> Value {
+    json!({"id":id,"title":title,"cwd":list,"listId":list_id,"status":status,"updatedAt":updated,"action":action,"detail":detail,"due":due,"kind":"task","repeat":repeat,"repeatRule":repeat_rule,"repeatFrom":repeat_from,"priority":priority,"bucket":bucket,"actionPrefixes":action_prefixes})
+}
 pub fn notification(id: &str, source_id: &str, app_name: &str, icon: &str, title: &str, body: &str, action: Option<&str>) -> Value {
     json!({"id":id,"sourceId":source_id,"appName":app_name,"icon":icon,"title":title,"body":body,"receivedAt":now(),"action":action})
 }
 
 pub fn send(value: Value) -> io::Result<()> {
+    send_line(&value.to_string())
+}
+
+fn send_line(line: &str) -> io::Result<()> {
     let mut out = io::stdout().lock();
-    writeln!(out, "{value}")?;
+    writeln!(out, "{line}")?;
     out.flush()
 }
 
 pub fn publish(data: Value) -> io::Result<()> {
-    if !READY.load(std::sync::atomic::Ordering::Acquire) { return Ok(()); }
-    send(json!({"jsonrpc":"2.0","method":"publish","params":bounded_contributions(data)}))
+    // Keep wire order and the latest snapshot in sync, even for background publishers.
+    let mut state = publish_state();
+    if !state.ready { return Ok(()); }
+    let is_stale = data["stale"] == true;
+    let data = bounded_contributions(data);
+    if is_stale {
+        return send_publish(&stale(data));
+    }
+    send_publish(&data)?;
+    state.latest = Some(data);
+    Ok(())
+}
+
+fn send_publish(data: &Value) -> io::Result<()> {
+    send(json!({"jsonrpc":"2.0","method":"publish","params":data}))
+}
+
+fn resend_stale() -> io::Result<()> {
+    let state = publish_state();
+    // The stored payload already fits the wire budget with room for the stale flag.
+    let data = stale(state.latest.clone().unwrap_or_else(empty));
+    send_publish(&data)
 }
 
 fn bounded_contributions(mut data: Value) -> Value {
@@ -45,7 +105,7 @@ fn bounded_contributions(mut data: Value) -> Value {
     // Count bounds alone do not bound UTF-8 payload size. Preserve the newest entries.
     while data.to_string().len() > MAX_LINE - 128 {
         let field = ["sessions", "notifications", "quota"].into_iter()
-            .max_by_key(|key| data[*key].as_array().map_or(0, Vec::len));
+            .max_by_key(|key| data.get(*key).and_then(Value::as_array).map_or(0, Vec::len));
         let Some(items) = field.and_then(|key| data.get_mut(key)).and_then(Value::as_array_mut).filter(|items| !items.is_empty()) else { return empty(); };
         items.pop();
     }
@@ -162,20 +222,56 @@ pub fn decrypt_chromium_v10(key: &[u8], ciphertext: &[u8]) -> Result<String, Str
     String::from_utf8(plain).map_err(|e| e.to_string())
 }
 
-pub fn run(interval: Duration, mut poll: impl FnMut(&Value) -> Result<Value, String>, action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
-    run_loop(interval, move |settings| poll(settings).map(Some), action)
+/// How an action changes the next scheduled poll.
+#[derive(Clone, Copy)]
+pub enum ActionRefresh {
+    KeepScheduled,
+    AfterInterval,
+    Now,
+}
+
+pub fn run(interval: Duration, poll: impl FnMut(&Value) -> Result<Value, String>, action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+    run_with_action_refresh(interval, poll, action, |_, _| ActionRefresh::Now)
+}
+
+pub fn run_with_action_refresh(
+    interval: Duration,
+    poll: impl FnMut(&Value) -> Result<Value, String>,
+    action: impl FnMut(&str, &Value) -> Result<Value, String>,
+    refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
+) -> Result<(), String> {
+    run_with_background_refresh(interval, poll, action, |_| None, refresh)
+}
+/// Like [`run_with_action_refresh`], with one kind of action answered at once and executed in the
+/// background. The background callback receives the action id and returns the work to run; the
+/// SDK acknowledges the action at once and the worker publishes the result itself, so a long
+/// refresh never eats the host's reply window.
+pub fn run_with_background_refresh(
+    interval: Duration,
+    mut poll: impl FnMut(&Value) -> Result<Value, String>,
+    action: impl FnMut(&str, &Value) -> Result<Value, String>,
+    background: impl Fn(&str) -> Option<Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>>,
+    refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
+) -> Result<(), String> {
+    run_loop(interval, move |settings| poll(settings).map(Some), action, background, refresh)
 }
 
 /// Asynchronous adapters publish under their own state lock. The SDK does not send an
 /// additional snapshot after the callback returns, which could overwrite a worker's update.
 pub fn run_manual_publish(interval: Duration, mut poll: impl FnMut(&Value) -> Result<(), String>, action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
-    run_loop(interval, move |settings| poll(settings).map(|()| None), action)
+    run_loop(interval, move |settings| poll(settings).map(|()| None), action, |_| None, |_, _| ActionRefresh::Now)
 }
 
-fn run_loop(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Option<Value>, String>, mut action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+fn run_loop(
+    mut interval: Duration,
+    mut poll: impl FnMut(&Value) -> Result<Option<Value>, String>,
+    mut action: impl FnMut(&str, &Value) -> Result<Value, String>,
+    background: impl Fn(&str) -> Option<Box<dyn FnOnce(&Value) -> Result<Value, String> + Send>>,
+    mut refresh: impl FnMut(&str, &Result<Value, String>) -> ActionRefresh,
+) -> Result<(), String> {
     struct RuntimeGuard;
     impl Drop for RuntimeGuard {
-        fn drop(&mut self) { READY.store(false, std::sync::atomic::Ordering::Release); }
+        fn drop(&mut self) { *publish_state() = PublishState::default(); }
     }
     let _runtime = RuntimeGuard;
     let (tx, rx) = mpsc::sync_channel(16);
@@ -205,16 +301,52 @@ fn run_loop(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Optio
                     Some("initialize") if !ready && v["params"]["apiVersion"] == 1 => {
                         settings = v["params"]["settings"].clone();
                         if let Some(seconds) = settings["interval"].as_str().and_then(|s| s.parse::<u64>().ok()) { interval = Duration::from_secs(seconds.clamp(1,3600)); }
-                        send(json!({"jsonrpc":"2.0","id":id,"result":{"apiVersion":1}})).map_err(|e| e.to_string())?;
-                        READY.store(true, std::sync::atomic::Ordering::Release);
+                        send(json!({"jsonrpc":"2.0","id":id,"result":{"apiVersion":1,"actionStartDeadline":true}})).map_err(|e| e.to_string())?;
+                        publish_state().ready = true;
                         ready = true; next = Instant::now();
                     }
                     Some("action") if ready => {
-                        match action(v["params"]["id"].as_str().unwrap_or_default(), &settings) {
-                            Ok(result) => send(json!({"jsonrpc":"2.0","id":id,"result":result})),
-                            Err(_) => send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32000,"message":"Action failed"}})),
-                        }.map_err(|e| e.to_string())?;
-                        next = Instant::now();
+                        let params = &v["params"];
+                        let result = match params.get("startByMs").map(Value::as_i64) {
+                            Some(Some(deadline)) if now() >= deadline => {
+                                Err((-32000, "plugin_action_expired".into()))
+                            }
+                            Some(None) => Err((-32602, "Invalid startByMs".into())),
+                            _ => {
+                                let action_id = params["id"].as_str().unwrap_or_default();
+                                let result = match background(action_id) {
+                                    None => action(action_id, &settings),
+                                    Some(work) => {
+                                        let settings = settings.clone();
+                                        std::thread::spawn(move || {
+                                            match work(&settings) {
+                                                Ok(data) => { let _ = publish(data); }
+                                                Err(_) => { let _ = resend_stale(); }
+                                            }
+                                        });
+                                        Ok(json!(true))
+                                    }
+                                };
+                                match refresh(action_id, &result) {
+                                    ActionRefresh::KeepScheduled => {}
+                                    ActionRefresh::AfterInterval => next = Instant::now() + interval,
+                                    ActionRefresh::Now => next = Instant::now(),
+                                }
+                                result.map_err(|message| (-32000, message))
+                            }
+                        };
+                        let reply = match result {
+                            Ok(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
+                            Err((code, message)) => json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}}),
+                        };
+                        let mut line = reply.to_string();
+                        // The host's wire limit includes the terminating newline.
+                        if line.len() >= MAX_LINE {
+                            line = json!({"jsonrpc":"2.0","id":id,"error":{
+                                "code":-32000,"message":"Plugin action reply is too large"
+                            }}).to_string();
+                        }
+                        send_line(&line).map_err(|e| e.to_string())?;
                     }
                     _ => { send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Unknown method"}})).map_err(|e| e.to_string())?; }
                 }
@@ -226,8 +358,12 @@ fn run_loop(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Optio
         if ready && Instant::now() >= next {
             match poll(&settings) {
                 Ok(Some(params)) => publish(params).map_err(|e| e.to_string())?,
-                Ok(None) => {},
-                Err(_) => { eprintln!("Plugin refresh unavailable; check local sign-in"); publish(empty()).map_err(|e| e.to_string())?; },
+                // A manual publisher already sent its own snapshot; the SDK must not overwrite it.
+                Ok(None) => {}
+                Err(_) => {
+                    eprintln!("Plugin refresh unavailable; check local sign-in");
+                    resend_stale().map_err(|e| e.to_string())?;
+                }
             }
             next = Instant::now() + interval;
         }
@@ -261,15 +397,18 @@ mod tests {
 
     #[test]
     fn histories_are_deduplicated_sorted_and_bounded_by_count_and_bytes() {
-        let sessions: Vec<_> = (0..500).map(|i| session(&format!("s{i}"), &"a".repeat(4000), None, "completed", i, None)).collect();
+        let sessions: Vec<_> = (0..500).map(|i| session_with_detail(&format!("s{i}"), &"a".repeat(4000), None, "completed", i, None, None)).collect();
         let data = bounded_contributions(json!({"quota":[],"sessions":sessions,"notifications":[]}));
         let items = data["sessions"].as_array().unwrap();
         assert!(items.len() < 200 && !items.is_empty());
         assert_eq!(items[0]["updatedAt"], 499);
         assert!(data.to_string().len() < MAX_LINE - 128);
-        let duplicate = session("same", "hello", None, "completed", 1, None);
+        let duplicate = session_with_detail("same", "hello", None, "completed", 1, None, None);
         let data = bounded_contributions(json!({"sessions":[duplicate,duplicate]}));
         assert_eq!(data["sessions"].as_array().unwrap().len(), 1);
+        // An unpublished contribution must stay absent; a `null` would fail the host's schema.
+        let data = bounded_contributions(json!({"sessions":[]}));
+        assert!(data.get("quota").is_none() && data.get("notifications").is_none());
     }
 
     #[test]

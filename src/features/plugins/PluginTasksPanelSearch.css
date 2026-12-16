@@ -1,0 +1,66 @@
+/* The plugin page's search row: the input, its clear button, and the scope switch that decides
+   where the keyword runs. Shaped like the date chips so the row reads as one control group. */
+
+/* Leave enough space to type before putting the scope alongside the field. */
+.todo-form.plugin-tasks__search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-md);
+  padding-block: 4px;
+}
+
+.plugin-tasks__search-field {
+  display: flex;
+  align-items: center;
+  flex: 1 1 10em;
+  min-width: 0;
+  gap: var(--space-md);
+  font-size: calc(14px * var(--island-font-scale, 1));
+}
+
+.plugin-tasks__search-field > :not(input) { flex: none; }
+
+.plugin-tasks__search-clear {
+  display: flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; border: none; border-radius: 50%;
+  background: transparent; color: var(--text-3); cursor: pointer;
+}
+
+.plugin-tasks__search-clear:hover { color: var(--text-1); background: var(--color-white-a08); }
+
+/* The two scope options, shaped like the date chips so the row reads as one control group. */
+.plugin-tasks__scope { display: flex; flex: none; flex-wrap: wrap; max-width: 100%; gap: 4px; }
+
+.plugin-tasks__scope-option {
+  min-height: 20px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  flex: none;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-3);
+  background: var(--color-white-a06);
+  font-family: var(--font-ui);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.plugin-tasks__scope-option:hover { color: var(--text-1); background: var(--color-white-a10); }
+.plugin-tasks__scope-option--active { color: var(--text-1); background: var(--color-white-a16); font-weight: 600; }
+.plugin-tasks__scope-option:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+
+/* The toolbar's manual-refresh button: the same shape as the icon toggles, disabled while its
+   full poll runs. Its spinner stops under reduced-motion. */
+.plugin-tasks__sync {
+  width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; border-radius: var(--corner-sm); color: var(--text-2); background: transparent; cursor: pointer;
+}
+.plugin-tasks__sync:hover:not(:disabled) { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-tasks__sync:disabled { color: var(--text-3); cursor: default; }
+.plugin-tasks__sync-icon--spin { animation: plugin-tasks-sync-spin 0.9s linear infinite; }
+@keyframes plugin-tasks-sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .plugin-tasks__sync-icon--spin { animation: none; }
+}

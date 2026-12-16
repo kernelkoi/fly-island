@@ -9,7 +9,16 @@ const DEFAULT_INDEX: &str = "https://github.com/flyl1u/fly-island/releases/downl
 
 #[derive(Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct Live { pub status: String, #[serde(flatten)] pub data: Contributions }
+pub struct Live {
+    pub status: String,
+    /// All secret settings have a value; the values themselves never cross to the UI.
+    pub settings_configured: bool,
+    /// A masked preview of each stored secret, so the settings row can show which key is in use.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub settings_previews: BTreeMap<String, String>,
+    #[serde(flatten)]
+    pub data: Contributions,
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,21 +110,67 @@ impl Host {
         let p = self.installed_for_runtime(id)?;
         let actual = Manifest::read(&p.directory.join("fly-island-plugin.json"))?;
         if !p.development && p.directory != self.root.join("plugins").join(id) { return Err("Unsafe plugin directory".into()); }
-        if actual.id != id || serde_json::to_value(&actual).map_err(|e| e.to_string())? != serde_json::to_value(&p.manifest).map_err(|e| e.to_string())? {
-            return Err("Plugin manifest changed; reload or reinstall it".into());
-        }
+        let unchanged = actual.id == id
+            && serde_json::to_value(&actual).map_err(|e| e.to_string())? == serde_json::to_value(&p.manifest).map_err(|e| e.to_string())?;
+        let p = if unchanged { p } else {
+            if !p.development || actual.id != id { return Err("Plugin manifest changed; reload or reinstall it".into()); }
+            // A development plugin owns its manifest: the directory is the source of truth, so a
+            // rebuilt plugin adopts what is on disk instead of demanding an uninstall (which would
+            // wipe its credentials). Kept settings survive; new ones fall back to their defaults.
+            let updated = storage::Installed { manifest: actual.clone(), settings: storage::upgrade_settings(Some(&p), &actual), ..p.clone() };
+            let mut next = self.snapshot().registry;
+            let entry = next.installed.get_mut(id).ok_or("Plugin not installed")?;
+            *entry = updated.clone();
+            self.persist(next)?;
+            updated
+        };
         if id == "device-battery" && !p.development {
             let package = crate::device_battery::DevicePackage::new(self.device_battery_directory(&p)?)?;
             *self.device_battery.lock().map_err(|error| error.to_string())? = Some(Arc::new(package));
-            self.live.lock().map_err(|error| error.to_string())?.insert(id.into(), Live { status: "running".into(), data: Contributions::default() });
+            self.live.lock().map_err(|error| error.to_string())?.insert(id.into(), Live { status: "running".into(), data: Contributions::default(), ..Default::default() });
             self.notify();
             return Ok(());
         }
         let mut settings = storage::runtime_settings(&p)?;
+        // Reserved host capability: the plugin may name lists it could not read, and this host
+        // will carry their last confirmed rows itself. Not a user setting and never persisted.
+        settings["_host-failed-task-lists"] = json!(true);
+        settings["_host-task-actions-v2"] = json!(true);
+        // Reserved host capability: a new task may be created without a due date (`create.none.`).
+        settings["_host-task-actions-v3"] = json!(true);
+        // Reserved host capability: the plugin may publish the task lists themselves (including
+        // empty ones) and the action namespaces that create, rename and delete them.
+        settings["_host-task-lists"] = json!(true);
+        // Reserved host capability: the plugin may publish folders and lists' folder membership so
+        // the page groups lists under folders; older hosts reject a publish carrying the keys.
+        settings["_host-task-groups"] = json!(true);
+        // Reserved host capability: the plugin may manage folders and move lists into them. Older
+        // hosts cap the published list-action namespaces at three and would reject the snapshot.
+        settings["_host-list-folders"] = json!(true);
+        // Reserved host capability: a row may declare a ninth action namespace for moving the
+        // task to another list; older hosts reject a publish carrying it.
+        settings["_host-task-move"] = json!(true);
+        // Reserved host capability: a row may declare a tenth namespace for renaming its title;
+        // older hosts reject a publish carrying it.
+        settings["_host-task-rename"] = json!(true);
         let hosted_breaks = crate::eye_care::supports_host_windows(&p.manifest);
         if hosted_breaks { settings["_host-eye-care-windows"] = json!(true); }
         let break_language_english = settings["language"] == "en";
         let break_session = if hosted_breaks { self.app.as_ref().and_then(crate::eye_care::begin_session) } else { None };
+        // "Configured" only asks whether the secret settings hold values, so the UI can tell an
+        // unconfigured plugin from a quiet one without ever seeing the secrets themselves.
+        let settings_configured = settings.as_object().is_none_or(|map| {
+            p.manifest.settings.iter().filter(|s| s.kind == "secret")
+                .all(|s| map.get(&s.key).and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty()))
+        });
+        // Only the masked previews leave the host, never the stored values.
+        let settings_previews: BTreeMap<String, String> = settings.as_object().map(|map| {
+            p.manifest.settings.iter().filter(|s| s.kind == "secret")
+                .filter_map(|s| map.get(&s.key).and_then(Value::as_str)
+                    .filter(|value| !value.trim().is_empty())
+                    .and_then(|value| storage::mask_secret(value).map(|mask| (s.key.clone(), mask))))
+                .collect()
+        }).unwrap_or_default();
         let live = self.live.clone();
         let app = self.app.clone();
         let key = id.to_owned();
@@ -125,7 +180,7 @@ impl Host {
             // ticks itself, an unchanged reading) is not news: no event, no re-render.
             let changed = {
                 let mut current = live.lock().unwrap_or_else(PoisonError::into_inner);
-                let next = Live { status: status.into(), data };
+                let next = Live { status: status.into(), settings_configured, settings_previews: settings_previews.clone(), data };
                 let changed = current.get(&key).is_none_or(|live| *live != next);
                 current.insert(key.clone(), next);
                 changed
@@ -436,10 +491,29 @@ impl Host {
         if !self.enabled { return Ok(Value::Null); }
         let p = self.installed_for_runtime(id)?;
         let live = self.snapshot();
-        let declared = p.manifest.actions.iter().any(|a| a.id == action)
-            || live.live.get(id).is_some_and(|l| l.data.sessions.iter().any(|s| s.action.as_deref() == Some(action)) || l.data.notifications.iter().any(|n| n.action.as_deref() == Some(action)));
+        let data = live.live.get(id).map(|l| &l.data);
+        let row = data.and_then(|d| d.sessions.iter().find(|s| s.action.as_deref() == Some(action)
+            || s.action_prefixes.iter().any(|prefix| action.starts_with(prefix))));
+        // The composer builds its IDs at submit time. The declaring plugin validates the suffix.
+        let create = data.is_some_and(|d| d.composer && action.starts_with("create."));
+        // List management uses the namespaces the plugin declared beside its task lists.
+        let list = data.is_some_and(|d| d.task_list_actions.iter().any(|prefix| action.starts_with(prefix)));
+        let declared = create || list || row.is_some() || p.manifest.actions.iter().any(|a| a.id == action)
+            || data.is_some_and(|d| d.notifications.iter().any(|n| n.action.as_deref() == Some(action)));
         if !declared { return Err("Unknown plugin action".into()); }
+        // A list write reaches the provider like a task write, so it gets the same longer reply
+        // window and the same "unconfirmed" wording when the outcome cannot be known.
+        let task_write = create || list || row.is_some_and(|s| s.kind.as_deref() == Some("task"));
         let reply = self.workers.lock().map_err(|e| e.to_string())?.get(id).ok_or("Plugin is stopped")?.request("action", json!({"id":action}))?;
-        reply.recv_timeout(std::time::Duration::from_secs(16)).map_err(|_| "Plugin action timeout".to_owned())?
+        // A task write may still be executing after the start window; the host keeps waiting for
+        // its outcome. Other actions keep the old 16 s answer.
+        let mut wait = process::ACTION_TIMEOUT + std::time::Duration::from_secs(1);
+        if task_write { wait = process::ACTION_REPLY_TIMEOUT + std::time::Duration::from_secs(1); }
+        let result = reply.recv_timeout(wait)
+            .unwrap_or_else(|_| Err(process::ACTION_UNCONFIRMED.into()));
+        // Existing non-task callers still use the generic timeout feedback.
+        result.map_err(|error| if !task_write && matches!(error.as_str(), process::ACTION_EXPIRED | process::ACTION_UNCONFIRMED) {
+            "Plugin action timeout".into()
+        } else { error })
     }
 }

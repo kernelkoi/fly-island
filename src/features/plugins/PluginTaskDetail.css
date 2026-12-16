@@ -1,0 +1,221 @@
+/* One task's detail popup. Portaled to the body like the page's other floating panels: the
+   scrolling plugin list would clip anything placed inside it. No scrim behind the card — the
+   page's other popovers draw none, and a full-window alpha layer repaints the whole transparent
+   island every frame. The layer only centers the card; clicks pass through to the rows below. */
+
+.plugin-detail-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+}
+
+.plugin-detail {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 340px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--text-1);
+  background: var(--color-popover);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-black) 32%, transparent);
+  font-family: var(--font-ui);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  animation: plugin-detail-in 140ms ease-out;
+}
+
+@keyframes plugin-detail-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plugin-detail { animation: none; }
+}
+
+.plugin-detail__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 6px 8px 12px;
+  border-bottom: 1px solid var(--color-white-a08);
+}
+
+.plugin-detail__title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* The rename input takes the title's place while editing: same weight, ellipsis-free
+   (an input must not eat the caret's room), one line only. */
+.plugin-detail__rename {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.plugin-detail__rename:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; border-radius: var(--corner-xs); }
+
+.plugin-detail__rename-btn {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-xs);
+  color: var(--text-3);
+  background: transparent;
+  cursor: pointer;
+}
+
+.plugin-detail__rename-btn:hover { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-detail__rename-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-detail__close {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-xs);
+  color: var(--text-3);
+  background: transparent;
+  cursor: pointer;
+}
+
+.plugin-detail__close:hover { color: var(--text-1); background: var(--color-white-a08); }
+.plugin-detail__close:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-detail__body {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--ink-rgb), 0.24) transparent;
+  padding: 8px 12px 12px;
+}
+
+/* The provider's body is plain text with newlines; whitespace is part of it. */
+.plugin-detail__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+/* The editable body (R26): the same space as the read-only text, ready to type in. */
+.plugin-detail__input {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  padding: 6px 8px;
+  color: var(--text-1);
+  background: var(--color-white-a08);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  font-family: var(--font-ui);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  line-height: 1.5;
+}
+
+.plugin-detail__input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -1px; }
+
+.plugin-detail__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.plugin-detail__save,
+.plugin-detail__cancel {
+  min-height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--corner-xs);
+  font: inherit;
+  font-size: calc(11px * var(--island-font-scale, 1));
+  cursor: pointer;
+}
+
+.plugin-detail__save { color: var(--color-on-accent, #fff); background: var(--color-accent); }
+.plugin-detail__save:disabled { opacity: 0.5; cursor: default; }
+.plugin-detail__save:focus-visible,
+.plugin-detail__cancel:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.plugin-detail__cancel { color: var(--text-2); background: var(--color-white-a08); }
+.plugin-detail__cancel:hover { color: var(--text-1); }
+.plugin-detail__cancel:disabled { opacity: 0.5; cursor: default; }
+
+.plugin-detail__saved {
+  color: var(--color-accent);
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+
+.plugin-detail__items {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plugin-detail__item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.plugin-detail__item-check {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  color: var(--color-accent);
+}
+
+.plugin-detail__item-title { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.plugin-detail__item-title--done { color: var(--text-3); text-decoration: line-through; }
+
+/* The plugin answered with nothing to show, or with an error: one quiet line, like the page's. */
+.plugin-detail__empty,
+.plugin-detail__loading {
+  margin: 0;
+  color: var(--text-3);
+  line-height: 1.35;
+}
+
+.plugin-detail__failed {
+  margin: 0;
+  padding: 8px 12px 12px;
+  color: var(--color-error-text);
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}

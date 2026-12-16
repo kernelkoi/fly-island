@@ -15,6 +15,7 @@ import { initializeFirstLaunchDefaults } from "./windows/island/initializeDefaul
 import { installAppLogCapture } from "./features/diagnostics/appLogCapture";
 import { logStartupSettings } from "./features/diagnostics/islandSettings";
 import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
+import { PluginFocusProvider } from "./features/plugins/PluginFocusContext";
 import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
@@ -111,7 +112,9 @@ async function mountApp() {
             <ScreenshotWindow />
           </ScreenshotErrorBoundary>
         ) : (
-          <IslandApp />
+          <PluginFocusProvider>
+            <IslandApp />
+          </PluginFocusProvider>
         )}
       </React.Suspense></I18nProvider>
     </React.StrictMode>,

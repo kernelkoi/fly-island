@@ -4,7 +4,7 @@ import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
 import type { LocaleCode, Translations } from "../../i18n";
 import { isPluginBarPage, type BarPluginPage } from "./barRegistry";
-import type { BuiltinPageDot, PageDot } from "./types";
+import type { BuiltinPageDot, HeaderPage } from "./types";
 
 export const PAGE_ICONS: Record<BuiltinPageDot, LucideIcon> = {
   todo: ListChecks,
@@ -24,11 +24,13 @@ export const PAGE_ICONS: Record<BuiltinPageDot, LucideIcon> = {
 export const DRAWER_ICON = LayoutGrid;
 type PluginVisual = Pick<BarPluginPage, "page" | "name" | "icon">;
 
-export function barPageClass(page: PageDot) {
-  return page === "qq" ? "messages" : isPluginBarPage(page) ? "plugin" : page;
+export function barPageClass(page: HeaderPage) {
+  return page === "qq" ? "messages" : page === "plugins" ? "plugins" : isPluginBarPage(page) ? "plugin" : page;
 }
 
-export function barPageVisual(page: PageDot, plugins: readonly PluginVisual[], t: Translations, locale: LocaleCode) {
+/** The shared plugin tasks page wears a plugin's own mark when one plugin publishes it. */
+export function barPageVisual(page: HeaderPage, plugins: readonly PluginVisual[], t: Translations, locale: LocaleCode) {
+  if (page === "plugins") return { Icon: Puzzle, label: t.plugins.title };
   if (isPluginBarPage(page)) {
     const plugin = plugins.find((item) => item.page === page);
     const label = plugin

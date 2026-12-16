@@ -34,6 +34,8 @@ export function getShelfExpandedHeight(items: number) {
 }
 // Header, direction bar, a few lines of source, the result and the action row.
 const TRANSLATION_EXPANDED_ISLAND_HEIGHT = 420;
+// Plugin pages scroll inside this height, like the translation page.
+const PLUGINS_EXPANDED_ISLAND_HEIGHT = 420;
 // The weather page (ForecastPanel.css): the island's chrome (86) around the borderless current
 // block (77: the 38px headline with its trend pill, a 10px gap, the 17px what-to-wear line and
 // 12px of padding), the hairline + 6px scroll inset (7), plus 37px per listed day; past the panel
@@ -82,7 +84,7 @@ export function getPluginExpandedHeight(rows: number, actions: number) {
   return PLUGIN_ISLAND_CHROME + PLUGIN_PANEL_PADDING + PLUGIN_HEAD + PLUGIN_GAP + list + actionRow;
 }
 
-type ExpandedHeightInput = {
+export type ExpandedHeightInput = {
   page: IslandPage;
   todoPageMode: TodoPageMode;
   todos: TodoItem[];
@@ -220,6 +222,8 @@ export function getExpandedIslandHeight({
                   })
                 : null),
             )
+      : page === "plugins"
+        ? Math.min(PLUGINS_EXPANDED_ISLAND_HEIGHT, maxPanelHeight)
       : page === "clipboard"
         ? getClipboardExpandedHeight(clipboardVisibleRows)
         : page === "plugin:device-battery" || page === "plugin:wireless-battery" ? Math.min(420, maxPanelHeight)

@@ -12,10 +12,13 @@ import { SettingsWindow } from "../../src/windows/settings/SettingsWindow";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { PLUGINS_EVENT, type InstalledPlugin, type PluginManifest } from "../../src/features/plugins/api";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
+import { PLUGIN_TASK_CONTROLS_KEY, type PluginTaskControl } from "../../src/features/plugins/task-controls/storage";
+import { PLUGIN_VIEW_STORAGE_KEY } from "../../src/features/plugins/pluginViewDefault";
 import { pluginMock } from "./settingsMocks";
 import eyeCare from "../../plugins/eye-care/fly-island-plugin.json";
 import minimax from "../../plugins/minimax/fly-island-plugin.json";
 import deviceBattery from "../../plugins/device-battery/fly-island-plugin.json";
+import dida365 from "../../plugins/dida365/fly-island-plugin.json";
 import wirelessBattery from "../../plugins/wireless-battery/fly-island-plugin.json";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
@@ -30,12 +33,16 @@ const restore = () => {
 };
 window.addEventListener("beforeunload", restore);
 localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-for (const key of [NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, "fly-island-settings"]) localStorage.removeItem(key);
+for (const key of [NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, PLUGIN_TASK_CONTROLS_KEY, "fly-island-settings"]) localStorage.removeItem(key);
 
 const t = TRANSLATIONS[locale].settings;
 const market = t.plugins.market;
-const manifests = [eyeCare, minimax, deviceBattery, wirelessBattery].map((raw) => ({
+const testAction = { id: "check", label: { "zh-CN": "检查配置", en: "Check setup" } };
+const manifests = [eyeCare, minimax, deviceBattery, dida365, wirelessBattery].map((raw) => ({
   actions: [], ...raw,
+  // Eye care gets one action and no panel here only, to check that a standalone page keeps
+  // actions and settings in cards of their own.
+  ...(raw.id === "eye-care" ? { actions: [testAction], contributes: [] } : {}),
   settings: ("settings" in raw ? raw.settings as Record<string, unknown>[] : []).map((setting) => ({ options: [], ...setting })),
 })) as unknown as PluginManifest[];
 const installed: Record<string, InstalledPlugin> = {};
@@ -126,6 +133,22 @@ if (!query.has("test")) {
     && one(".settings-sidebar__item[data-category='plugin:eye-care']")?.getAttribute("aria-current") === "page",
     "Open settings on the card goes to the plugin's page with its settings");
   check(fits(one(".editor-panel")!) && fits(group("eye-care")!), "The plugin's page does not overflow");
+  const intro = one(".editor-panel .plugin-group__intro");
+  check(intro?.textContent?.includes(market.items["eye-care"].name)
+    && intro.textContent?.includes(eyeCareManifest.description[locale])
+    && intro.textContent?.includes(`v${eyeCareManifest.version}`)
+    && intro.textContent?.includes(t.plugins.status.stopped)
+    && appIcon(intro.querySelector(".plugin-group__intro-icon img"), "eye-care"),
+    "A standalone page opens with the plugin's mark, pitch, version and state");
+  const standalone = groups();
+  check(standalone.length === 2 && !standalone[0].querySelector("h2")
+    && standalone[1].querySelector("h2")?.textContent === t.plugins.actions
+    && standalone[1].textContent?.includes(testAction.label[locale])
+    && !standalone[0].textContent?.includes(testAction.label[locale]),
+    "A standalone page keeps its settings and actions in separate cards");
+  const permissionDetails = one<HTMLDetailsElement>(".editor-panel .plugin-group__permission-details");
+  check(permissionDetails?.open === false && permissionDetails.textContent?.includes(t.plugins.permission["desktop-windows"]),
+    "Permissions stay folded away under the cards");
 
   installed["eye-care"].enabled = false;
   await act(async () => { await emit(PLUGINS_EVENT); });
@@ -211,7 +234,90 @@ if (!query.has("test")) {
   await open("messages");
   check(!group("dingtalk") && !group("telegram"), "Uninstalling removes the message groups");
 
+  const taskText = t.plugins.taskControls;
+  const filterSortText = t.plugins.filtersSort;
+  const sortModes = TRANSLATIONS[locale].plugins.sortModes;
+  const groupByTitle = (text: string) => groups().find((item) => item.querySelector("h2")?.textContent === text);
+  const taskGroup = () => groupByTitle(taskText.title);
+  const filterSortGroup = () => groupByTitle(filterSortText.title);
+  const taskControlKeys = Object.keys(taskText.labels) as PluginTaskControl[];
+  const filterSortKeys = taskControlKeys.filter((key) => ["listFilter", "dateFilter", "priorityFilter", "sort"].includes(key));
+  const controlGroup = (key: PluginTaskControl) => filterSortKeys.includes(key) ? filterSortGroup() : taskGroup();
+  const taskSwitch = (key: PluginTaskControl) => [...(controlGroup(key)?.querySelectorAll<HTMLInputElement>("input[role=switch]") ?? [])]
+    .find((input) => input.labels?.[0]?.textContent === taskText.labels[key])!;
+  const sortSelect = () => filterSortGroup()?.querySelector<HTMLButtonElement>(".settings-select button[role=combobox]");
+  await act(async () => {
+    pluginMock.handle?.("install_plugin", { id: dida365.id, enable: true });
+    await emit(PLUGINS_EVENT);
+  });
+  await wait();
+  await open("plugins");
+  check(!taskGroup(), "TickTick's display controls are absent from the Plugins page");
+  await open("plugin:dida365");
+  const taskOnlyKeys = taskControlKeys.filter((key) => !filterSortKeys.includes(key));
+  check(title() === dida365.name[locale] && taskGroup()?.querySelectorAll("input[role=switch]").length === taskOnlyKeys.length
+    && taskOnlyKeys.every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled),
+  "TickTick's own page keeps the general switches in their own group, all on by default");
+  check(filterSortGroup()?.querySelectorAll("input[role=switch]").length === filterSortKeys.length
+    && filterSortKeys.every((key) => taskSwitch(key)?.checked && !taskSwitch(key).disabled)
+    && sortSelect()?.textContent === sortModes.due.label,
+  "The filters and sorting group holds the four switches, all on, with due as the default order");
+  // Turning the sort switch off hides the default order; turning it back on shows the saved one.
+  await act(async () => taskSwitch("sort").click());
+  check(!sortSelect(), "Turning sort off hides the default order row");
+  await act(async () => taskSwitch("sort").click());
+  check(sortSelect()?.textContent === sortModes.due.label, "Turning sort back on keeps the saved default order");
+  // Picking an order stores it for the page's next open. The page can hold another select in its
+  // manifest settings, so keep both the trigger and the options inside this group; the settings
+  // panel scrolls, and a select whose trigger is outside the viewport closes itself again.
+  await act(async () => sortSelect()!.scrollIntoView({ block: "center" }));
+  await wait();
+  await act(async () => sortSelect()!.click());
+  await wait();
+  await act(async () => [...(filterSortGroup()?.querySelectorAll<HTMLElement>(".select-control__option") ?? [])]
+    .find((item) => item.dataset.value === "updated")!.click());
+  await wait();
+  check(sortSelect()?.textContent === sortModes.updated.label
+    && JSON.parse(localStorage.getItem(PLUGIN_VIEW_STORAGE_KEY)!)?.dida365?.sort === "updated",
+  "Picking a default order stores it for the next open");
+  await act(async () => taskSwitch("quickAddDate").click());
+  await act(async () => taskSwitch("quickAdd").click());
+  await act(async () => taskSwitch("details").click());
+  check(taskSwitch("quickAddDate").disabled && !taskSwitch("quickAddDate").checked
+    && taskSwitch("quickAddPriority").disabled && taskSwitch("quickAddPriority").checked
+    && taskSwitch("editBody").disabled && taskSwitch("editBody").checked && taskSwitch("schedule").checked,
+  "Turning off the parents disables child switches without changing their saved values or unrelated controls");
+  await open("plugins");
+  await open("plugin:dida365");
+  await act(async () => taskSwitch("quickAdd").click());
+  check(!taskSwitch("quickAddDate").disabled && !taskSwitch("quickAddDate").checked && taskSwitch("quickAddPriority").checked,
+    "Reopening settings and re-enabling quick add restores the previous child choices");
+
+  const otherWindow = document.createElement("iframe");
+  otherWindow.hidden = true;
+  document.body.append(otherWindow);
+  try {
+    await act(async () => {
+      const storage = otherWindow.contentWindow!.localStorage;
+      storage.setItem(PLUGIN_TASK_CONTROLS_KEY, JSON.stringify({ dida365: { bookmark: false } }));
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    });
+    check(!taskSwitch("bookmark").checked && taskSwitch("quickAddDate").checked && !taskSwitch("editBody").disabled,
+      "A storage change from another same-origin browsing context updates mounted settings without reopening");
+    await act(async () => {
+      const storage = otherWindow.contentWindow!.localStorage;
+      storage.setItem(PLUGIN_VIEW_STORAGE_KEY, JSON.stringify({ dida365: { sort: "priority" } }));
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    });
+    check(sortSelect()?.textContent === sortModes.priority.label,
+      "The default order also follows a change from another same-origin browsing context");
+  } finally {
+    otherWindow.remove();
+  }
+
   // Unlisted packages may be loaded locally without being offered in the market.
+  // TickTick's page from the checks above is removed first, so the feature list below is the fixed one plus the battery.
+  pluginMock.handle("uninstall_plugin", { id: dida365.id });
   pluginMock.handle("install_plugin", { id: "wireless-battery", enable: true });
   await act(async () => { await emit(PLUGINS_EVENT); });
   await wait();
@@ -220,7 +326,7 @@ if (!query.has("test")) {
   await open("plugins");
   check(appIcon(cardIcon("wireless-battery"), "wireless-battery"), "Wireless battery has its colour icon on the installed card");
   await open("plugin:wireless-battery");
-  check(title() === wirelessBattery.name[locale] && field(label(manifests[3], "alert-percent"))
+  check(title() === wirelessBattery.name[locale] && field(label(manifests[4], "alert-percent"))
     && appIcon(one(".settings-sidebar__item[data-category='plugin:wireless-battery'] .settings-category-icon"), "wireless-battery")
     && group("wireless-battery"),
     "Wireless battery has its sidebar colour icon and its own settings with the threshold");

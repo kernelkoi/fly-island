@@ -1,8 +1,13 @@
-export { refreshPlugins, usePlugins, usePluginsReady } from "./usePlugins";
+export { pluginsLoaded, refreshPlugins, usePlugins, usePluginsReady } from "./usePlugins";
+export { dida365OpenCount } from "./dida365SlotCount";
+export { useDida365Slot } from "./useDida365Slot";
+export { PluginTasksPanel } from "./PluginTasksPanel";
+export { PluginIcon } from "./PluginIcon";
 export { hasAudioOutputSettings } from "./audioOutputs";
 export { usePluginAudioOutputs } from "./usePluginAudioOutputs";
 export { islandPanelActions } from "./panelActions";
 export { PLUGINS_ENABLED } from "../releaseFlags.ts";
 export { runPluginAction } from "./api";
-export type { PluginsSnapshot, PluginQuota, PluginNotification } from "./api";
+export type { PluginsSnapshot, PluginQuota, PluginSession, PluginNotification } from "./api";
+export { PluginQuotaRings } from "../agent-status/PluginQuotaRings";
 export * from "./native";

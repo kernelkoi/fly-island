@@ -51,6 +51,8 @@ export type IslandFeatures = {
   wecom?: boolean;
   /** The AI Agent switch; off hides the Agent page. */
   agents: boolean;
+  /** An enabled plugin publishes sessions, so the plugins page exists (release flag aside). */
+  plugins?: boolean;
   /** Translation is on and set to open as an island page rather than its own window. */
   translation: boolean;
   battery?: boolean;
@@ -64,7 +66,7 @@ export type IslandFeatures = {
   pluginPages?: readonly PluginPageInfo[];
 };
 
-const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "forecast", "history"];
+const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "plugins", "translation", "battery", "offWorkCountdown", "forecast", "history"];
 
 /**
  * A plugin's name in the reader's language, falling back to English when the
@@ -115,6 +117,7 @@ export function pluginPagesFrom(installed: Record<string, InstalledPlugin>, live
 
 export function isPageEnabled(page: IslandPage, features: IslandFeatures): boolean {
   if (page === "settings") return true;
+  if (page === "plugins") return PLUGIN_RUNTIME_ENABLED && features.plugins === true;
   if (page === "history") return features.history === true;
   if (isPluginPage(page)) return features.pluginPages?.some((info) => info.page === page) ?? false;
   return page === "qq"

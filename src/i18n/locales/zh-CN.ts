@@ -20,6 +20,7 @@ import * as eyeCare from "../sections/eyeCare.ts";
 import * as offWorkCountdown from "../sections/offWorkCountdown.ts";
 import * as forecast from "../sections/forecast.ts";
 import * as pluginPanel from "../sections/pluginPanel.ts";
+import * as plugins from "../sections/plugins.ts";
 import * as screenshot from "../sections/screenshot.ts";
 import * as settings from "../sections/settings/index.ts";
 
@@ -57,6 +58,7 @@ const zhCN: Translations = {
   pluginPanel: pluginPanel.zhCN,
   eyeCare: eyeCare.zhCN,
   deviceBattery,
+  plugins: plugins.zhCN,
   forecast: forecast.zhCN,
   externalStorage: externalStorage.zhCN,
   offWorkCountdown: offWorkCountdown.zhCN,

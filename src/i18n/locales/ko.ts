@@ -2,6 +2,7 @@ import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
+import { en as pluginPageEn } from "../sections/plugins.ts";
 
 const ko: Translations = {
   localeLabel: "한국어",
@@ -300,6 +301,9 @@ const ko: Translations = {
     collapsedLyricsLabel: "가사",
     calendar: "달력",
     shelfCount: (count) => (count === 1 ? "선반에 파일 1개" : `선반에 있는 ${count} 파일`),
+    dida365Slot: (count, list) => list
+      ? `TickTick「${list}」작업 ${count}개 남음, 플러그인 페이지 열기`
+      : `TickTick 작업 ${count}개 남음, 플러그인 페이지 열기`,
     layoutEditor: "레이아웃 편집기",
   },
   battery: {
@@ -916,6 +920,24 @@ const ko: Translations = {
     outputDisconnected: "선택한 출력의 연결이 끊겼습니다. 다른 출력을 선택하세요.",
     lowAlert: (device, percent) => `${percent}%의 ${device} — 충전 시간`,
   },
+  // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
+  plugins: {
+    ...pluginPageEn,
+    focusMenu: (title) => `집중 시간: ${title}`,
+    focusNoTimer: "타이머 없음",
+    focusCustom: "사용자 지정 시간",
+    scheduleChangeDate: "날짜 변경",
+    schedulePickHint: "달력에서 새 날짜를 선택하세요",
+    scheduleViewDate: "새 날짜 보기",
+    scheduleCancel: "취소",
+    scheduleNoRepeat: "반복 안 함",
+    scheduleSetRepeat: "반복 설정",
+    scheduleTimeUnknown: "시간을 불러올 수 없음",
+    scheduleSpecificTime: "시간 지정",
+    scheduleTimeRequired: "새 날짜를 저장하기 전에 종일을 선택하거나 시간을 입력하세요.",
+    scheduleCannotKeepTime: "이 플러그인 버전은 기존 마감 시간을 유지할 수 없습니다. 날짜를 변경하기 전에 업데이트하세요.",
+    scheduleSplitUpdates: "이 플러그인 버전에서는 날짜, 시간, 반복을 함께 저장할 수 없습니다. 따로 변경하세요.",
+  },
   forecast: {
     title: "날씨 예보",
     today: "오늘",
@@ -1369,10 +1391,43 @@ const ko: Translations = {
       },
       checkUpdate: "업데이트 확인",
       runAction: "실행",
+      actionDone: "완료됨",
+      actions: "작업",
       openSettings: "설정 열기",
       guide: "플러그인 개발 가이드",
       guideHint: "플러그인이 무엇인지, 섬의 소스를 변경하는 방법, PR에 필요한 데모 및 세부 정보, 검토 및 릴리스 작동 방식을 살펴보세요.",
       readGuide: "가이드 읽기",
+      taskControls: {
+        title: "아일랜드에 표시",
+        hint: "아일랜드의 작업 페이지에 표시할 기능을 선택하세요. 숨겨도 작업이나 목록은 변경되지 않습니다.",
+        labels: {
+          calendar: "캘린더 보기", sync: "지금 동기화", search: "작업 검색", bookmark: "기본 보기로 돌아가기",
+          listFilter: "목록으로 필터링", dateFilter: "날짜로 필터링", priorityFilter: "우선순위로 필터링", sort: "정렬 방식",
+          quickAdd: "작업 빠르게 추가", quickAddDate: "날짜 선택", quickAddPriority: "우선순위 선택",
+          details: "작업 세부 정보", editBody: "본문 편집", schedule: "일정 편집", moveTask: "목록으로 이동", focus: "집중", deleteTask: "작업 삭제",
+        },
+      },
+      defaultView: {
+        title: "기본 보기",
+        hint: "작업 페이지는 처음 열 때 이 보기와 필터로 열리고, 이후에는 마지막에 닫았던 페이지에서 이어집니다. 도구 모음의 북마크로 언제든 여기로 돌아올 수 있습니다. 접힌 섬 아이콘도 같은 목록, 날짜, 우선순위로 미완료 작업을 집계합니다. 같은 그룹 안에서는 하나만 맞아도 되고, 그룹 사이는 모두 맞아야 합니다. 그룹이 비어 있으면 해당 그룹의 모든 값을 뜻합니다.",
+        view: "열 때",
+        views: { today: "작업", calendar: "캘린더" },
+        list: "목록",
+        date: "날짜",
+        priority: "우선순위",
+      },
+      filtersSort: {
+        title: "필터 및 정렬",
+        hint: "섬 작업 페이지에 표시할 필터와 정렬 항목을 선택합니다. 끄더라도 작업이나 목록은 바뀌지 않으며, 기본 정렬은 페이지를 열 때의 순서만 정하고 페이지에서 바꾼 정렬은 이 값을 바꾸지 않습니다.",
+        defaultSort: "기본 정렬",
+        defaultSortHint: "작업 페이지를 열 때마다 이 순서를 사용합니다. 페이지에서 바꾼 정렬은 해당 페이지에만 적용됩니다.",
+      },
+      islandSlot: {
+        title: "섬 아이콘",
+        show: "접힌 섬에 미완료 작업 수 표시",
+        description: "끄면 접힌 섬에 TickTick 아이콘이 더 이상 표시되지 않습니다. 섬 안의 작업 페이지는 그대로입니다.",
+        hint: "미완료 수는 '기본 보기'의 목록, 날짜, 우선순위를 따릅니다.",
+      },
       openGuideFailed: "가이드를 열 수 없습니다. 다시 시도해 주세요.",
       empty: "아직 플러그인이 없습니다",
       installed: "설치됨",
@@ -1392,6 +1447,14 @@ const ko: Translations = {
       directory: "로컬 플러그인 폴더",
       load: "로드",
       secret: "자격 증명을 교체하려면 입력하세요.",
+      clear: "지우기",
+      show: "자격 증명 표시",
+      hide: "자격 증명 숨기기",
+      saved: "저장됨",
+      removeSecret: "API 키 삭제",
+      confirmRemoveSecret: "저장된 API 키를 삭제하시겠습니까? 다시 입력해야 합니다: ",
+      removeSecretConfirm: "삭제 확인",
+      cancelRemoveSecret: "취소",
       status: {
         starting: "시작",
         running: "달리기",
@@ -1886,6 +1949,7 @@ const ko: Translations = {
             battery: "노트북 배터리",
             centeredClock: "중앙 시계",
             offWorkCountdown: "퇴근 카운트다운",
+            dida365: "TickTick 미완료",
           },
           textSample: "샘플 작업",
           moveLabel: (name) => `"${name}" 이동: 드래그하거나 왼쪽 및 오른쪽 화살표 키를 누릅니다. 아래쪽 화살표를 누르면 섬 밖으로 나옵니다.`,

@@ -2,6 +2,7 @@ import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
+import { en as pluginPageEn } from "../sections/plugins.ts";
 
 const ja: Translations = {
   localeLabel: "日本語",
@@ -300,6 +301,9 @@ const ja: Translations = {
     collapsedLyricsLabel: "歌詞",
     calendar: "カレンダー",
     shelfCount: (count) => (count === 1 ? "棚にファイルが 1 つあります" : `シェルフ上の ${count} ファイル`),
+    dida365Slot: (count, list) => list
+      ? `TickTick の「${list}」に未完了タスクがあと ${count} 件、プラグインページを開く`
+      : `TickTick のタスクがあと ${count} 件、プラグインページを開く`,
     layoutEditor: "レイアウトエディター",
   },
   battery: {
@@ -916,6 +920,24 @@ const ja: Translations = {
     outputDisconnected: "選択した出力は切断されています。別の出力を選択してください。",
     lowAlert: (device, percent) => `${device} ${percent}% — 充電時間`,
   },
+  // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
+  plugins: {
+    ...pluginPageEn,
+    focusMenu: (title) => `集中時間：${title}`,
+    focusNoTimer: "タイマーなし",
+    focusCustom: "カスタム時間",
+    scheduleChangeDate: "日付を変更",
+    schedulePickHint: "カレンダーで新しい日付を選択",
+    scheduleViewDate: "新しい日付を表示",
+    scheduleCancel: "キャンセル",
+    scheduleNoRepeat: "繰り返さない",
+    scheduleSetRepeat: "繰り返しを設定",
+    scheduleTimeUnknown: "時刻を取得できません",
+    scheduleSpecificTime: "時刻を指定",
+    scheduleTimeRequired: "新しい日付を保存する前に、終日を選ぶか時刻を入力してください。",
+    scheduleCannotKeepTime: "このバージョンのプラグインでは元の時刻を保持できません。日付を変える前に更新してください。",
+    scheduleSplitUpdates: "このバージョンでは日付・時刻と繰り返しを同時に保存できません。別々に変更してください。",
+  },
   forecast: {
     title: "天気予報",
     today: "今日",
@@ -1369,10 +1391,43 @@ const ja: Translations = {
       },
       checkUpdate: "アップデートを確認する",
       runAction: "走る",
+      actionDone: "完了しました",
+      actions: "操作",
       openSettings: "設定を開く",
       guide: "プラグイン開発ガイド",
       guideHint: "プラグインとは何か、アイランドのソースを変更する方法、PR に必要なデモと詳細、レビューとリリースの仕組み。",
       readGuide: "ガイドを読む",
+      taskControls: {
+        title: "アイランドに表示",
+        hint: "アイランドのタスクページに表示する操作項目を選びます。非表示にしてもタスクやリストは変わりません。",
+        labels: {
+          calendar: "カレンダー表示", sync: "今すぐ同期", search: "タスクを検索", bookmark: "既定の表示に戻る",
+          listFilter: "リストで絞り込み", dateFilter: "日付で絞り込み", priorityFilter: "優先度で絞り込み", sort: "並べ替え",
+          quickAdd: "タスクをすばやく追加", quickAddDate: "日付を選択", quickAddPriority: "優先度を選択",
+          details: "タスクの詳細", editBody: "本文を編集", schedule: "スケジュールを編集", moveTask: "リストへ移動", focus: "集中", deleteTask: "タスクを削除",
+        },
+      },
+      defaultView: {
+        title: "既定の表示",
+        hint: "タスクページは初回にこの表示と絞り込みで開き、以降は前回閉じたときのページから続きます。ツールバーのブックマークでいつでもここに戻れます。折りたたんだ島のアイコンも同じリスト・日付・優先度で未完了数を数えます。同じグループ内はいずれかに一致すれば対象になり、グループ間はすべて一致する必要があります。グループが空ならそのグループのすべてが対象です。",
+        view: "開いたとき",
+        views: { today: "タスク", calendar: "カレンダー" },
+        list: "リスト",
+        date: "日付",
+        priority: "優先度",
+      },
+      filtersSort: {
+        title: "フィルターと並び順",
+        hint: "島のタスクページに表示するフィルターと並び順の項目を選びます。オフにしてもタスクやリストは変更されません。既定の並び順はページを開くときの順序だけを決め、ページ上での切り替えでは変わりません。",
+        defaultSort: "既定の並び順",
+        defaultSortHint: "タスクページを開くたびにこの順で並びます。ページ上での変更はそのページだけに反映されます。",
+      },
+      islandSlot: {
+        title: "アイランドのアイコン",
+        show: "折りたたんだアイランドに未完了数を表示",
+        description: "オフにすると、折りたたんだアイランドに TickTick のアイコンが表示されなくなります。アイランドを開いたときのタスクページは変わりません。",
+        hint: "未完了数は「既定の表示」のリスト・日付・優先度に従います。",
+      },
       openGuideFailed: "ガイドを開けませんでした。もう一度試してください。",
       empty: "まだプラグインがありません",
       installed: "インストール済み",
@@ -1392,6 +1447,14 @@ const ja: Translations = {
       directory: "ローカルプラグインフォルダー",
       load: "ロード",
       secret: "資格情報を置き換えるために入力してください",
+      clear: "クリア",
+      show: "資格情報を表示",
+      hide: "資格情報を隠す",
+      saved: "保存済み",
+      removeSecret: "API キーを削除",
+      confirmRemoveSecret: "保存済みの API キーを削除しますか？再入力が必要です： ",
+      removeSecretConfirm: "削除して確認",
+      cancelRemoveSecret: "キャンセル",
       status: {
         starting: "開始",
         running: "ランニング",
@@ -1886,6 +1949,7 @@ const ja: Translations = {
             battery: "ノートPCバッテリー",
             centeredClock: "中央時計",
             offWorkCountdown: "退勤までのカウントダウン",
+            dida365: "TickTick の未完了",
           },
           textSample: "サンプルタスク",
           moveLabel: (name) => `「${name}」を移動: ドラッグするか、左右の矢印キーを押します。下矢印を押すと島から外れます`,

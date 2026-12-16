@@ -40,14 +40,22 @@ export function saveTrayVisible(visible: boolean): boolean {
 // Main island -> settings window request to reveal a section; survives the window being created.
 export const SETTINGS_FOCUS_STORAGE_KEY = "fly-island-settings-focus";
 
-export type SettingsFocusSection = "savePath" | "translation" | "music" | "mail" | "updates" | "plugins" | "devices" | "shelf"
-  | "agents" | "agentConnect" | "agentAlerts" | "sounds" | "agentApprovals" | `plugin:${string}`;
+const FOCUS_SECTIONS = ["savePath", "translation", "music", "mail", "updates", "plugins", "devices", "shelf",
+  "agents", "agentConnect", "agentAlerts", "sounds", "agentApprovals"] as const;
+
+/** A fixed page, or a plugin's own page (`plugin:<id>`) when the island asks for its settings. */
+export type SettingsFocusSection = (typeof FOCUS_SECTIONS)[number] | `plugin:${string}`;
 
 export function isPluginSettingsFocus(value: unknown): value is `plugin:${string}` {
   return typeof value === "string" && /^plugin:[a-z][a-z0-9.-]{0,99}$/.test(value);
 }
 
 export const FOCUS_REQUEST_MAX_AGE_MS = 10_000;
+
+function isFocusSection(value: unknown): value is SettingsFocusSection {
+  return typeof value === "string"
+    && ((FOCUS_SECTIONS as readonly string[]).includes(value) || isPluginSettingsFocus(value));
+}
 
 export function takeFocusRequest(): SettingsFocusSection | null {
   const stored = window.localStorage.getItem(SETTINGS_FOCUS_STORAGE_KEY);
@@ -64,8 +72,7 @@ export function takeFocusRequest(): SettingsFocusSection | null {
       requestedAt?: unknown;
     };
 
-    return (request.section === "savePath" || request.section === "translation" || request.section === "music" || request.section === "mail" || request.section === "updates" || request.section === "plugins" || request.section === "devices" || request.section === "shelf" ||
-      request.section === "agents" || request.section === "agentConnect" || request.section === "agentAlerts" || request.section === "sounds" || request.section === "agentApprovals" || isPluginSettingsFocus(request.section)) &&
+    return isFocusSection(request.section) &&
       typeof request.requestedAt === "number" &&
       Date.now() - request.requestedAt < FOCUS_REQUEST_MAX_AGE_MS
       ? request.section

@@ -21,8 +21,8 @@ import { MessageSourceIcon } from "../../features/messages/MessageSourceIcon";
 import { MessageNoticeReader } from "../../features/messages/MessageNoticeReader";
 // After CollapsedMessageContent, matching the original stylesheet order.
 import { MusicWaveButton } from "../../features/media/MusicWaveButton";
-import { isOfficeSource, messagePreviewText, type MessagePreview, type MessageSource } from "../../features/messages/messagePreview";
-import { openOfficeClient } from "../../features/messages/office-im/useOfficeIm";
+import { messagePreviewText, type MessagePreview, type MessageSource } from "../../features/messages/messagePreview";
+import { openPreviewSource } from "./openPreviewSource";
 import type { MailController } from "../../features/messages/mail/MailPanel";
 import { MailOtpCode } from "../../features/messages/mail/MailOtpCode";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
@@ -33,6 +33,8 @@ import { CollapsedCenteredClock, useCenteredClock } from "../../features/centere
 import { useTranslation } from "../../i18n";
 import { TodoCountdown } from "../../features/todos/TodoCountdown";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
+import { Dida365CollapsedSlot } from "../../features/plugins/Dida365CollapsedSlot";
+import { useDida365Slot } from "../../features/plugins/useDida365Slot";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
@@ -64,6 +66,8 @@ type IslandCollapsedBarProps = {
   collapsedLabel: string;
   collapsedTaskTitle: string | null;
   todoTimer?: TodoTimer | null;
+  /** The countdown of the plugin task being worked on, shown beside its title. */
+  pluginFocusTimer?: TodoTimer | null;
   todoRotation?: TodoRotationDisplay | null;
   collapsedTodoCount: number | null;
   todoBadge?: TodoIconDisplay | null;
@@ -121,6 +125,7 @@ export function IslandCollapsedBar({
   collapsedLabel,
   collapsedTaskTitle,
   todoTimer = null,
+  pluginFocusTimer = null,
   todoRotation = null,
   collapsedTodoCount,
   todoBadge,
@@ -148,15 +153,13 @@ export function IslandCollapsedBar({
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
   const offWork = useWorkCountdownSettings();
+  const dida365 = useDida365Slot();
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
-  const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock")
-    && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
+  const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock") && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
   const centerClock = isCenteredClockPosition(collapsedOrder);
-  const clock = centeredClockVisible && <CollapsedCenteredClock className={centerClock ? "island__centered-clock" : ""}
-    settings={centeredClock.settings} active={!isExpanded && !isTucked} />;
-  const clockWeatherVisible = clockWeather.installed && clockWeather.settings.showClock
-    && !(centeredClock.installed && collapsedLayout.includes("centeredClock") && (centeredClock.settings.showTime || centeredClock.settings.showDate));
+  const clock = centeredClockVisible && <CollapsedCenteredClock className={centerClock ? "island__centered-clock" : ""} settings={centeredClock.settings} active={!isExpanded && !isTucked} />;
+  const clockWeatherVisible = clockWeather.installed && clockWeather.settings.showClock && !(centeredClock.installed && collapsedLayout.includes("centeredClock") && (centeredClock.settings.showTime || centeredClock.settings.showDate));
   const weatherOn = clockWeather.installed && clockWeather.settings.showWeather && collapsedLayout.includes("weather");
   const weather = useCurrentWeather(weatherOn, clockWeather.settings.location);
   // A pending update shows a red dot even collapsed, so it is not missed.
@@ -174,31 +177,7 @@ export function IslandCollapsedBar({
   // Opens where the previewed message lives: the mail reader, or QQ / WeChat (else their page).
   const openPreview = (shown: MessagePreview) => {
     onPreviewViewed?.();
-    const source = shown.source;
-    if (source === "plugin") { onOpenMessages(source); return; }
-    if (source === "telegram") {
-      if (telegram && shown.telegramId) {
-        void telegram.openNotice(shown.telegramId).then((opened) => {
-          if (!opened) onOpenMessages(source);
-        });
-      }
-      return;
-    }
-    if (isOfficeSource(source)) {
-      void openOfficeClient(source).catch(() => onOpenMessages(source));
-      return;
-    }
-    if (source === "qqMail" && qqMail.preview) {
-      onOpenMessages("qqMail");
-      void qqMail.readMail(qqMail.preview, qqMail.previewAccount);
-      return;
-    }
-    const opening = source === "qq"
-      ? qqNotifications.openQQ(shown.title)
-      : wechatReminders.openWeChat(shown.wechatMessageId);
-    void opening.then((opened) => {
-      if (opened === false) onOpenMessages(source);
-    });
+    openPreviewSource(shown, { qqNotifications, wechatReminders, qqMail, telegram, onOpenMessages });
   };
 
   const reader = Boolean(noticeReader && preview && !isExpanded && !isTucked);
@@ -226,6 +205,8 @@ export function IslandCollapsedBar({
     centeredClock: !centerClock && clock,
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
+    // The plugin's own open-task count; null while nothing is open, so the slot takes no room.
+    dida365: dida365 !== null && !preview && !quotaAlert && !batteryAlert && <Dida365CollapsedSlot count={dida365.count} listName={dida365.listName} onOpen={() => onOpenPage("plugins")} />,
     todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
       <button type="button" className="island__todo-icon"
         aria-label={todoBadge.count === 0 ? t.island.allTodosDone : t.island.pendingTodos(todoBadge.count)} onClick={() => onOpenPage("todo")}>
@@ -289,6 +270,17 @@ export function IslandCollapsedBar({
                   <span className="island__active-task-title">{collapsedTaskTitle}</span>
                   <span className="island__timer-pill">
                     {todoTimer.notified ? t.todo.timeUp : <TodoCountdown endsAt={todoTimer.endsAt} warning={isTodoTimerEndingSoon(todoTimer)} active={!isExpanded && !isTucked} />}
+                  </span>
+                </>
+              </span>
+            ) : pluginFocusTimer ? (
+              /* The plugin task being worked on: its title and the focus round beside it. */
+              <span className="island__active-task island__active-task--timed" key={collapsedTaskTitle}>
+                {showTitle ? "· " : ""}
+                <>
+                  <span className="island__active-task-title">{collapsedTaskTitle}</span>
+                  <span className="island__timer-pill">
+                    {pluginFocusTimer.notified ? t.todo.timeUp : <TodoCountdown endsAt={pluginFocusTimer.endsAt} />}
                   </span>
                 </>
               </span>

@@ -19,6 +19,7 @@ import { useTranslation } from "../../i18n";
 import type { IslandFeatures } from "./features";
 import { isPluginPage } from "./features";
 import { IslandCollapsedBar } from "./IslandCollapsedBar";
+import { collapsedIslandLabel } from "./collapsedIslandLabel";
 import type { BatteryPowerEstimate } from "../../features/battery/powerEstimate";
 import type { BatterySnapshot } from "../../features/battery/snapshot";
 import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/battery/preferences";
@@ -72,12 +73,15 @@ type IslandShellProps = {
   showTitle: boolean;
   /** The collapsed width changed while collapsed: the shape glides to it (IslandShell.css). */
   widthMoving?: boolean;
+  /** The collapsed bar's title text (idleText.ts), or null for none. */
   brandText: string | null;
   /** Replaces the "N todos left" line, or null to show the count. */
   pendingText: string | null;
   showCollapsedText: boolean;
   collapsedTaskTitle: string | null;
   todoTimer?: TodoTimer | null;
+  /** The countdown of the plugin task being worked on, shown beside its title. */
+  pluginFocusTimer?: TodoTimer | null;
   todoRotation?: TodoRotationDisplay | null;
   collapsedTodoCount: number | null;
   todoBadge?: TodoIconDisplay | null;
@@ -97,7 +101,7 @@ type IslandShellProps = {
   collapsedCover: string | null;
   /** Where the collapsed island's lyric line comes from. */
   lyricsSettings: LyricsSettings & { lyricsOffsetMs: number };
-  /** Order of the header's page dots, and saving a new one after a drag. */
+  /** The header's page buttons, drawer and their saved order. */
   pageBar: PageBarControls;
   pageButtonStyle: PageButtonStyle;
   /** Running agent session shown in place of the todo, or null. */
@@ -122,7 +126,6 @@ type IslandShellProps = {
   onMinimize: () => void;
   /** Null while translation is switched off, which hides its button. */
   onOpenTranslator: (() => void) | null;
-  /** One line from the selection shortcut, shown on the collapsed island, or null. */
   onOpenSettings: () => void;
   /** Right click on the collapsed island: tucks it to the edge like the minus button (tuckRules.ts). */
   onContextTuck: () => void;
@@ -170,6 +173,7 @@ export function IslandShell({
   showCollapsedText,
   collapsedTaskTitle,
   todoTimer = null,
+  pluginFocusTimer = null,
   todoRotation = null,
   collapsedTodoCount,
   todoBadge,
@@ -242,16 +246,7 @@ export function IslandShell({
     notice && !isExpanded ? "island--notice" : "",
     widthMoving && !isExpanded ? "island--width-motion" : "",
   ].filter(Boolean).join(" ");
-  let collapsedLabel = t.island.appName;
-  if (showCollapsedText && collapsedItem === "todo") {
-    if (todoTimer) collapsedLabel = t.todo.actionOnTask(todoTimer.notified ? t.todo.timeUp : t.todo.countdown, collapsedTaskTitle ?? "");
-    else if (collapsedTaskTitle) collapsedLabel = t.messages.collapsedTask(collapsedTaskTitle);
-    else if (collapsedTodoCount !== null) collapsedLabel = collapsedTodoCount === 0 ? t.island.allTodosDone : t.island.pendingTodos(collapsedTodoCount);
-  } else if (showCollapsedText && collapsedItem === "agent" && agentSession) {
-    collapsedLabel = t.island.agentSession(agentSession.label, agentSession.title);
-  } else if (showCollapsedText && collapsedItem === "lyrics") {
-    collapsedLabel = t.island.collapsedLyricsLabel;
-  }
+  const collapsedLabel = collapsedIslandLabel({ showCollapsedText, collapsedItem, todoTimer, collapsedTaskTitle, collapsedTodoCount, agentSession, t });
   return (
     <section
       ref={islandRef}
@@ -326,6 +321,7 @@ export function IslandShell({
             collapsedLabel={collapsedLabel}
             collapsedTaskTitle={collapsedTaskTitle}
             todoTimer={todoTimer}
+            pluginFocusTimer={pluginFocusTimer}
             todoRotation={todoRotation}
             collapsedTodoCount={collapsedTodoCount}
             todoBadge={todoBadge}

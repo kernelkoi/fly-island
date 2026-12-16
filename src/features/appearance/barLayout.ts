@@ -1,28 +1,28 @@
 import { isPluginBarPage, NATIVE_BAR_PLUGINS } from "./barRegistry.ts";
 import { visibleBarPages, type BarPageState } from "./barPages.ts";
 import { PAGE_DOTS } from "./settingsLimits.ts";
-import type { IslandSettings, LegacyIslandSettings, PageDot } from "./types";
+import type { HeaderPage, IslandSettings, LegacyIslandSettings } from "./types";
 
 export const BAR_ICON_LIMIT = { min: 3, max: 10 } as const;
 const REGULAR_DOTS = [...PAGE_DOTS.filter((page) => !NATIVE_BAR_PLUGINS.some((id) => id === page)), "qq"] as const;
 export type PageBarOrders = Pick<IslandSettings, "pageOrder" | "pageDrawer">;
 export type PageBarZone = "bar" | "drawer";
-export type PageBarLayout = PageBarOrders & { bar: PageDot[]; drawer: PageDot[]; hasDrawer: boolean };
+export type PageBarLayout = PageBarOrders & { bar: HeaderPage[]; drawer: HeaderPage[]; hasDrawer: boolean };
 export type PageBarControls = Pick<PageBarLayout, "bar" | "drawer" | "hasDrawer"> & {
-  onReorder: (order: PageDot[]) => void;
-  onMove: (page: PageDot, zone: PageBarZone, before: PageDot | null) => void;
+  onReorder: (order: HeaderPage[]) => void;
+  onMove: (page: HeaderPage, zone: PageBarZone, before: HeaderPage | null) => void;
 };
 
-function isPageDot(value: unknown): value is PageDot {
+function isPageDot(value: unknown): value is HeaderPage {
   if (typeof value !== "string") return false;
-  if (value === "qq" || value === "plugin:externalStorage" || PAGE_DOTS.some((page) => page === value)) return true;
+  if (value === "qq" || value === "plugins" || value === "plugin:externalStorage" || PAGE_DOTS.some((page) => page === value)) return true;
   // Plugin ids use the manifest's namespaced, lowercase id grammar.
   if (!isPluginBarPage(value)) return false;
   const id = value.slice("plugin:".length);
   return id.length <= 100 && /^[a-z][a-z0-9.-]*$/.test(id) && !/[.-]$/.test(id) && !id.includes("..");
 }
 
-function pageDots(value: unknown): PageDot[] {
+function pageDots(value: unknown): HeaderPage[] {
   return Array.isArray(value) ? [...new Set(value.filter(isPageDot))] : [];
 }
 
@@ -41,7 +41,7 @@ export function normalizePageBarSettings(settings: LegacyIslandSettings | null |
 }
 
 /** Only enabled, permanent buttons compete for a place in the bar. */
-export function isConditionalBarPage(page: PageDot, settings: IslandSettings): boolean {
+export function isConditionalBarPage(page: HeaderPage, settings: IslandSettings): boolean {
   return page === "translation" && !settings.translationShowInBar
     || page === "shelf" && settings.fileShelfBarMode === "whenFiles"
     || page === "battery" && settings.batteryHideWhenFullInBar
@@ -56,7 +56,8 @@ function reconcile(settings: IslandSettings, state: BarPageState): PageBarOrders
     ...(plugins ?? []).map((plugin) => plugin.page),
   ];
   const modern = settings.pageOrder.includes("qq") || settings.pageDrawer.includes("qq");
-  const retained = (page: PageDot) => {
+  const retained = (page: HeaderPage) => {
+    if (page === "plugins") return true;
     if (isPluginBarPage(page)) return plugins == null || installed.includes(page);
     if (NATIVE_BAR_PLUGINS.some((id) => id === page)) return native == null || installed.some((id) => id === page);
     return true;
@@ -65,6 +66,11 @@ function reconcile(settings: IslandSettings, state: BarPageState): PageBarOrders
   const pageDrawer = settings.pageDrawer.filter(retained);
   for (const page of installed) {
     if (!pageOrder.includes(page) && !pageDrawer.includes(page)) pageOrder.push(page);
+  }
+  // The shared plugin tasks page sits after the plugin pages, before the messages entry.
+  if (state.available.plugins && !pageOrder.includes("plugins") && !pageDrawer.includes("plugins")) {
+    const at = pageOrder.indexOf("qq");
+    pageOrder.splice(at < 0 ? pageOrder.length : at, 0, "plugins");
   }
   if (!modern) pageOrder.push("qq");
   return { pageOrder, pageDrawer };
@@ -95,8 +101,8 @@ export function samePageBar(a: PageBarOrders, b: PageBarOrders): boolean {
 }
 
 /** A drag in a zone reorders the shown items without displacing currently hidden entries. */
-export function reorderPageBar(orders: PageBarOrders, visibleOrder: readonly PageDot[]): PageBarOrders {
-  const reorder = (pages: PageDot[]) => {
+export function reorderPageBar(orders: PageBarOrders, visibleOrder: readonly HeaderPage[]): PageBarOrders {
+  const reorder = (pages: HeaderPage[]) => {
     const next = visibleOrder.filter((page) => pages.includes(page));
     return pages.map((page) => visibleOrder.includes(page) ? next.shift() ?? page : page);
   };
@@ -104,7 +110,7 @@ export function reorderPageBar(orders: PageBarOrders, visibleOrder: readonly Pag
 }
 
 /** Cross-zone moves insert before the indicated page (or append), then enforce the limit. */
-export function movePageBar(settings: IslandSettings, state: BarPageState, orders: PageBarOrders, page: PageDot, zone: PageBarZone, before: PageDot | null): PageBarOrders {
+export function movePageBar(settings: IslandSettings, state: BarPageState, orders: PageBarOrders, page: HeaderPage, zone: PageBarZone, before: HeaderPage | null): PageBarOrders {
   if (!orders.pageOrder.includes(page) && !orders.pageDrawer.includes(page)) return orders;
   const pageOrder = orders.pageOrder.filter((id) => id !== page);
   const pageDrawer = orders.pageDrawer.filter((id) => id !== page);

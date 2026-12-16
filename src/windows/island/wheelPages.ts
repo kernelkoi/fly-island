@@ -1,13 +1,14 @@
-import type { PageDot } from "../../features/appearance/types";
+import type { HeaderPage } from "../../features/appearance/types";
 import { isPageEnabled, type IslandFeatures } from "./features.ts";
 import type { IslandPage } from "./types";
 
 /**
  * The pages the wheel steps through: the Agent page, the visible bar pages, then the drawer
  * (translation only while it opens inside the island, a detached clipboard not at all, since
- * both open a window of their own).
+ * both open a window of their own). The shared plugin tasks page and its plugin pages are among
+ * them while they have an entry.
  */
-export function wheelPageOrder(visiblePages: PageDot[], features: IslandFeatures, clipboardDetached: boolean): IslandPage[] {
+export function wheelPageOrder(visiblePages: HeaderPage[], features: IslandFeatures, clipboardDetached: boolean): IslandPage[] {
   const pages: IslandPage[] = [];
   if (features.agents) pages.push("agents");
   for (const dot of visiblePages) {

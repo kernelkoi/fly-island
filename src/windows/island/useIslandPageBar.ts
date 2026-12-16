@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { movePageBar, pageBarLayout, reorderPageBar, samePageBar, type PageBarOrders, type PageBarZone } from "../../features/appearance/barLayout";
 import type { BarPageState } from "../../features/appearance/barPages";
-import type { IslandSettings, PageDot } from "../../features/appearance/types";
+import type { HeaderPage, IslandSettings } from "../../features/appearance/types";
 import { useBarPageRegistry } from "../../features/appearance/useBarPageRegistry";
 import { isPageEnabled, type IslandFeatures } from "./features";
 
@@ -15,6 +15,7 @@ export function useIslandPageBar(settings: IslandSettings, setSettings: SaveSett
   const state = useMemo<BarPageState>(() => ({
     available: {
       ...features, translation: settings.translationEnabled, qq: isPageEnabled("qq", features),
+      plugins: isPageEnabled("plugins", features),
       ...Object.fromEntries((features.pluginPages ?? []).map(({ page }) => [page, true])),
     },
     registry, shelfCount, battery, translationShortcutAvailable, collapsedWeatherVisible, activePage,
@@ -36,8 +37,8 @@ export function useIslandPageBar(settings: IslandSettings, setSettings: SaveSett
     }
   }, [layout, registry.ready, settings, setSettings]);
 
-  const onReorder = useCallback((order: PageDot[]) => save((_current, orders) => reorderPageBar(orders, order)), [save]);
-  const onMove = useCallback((page: PageDot, zone: PageBarZone, before: PageDot | null) => {
+  const onReorder = useCallback((order: HeaderPage[]) => save((_current, orders) => reorderPageBar(orders, order)), [save]);
+  const onMove = useCallback((page: HeaderPage, zone: PageBarZone, before: HeaderPage | null) => {
     save((current, orders) => movePageBar(current, state, orders, page, zone, before));
   }, [save, state]);
   return { ...layout, state, onReorder, onMove };

@@ -19,6 +19,7 @@ import type { EyeCareText } from "./sections/eyeCare";
 import type { OffWorkCountdownText } from "./sections/offWorkCountdown";
 import type { ForecastText } from "./sections/forecast";
 import type { PluginPanelText } from "./sections/pluginPanel";
+import type { PluginPageText } from "./sections/plugins";
 import type { SettingsText } from "./sections/settings/index";
 import type { ScreenshotText } from "./sections/screenshot";
 
@@ -64,6 +65,8 @@ export type Translations = {
   externalStorage: ExternalStorageText;
   /** The off-work countdown plugin's panel, collapsed readout and settings. */
   offWorkCountdown: OffWorkCountdownText;
+
+  plugins: PluginPageText;
 
   /** 截图覆盖层：工具、属性面板与出错提示。 */
   screenshot: ScreenshotText;

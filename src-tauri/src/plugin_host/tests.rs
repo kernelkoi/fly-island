@@ -5,6 +5,100 @@ use super::{download, manifest::Manifest, packages::{self, IndexEntry}, process:
 
 fn manifest() -> Manifest { Manifest::parse(include_bytes!("../../../plugins/example-hello/fly-island-plugin.json")).unwrap() }
 #[test]
+fn action_errors_reach_the_page_on_one_bounded_line() {
+    let reply = json!({"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"TickTick\ncompletion failed: 401"}});
+    assert_eq!(process::action_error_message(&reply).as_deref(), Some("TickTick completion failed: 401"));
+    let reply = json!({"error":{"message":"错".repeat(400)}});
+    assert_eq!(process::action_error_message(&reply).unwrap().chars().count(), 301);
+    assert_eq!(process::action_error_message(&json!({"error":{"message":"  "}})), None);
+    assert_eq!(process::action_error_message(&json!({"error":{"code":-32601}})), None);
+}
+
+#[test]
+fn stale_publish_does_not_replace_a_confirmed_snapshot() {
+    let payload = |status, stale| {
+        let line = json!({"jsonrpc":"2.0","method":"publish","params":{
+            "sessions":[{"id":"example","title":"Review","status":status,"updatedAt":1}], "stale":stale
+        }});
+        protocol::parse_publish(&line.to_string(), &manifest()).unwrap().unwrap()
+    };
+    let mut last = None;
+    let recovered = process::received_snapshot(&mut last, payload("running", true));
+    assert!(recovered.stale);
+    assert_eq!(recovered.sessions[0].status, "running");
+    process::received_snapshot(&mut last, payload("completed", false));
+    let replayed = process::received_snapshot(&mut last, payload("running", true));
+    assert!(replayed.stale);
+    assert_eq!(replayed.sessions[0].status, "completed");
+    let replayed = process::received_snapshot(&mut last, protocol::Contributions { stale: true, ..Default::default() });
+    assert!(replayed.stale);
+    assert_eq!(replayed.sessions[0].status, "completed");
+}
+
+#[test]
+fn a_reply_that_outlived_the_start_deadline_is_still_taken() {
+    let queued = Instant::now();
+    let (reply, receiver) = std::sync::mpsc::sync_channel(1);
+    let mut pending = std::collections::HashMap::from([(7u64, (queued + process::ACTION_REPLY_TIMEOUT, reply))]);
+    process::expire_pending(&mut pending, queued + process::ACTION_TIMEOUT);
+    assert_eq!(pending.len(), 1);
+    assert!(receiver.try_recv().is_err());
+    process::expire_pending(&mut pending, queued + process::ACTION_REPLY_TIMEOUT);
+    assert!(pending.is_empty());
+    assert_eq!(receiver.try_recv().unwrap(), Err("plugin_action_unconfirmed".into()));
+}
+
+#[test]
+fn a_restart_keeps_rows_of_lists_its_first_poll_could_not_read() {
+    let row = |id: &str, list: &str, updated: i64| json!({
+        "id":id,"title":id,"kind":"task","listId":list,"cwd":"List","status":"running",
+        "updatedAt":updated,"action":null,"detail":null
+    });
+    let parse = |params: serde_json::Value| protocol::parse_publish(
+        &json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string(), &manifest()).unwrap().unwrap();
+    let mut last = None;
+    process::received_snapshot(&mut last, parse(json!({"sessions":[row("a:1","a",10), row("b:1","b",5)]})));
+    // After the restart list a cannot be read; the fresh process remembers nothing of its rows.
+    let merged = process::received_snapshot(&mut last, parse(json!({"sessions":[row("b:2","b",20)], "failedTaskLists":["a"]})));
+    assert_eq!(merged.sessions.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["b:2", "a:1"]);
+    // Wire-only: the page never sees the metadata, and the cache is the merged view.
+    assert!(merged.failed_task_lists.is_empty());
+    // A later poll that does read list a replaces it; nothing is resurrected from the old rows.
+    let fresh = process::received_snapshot(&mut last, parse(json!({"sessions":[row("b:3","b",30), row("a:2","a",40)]})));
+    assert_eq!(fresh.sessions.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["b:3", "a:2"]);
+    let stale = process::received_snapshot(&mut last, protocol::Contributions { stale: true, failed_task_lists: vec!["a".into()], ..Default::default() });
+    assert!(stale.stale && stale.failed_task_lists.is_empty() && stale.sessions.len() == 2);
+}
+
+#[test]
+fn partial_refresh_does_not_restore_a_confirmed_deleted_task() {
+    let parse = |params: serde_json::Value| protocol::parse_publish(
+        &json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string(), &manifest()).unwrap().unwrap();
+    let row = |id: &str| json!({"id":id,"title":id,"kind":"task","listId":"a","status":"running","updatedAt":1});
+    let mut last = None;
+    process::received_snapshot(&mut last, parse(json!({"sessions":[row("a:deleted"), row("a:keep")]})));
+    let after_delete = process::received_snapshot(&mut last, parse(json!({"failedTaskLists":["a"],"removedTaskIds":["a:deleted"]})));
+    assert_eq!(after_delete.sessions.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a:keep"]);
+    assert!(serde_json::to_value(after_delete).unwrap().get("removedTaskIds").is_none());
+    let next_poll = process::received_snapshot(&mut last, parse(json!({"failedTaskLists":["a"]})));
+    assert_eq!(next_poll.sessions.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a:keep"]);
+}
+
+#[test]
+fn failed_list_metadata_is_bounded_and_ignored_without_a_cache() {
+    let publish = |params: serde_json::Value| json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string();
+    let m = manifest();
+    for failed in [json!([""]), json!(["a","a"]), json!(["\0"]), json!((0..201).map(|i| i.to_string()).collect::<Vec<_>>())] {
+        assert!(protocol::parse_publish(&publish(json!({"sessions":[], "failedTaskLists":failed})), &m).is_err());
+    }
+    let data = protocol::parse_publish(&publish(json!({"sessions":[], "failedTaskLists":["a"]})), &m).unwrap().unwrap();
+    let mut last = None;
+    let first = process::received_snapshot(&mut last, data);
+    assert!(first.failed_task_lists.is_empty());
+}
+
+
+#[test]
 fn wireless_battery_receipt_capability_is_transient_and_plugin_scoped() {
     let mut plugin = super::storage::Installed { manifest: manifest(), enabled: true, directory: Default::default(), development: true, settings: Default::default() };
     assert!(super::storage::runtime_settings(&plugin).unwrap().get("_host-wireless-battery-receipts").is_none());
@@ -21,6 +115,11 @@ fn validates_manifest_and_protocol() {
     for path in ["../test.exe", "C:/test.exe", "a\\test.exe", "/test.exe"] {
         let mut m = manifest(); m.runtime.command = path.into(); assert!(m.validate().is_err());
     }
+    let mut m = manifest();
+    m.icon = Some("ticktick".into());
+    assert!(m.validate().is_ok());
+    m.icon = Some("TickTick".into());
+    assert!(m.validate().is_err());
     let publish = |params| json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string();
     let m = manifest();
     assert!(protocol::parse_publish(&publish(json!({})), &m).unwrap().is_some());
@@ -28,6 +127,60 @@ fn validates_manifest_and_protocol() {
     assert!(protocol::parse_publish("{\"jsonrpc\":\"1.0\"}", &m).is_err());
     let invalid = json!({"quota":[{"id":"q","label":"q","remainingPercent":101,"secondaryPercent":null,"balance":null,"resetsAt":null,"updatedAt":1}]});
     assert!(protocol::parse_publish(&publish(invalid), &m).is_err());
+    let session = |detail| json!({"sessions":[{"id":"s","title":"t","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":detail}]});
+    assert!(protocol::parse_publish(&publish(session(json!(null))), &m).unwrap().is_some());
+    assert!(protocol::parse_publish(&publish(session(json!("下午 2 点前 · 工作"))), &m).unwrap().is_some());
+    assert!(protocol::parse_publish(&publish(session(json!("\0"))), &m).is_err());
+    let task = json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null}]});
+    assert!(protocol::parse_publish(&publish(task), &m).unwrap().is_some());
+    let bad_kind = json!({"sessions":[{"id":"t","title":"t","kind":"todo","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null}]});
+    assert!(protocol::parse_publish(&publish(bad_kind), &m).is_err());
+    let due_task = json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"due":"2026-11-17"}]});
+    assert!(protocol::parse_publish(&publish(due_task), &m).unwrap().is_some());
+    for due in ["2026-13-01", "2026-11-32", "2026-1-1", "today"] {
+        let bad_due = json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"due":due}]});
+        assert!(protocol::parse_publish(&publish(bad_due), &m).is_err());
+    }
+    // The host accepts the provider's 0–5 scale; the plugin page names 0/1/3/5 and leaves the
+    // rest undrawn. Outside that range is a plugin bug, not a row to guess at.
+    for priority in [0, 1, 2, 3, 4, 5] {
+        let row = json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"priority":priority}]});
+        assert!(protocol::parse_publish(&publish(row), &m).unwrap().is_some());
+    }
+    for priority in [-1, 6] {
+        let row = json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"priority":priority}]});
+        assert!(protocol::parse_publish(&publish(row), &m).is_err());
+    }
+    // The calendar group is a field of its own; an open row says "running" whatever its group.
+    for bucket in ["overdue", "today", "future"] {
+        let row = json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"bucket":bucket}]});
+        assert!(protocol::parse_publish(&publish(row), &m).unwrap().is_some());
+    }
+    for bucket in ["", "waiting", "Overdue"] {
+        let row = json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"bucket":bucket}]});
+        assert!(protocol::parse_publish(&publish(row), &m).is_err());
+    }
+    // Extra row actions are namespaces: a prefix must end at a dot so it cannot authorize a
+    // neighbouring id, and nine per row (the task editors' last slot is the move namespace) is
+    // all any editor needs.
+    let with_prefixes = |prefixes: serde_json::Value| json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"actionPrefixes":prefixes}]});
+    assert!(protocol::parse_publish(&publish(with_prefixes(json!(["due.p1.t1."]))), &m).unwrap().is_some());
+    assert!(protocol::parse_publish(&publish(with_prefixes(json!([]))), &m).unwrap().is_some());
+    assert!(protocol::parse_publish(&publish(with_prefixes(json!(["a.", "b.", "c.", "d.", "e.", "f.", "g.", "h.", "move.p1.t1.", "rename.p1.t1."]))), &m).unwrap().is_some());
+    for bad in [json!(["due.p1.t1"]), json!([""]), json!(["due.\0."]), json!(["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"])] {
+        assert!(protocol::parse_publish(&publish(with_prefixes(bad)), &m).is_err());
+    }
+    // A repeating row may name its raw recurrence rule and anchor; the anchor only takes the
+    // values a repeat editor can echo back into a write, anything else is rejected.
+    let with_repeat = |rule: serde_json::Value, from: serde_json::Value| json!({"sessions":[{"id":"t","title":"t","kind":"task","cwd":null,"status":"running","updatedAt":1,"action":null,"detail":null,"repeatRule":rule,"repeatFrom":from}]});
+    let parsed = protocol::parse_publish(&publish(with_repeat(json!("RRULE:FREQ=DAILY"), json!("1"))), &m).unwrap().unwrap();
+    assert_eq!(parsed.sessions[0].repeat_rule.as_deref(), Some("RRULE:FREQ=DAILY"));
+    assert_eq!(parsed.sessions[0].repeat_from.as_deref(), Some("1"));
+    assert!(protocol::parse_publish(&publish(with_repeat(json!(null), json!(null))), &m).unwrap().is_some());
+    for bad in ["not a rule", "x\0"] {
+        assert!(protocol::parse_publish(&publish(with_repeat(json!(bad), json!(null))), &m).is_err(), "{bad}");
+    }
+    assert!(protocol::parse_publish(&publish(with_repeat(json!("RRULE:FREQ=DAILY"), json!("9"))), &m).is_err(), "unknown anchor");
     let mut restricted = m.clone(); restricted.contributes.clear();
     let n = json!({"notifications":[{"id":"n","sourceId":"test","appName":"test","icon":"plugin","title":"test","body":"test","receivedAt":1,"action":null}]});
     assert!(protocol::parse_publish(&publish(n), &restricted).is_err());
@@ -177,6 +330,59 @@ fn windows_device_names_and_archive_aliases_are_rejected() {
         assert!(packages::extract(&bytes, &root, &entry(&bytes, String::new())).is_err());
         std::fs::remove_dir_all(root).unwrap();
     }
+}
+
+#[test]
+fn development_directory_survives_pasted_quotes_and_whitespace() {
+    // Windows wins "os error 123" on each of these before it looks at the directory, so the
+    // paste has to be cleaned up rather than reported as a broken path.
+    for raw in [r#""C:\tools\plugin""#, "  C:\\tools\\plugin  ", "\u{feff}C:\\tools\\plugin", "“C:\\tools\\plugin”"] {
+        assert_eq!(super::clean_directory(raw), r"C:\tools\plugin", "{raw:?}");
+    }
+    assert_eq!(super::clean_directory(" \t"), "");
+    assert_eq!(super::clean_directory(r"C:\tools\plugin"), r"C:\tools\plugin");
+}
+
+#[test]
+fn development_start_adopts_a_changed_manifest_but_market_installs_do_not() {
+    let root = temporary("dev-adopt");
+    let directory = root.join("plugin");
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::copy(fixture(), directory.join("example-hello.exe")).unwrap();
+    let mut changed = manifest();
+    changed.version = "9.9.9".into();
+    std::fs::write(directory.join("fly-island-plugin.json"), serde_json::to_vec(&changed).unwrap()).unwrap();
+    // A rebuilt development plugin starts as-is: the directory is the source of truth, so the
+    // host adopts the manifest on disk (and keeps the plugin enabled) instead of demanding an
+    // uninstall, which would also wipe its saved credentials.
+    let host = Host::new(root.join("data"), None, true).unwrap();
+    let mut registry = host.snapshot().registry;
+    registry.developer_mode = true;
+    registry.installed.insert("example-hello".into(), super::storage::Installed {
+        manifest: manifest(), enabled: true, directory, development: true, settings: Default::default(),
+    });
+    host.persist(registry).unwrap();
+    host.start("example-hello").unwrap();
+    assert_eq!(host.snapshot().registry.installed["example-hello"].manifest.version, "9.9.9");
+    let until = Instant::now() + Duration::from_secs(8);
+    while !host.snapshot().live.get("example-hello").is_some_and(|l| !l.data.quota.is_empty()) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(host.snapshot().live["example-hello"].data.quota.len(), 1);
+    host.shutdown();
+    // A market install stays strict: a changed manifest must go through reinstall.
+    let market = root.join("market").join("plugins/example-hello");
+    std::fs::create_dir_all(&market).unwrap();
+    std::fs::write(market.join("fly-island-plugin.json"), serde_json::to_vec(&changed).unwrap()).unwrap();
+    let host = Host::new(root.join("market"), None, true).unwrap();
+    let mut registry = host.snapshot().registry;
+    registry.installed.insert("example-hello".into(), super::storage::Installed {
+        manifest: manifest(), enabled: true, directory: market, development: false, settings: Default::default(),
+    });
+    host.persist(registry).unwrap();
+    assert_eq!(host.start("example-hello").unwrap_err(), "Plugin manifest changed; reload or reinstall it");
+    drop(host);
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -339,6 +545,31 @@ fn example_worker_handshake_actions_and_stop() {
     std::fs::remove_dir_all(root).unwrap();
 }
 #[test]
+fn a_request_that_outlived_its_queue_does_not_reach_the_worker() {
+    let root = temporary("expired-action");
+    std::fs::copy(fixture(), root.join("example-hello.exe")).unwrap();
+    let (waiting, queued) = std::sync::mpsc::sync_channel(1);
+    let (resume, gate) = std::sync::mpsc::sync_channel(1);
+    let gate = Mutex::new(Some(gate));
+    let worker = Worker::start(root.clone(), manifest(), json!({}), root.join("stderr.log"), Arc::new(move |_, status| {
+        if status == "starting" {
+            if let Some(gate) = gate.lock().unwrap().take() {
+                let _ = waiting.send(());
+                let _ = gate.recv_timeout(Duration::from_secs(20));
+            }
+        }
+    }));
+    queued.recv_timeout(Duration::from_secs(3)).unwrap();
+    let reply = worker.request("action", json!({"id":"hello"})).unwrap();
+    std::thread::sleep(Duration::from_secs(16));
+    resume.send(()).unwrap();
+    let result = reply.recv_timeout(Duration::from_secs(8)).unwrap();
+    drop(worker);
+    std::fs::remove_dir_all(root).unwrap();
+    assert_eq!(result, Err("plugin_action_expired".into()));
+}
+
+#[test]
 fn local_index_install_enable_publish_disable_uninstall() {
     let root = temporary("installation");
     let exe = std::fs::read(fixture()).unwrap(); let m = serde_json::to_vec(&manifest()).unwrap();
@@ -485,6 +716,114 @@ fn built_artifacts_index_installs_and_runs() {
 
     drop(host);
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn composer_actions_are_allowed_but_undeclared_ones_are_not() {
+    let root = temporary("composer-actions");
+    let host = Host::new(root.join("data"), None, true).unwrap();
+    let plugin = super::storage::Installed {
+        manifest: manifest(), enabled: true, directory: root.join("plugins/example-hello"),
+        development: false, settings: Default::default(),
+    };
+    host.persist(super::storage::Registry { installed: [(plugin.manifest.id.clone(), plugin)].into(), ..Default::default() }).unwrap();
+    // Nothing published yet: the composer allowance needs the plugin's own announcement.
+    assert_eq!(host.action("example-hello", "create.2026-11-18.买牛奶").unwrap_err(), "Unknown plugin action");
+    let live = |composer| super::service::Live {
+        status: "running".into(), settings_configured: true, settings_previews: Default::default(),
+        data: protocol::Contributions { composer, ..Default::default() },
+    };
+    for (composer, allowed) in [(true, true), (false, false)] {
+        host.live.lock().unwrap().insert("example-hello".into(), live(composer));
+        // A `create.` action for a composer plugin reaches the (here missing) worker; without the
+        // announcement, and for anything outside the composer contract, the gate still rejects it.
+        assert_eq!(
+            host.action("example-hello", "create.2026-11-18.买牛奶").unwrap_err(),
+            if allowed { "Plugin is stopped" } else { "Unknown plugin action" }
+        );
+        assert_eq!(host.action("example-hello", "complete.p1.t1").unwrap_err(), "Unknown plugin action");
+    }
+    // A row's own namespace: actions under the declared prefix reach the plugin, others do not.
+    let prefix = |prefixes: serde_json::Value| super::service::Live {
+        status: "running".into(), settings_configured: true, settings_previews: Default::default(),
+        data: protocol::Contributions {
+            sessions: serde_json::from_value(json!([{"id": "p1:t1", "title": "t", "kind": "task", "cwd": null, "status": "running", "updatedAt": 1, "action": null, "actionPrefixes": prefixes}])).unwrap(),
+            ..Default::default()
+        },
+    };
+    host.live.lock().unwrap().insert("example-hello".into(), prefix(json!(["due.p1.t1."])));
+    for action in ["due.p1.t1.2026-11-20", "due.p1.t1.clear"] {
+        assert_eq!(host.action("example-hello", action).unwrap_err(), "Plugin is stopped");
+    }
+    for action in ["due.p1.t2.2026-11-20", "due.p1.t1", "complete.p1.t1"] {
+        assert_eq!(host.action("example-hello", action).unwrap_err(), "Unknown plugin action");
+    }
+    host.live.lock().unwrap().insert("example-hello".into(), prefix(json!([])));
+    assert_eq!(host.action("example-hello", "due.p1.t1.2026-11-20").unwrap_err(), "Unknown plugin action");
+    drop(host);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn task_lists_publish_their_own_management_namespaces() {
+    let publish = |params| json!({"jsonrpc":"2.0","method":"publish","params":params}).to_string();
+    let m = manifest();
+    let good = json!({"taskLists":[{"id":"p1","name":"工作"}],"taskListActions":["list.create.","list.rename.","list.delete."]});
+    let parsed = protocol::parse_publish(&publish(good), &m).unwrap().unwrap();
+    assert_eq!(parsed.task_lists.len(), 1);
+    assert_eq!(parsed.task_list_actions.len(), 3);
+    let seven = json!({"taskLists":[],"taskListActions":[
+        "list.create.","list.rename.","list.delete.",
+        "folder.create.","folder.rename.","folder.delete.","list.group."
+    ]});
+    assert_eq!(protocol::parse_publish(&publish(seven), &m).unwrap().unwrap().task_list_actions.len(), 7);
+    // Lists may be published without management actions, but not with malformed ones.
+    assert!(protocol::parse_publish(&publish(json!({"taskLists":[{"id":"p1","name":"工作"}]})), &m).unwrap().is_some());
+    for bad in [
+        json!({"taskLists":[{"id":"","name":"x"}],"taskListActions":[]}),
+        json!({"taskLists":[{"id":"p1","name":""}],"taskListActions":[]}),
+        json!({"taskLists":[{"id":"p1","name":"a"},{"id":"p1","name":"b"}],"taskListActions":[]}),
+        json!({"taskLists":[{"id":"p1","name":"x"}],"taskListActions":["list.create"]}),
+        json!({"taskLists":[],"taskListActions":["a.","b.","c.","d.","e.","f.","g.","h."]}),
+    ] {
+        assert!(protocol::parse_publish(&publish(bad), &m).is_err());
+    }
+    // Lists are task-list metadata: a manifest without the sessions contribution cannot publish them.
+    let mut restricted = m;
+    restricted.contributes.clear();
+    assert!(protocol::parse_publish(&publish(json!({"taskLists":[{"id":"p1","name":"x"}]})), &restricted).is_err());
+}
+
+#[test]
+fn list_management_actions_follow_the_published_namespaces() {
+    let root = temporary("list-actions");
+    let host = Host::new(root.join("data"), None, true).unwrap();
+    let plugin = super::storage::Installed {
+        manifest: manifest(), enabled: true, directory: root.join("plugins/example-hello"),
+        development: false, settings: Default::default(),
+    };
+    host.persist(super::storage::Registry { installed: [(plugin.manifest.id.clone(), plugin)].into(), ..Default::default() }).unwrap();
+    host.live.lock().unwrap().insert("example-hello".into(), super::service::Live {
+        status: "running".into(), settings_configured: true, settings_previews: Default::default(),
+        data: protocol::Contributions {
+            task_lists: vec![protocol::TaskList { id: "p1".into(), name: "工作".into() }],
+            task_list_actions: vec![
+                "list.create.".into(), "list.rename.".into(), "list.delete.".into(),
+                "folder.create.".into(), "folder.rename.".into(), "folder.delete.".into(), "list.group.".into(),
+            ],
+            ..Default::default()
+        },
+    });
+    for action in [
+        "list.create.新清单", "list.rename.p1.改名", "list.delete.p1",
+        "folder.create.新文件夹", "folder.rename.g1.改名", "folder.delete.g1", "list.group.p1.g1",
+    ] {
+        assert_eq!(host.action("example-hello", action).unwrap_err(), "Plugin is stopped");
+    }
+    assert_eq!(host.action("example-hello", "list.sort.p1").unwrap_err(), "Unknown plugin action");
+    assert_eq!(host.action("example-hello", "folder.sort.g1").unwrap_err(), "Unknown plugin action");
+    drop(host);
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -785,4 +1124,11 @@ fn a_choice_offers_two_or_three_options_and_conditional_rows_name_a_real_value()
     secret["settings"][0] = json!({"key":"mode","label":{"zh-CN":"方式","en":"Style"},"type":"secret","default":""});
     secret["settings"][1]["showWhen"]["value"] = json!("token");
     assert!(parse(&secret).is_err(), "a secret cannot drive a condition");
+}
+
+#[test]
+fn a_secret_preview_keeps_only_its_ends() {
+    assert_eq!(super::storage::mask_secret("abcdefghij"), Some("abcd****ghij".into()));
+    assert_eq!(super::storage::mask_secret("short"), None, "too short to hide a middle, so no made-up mask");
+    assert_eq!(super::storage::mask_secret("八个字符刚好而已"), None);
 }

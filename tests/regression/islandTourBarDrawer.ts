@@ -2,7 +2,7 @@ import { act } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { loadSettings } from "../../src/features/appearance/storage";
 import { PAGE_DOTS } from "../../src/features/appearance/settingsLimits";
-import type { IslandSettings, PageDot } from "../../src/features/appearance/types";
+import type { HeaderPage, IslandSettings } from "../../src/features/appearance/types";
 import type { InstalledPlugin, PluginsSnapshot } from "../../src/features/plugins/api";
 import { setClockWeatherSettings } from "../../src/features/weather";
 import { TRANSLATIONS } from "../../src/i18n";
@@ -40,7 +40,7 @@ type Tour = {
 
 export async function checkBarDrawerTour({ mount, click, settle, check, results, messages }: Tour) {
   const t = TRANSLATIONS["zh-CN"];
-  const list = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset.reorderId as PageDot);
+  const list = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset.reorderId as HeaderPage);
   const bar = () => list(".editor-dots > [data-reorder-id]");
   const cells = () => list(".island-page-drawer > [data-reorder-id]");
   const drawer = () => document.querySelector<HTMLElement>(".island-page-drawer");
@@ -66,7 +66,7 @@ export async function checkBarDrawerTour({ mount, click, settle, check, results,
     await act(async () => input.blur());
     await settle(300);
   };
-  const item = (zone: "bar" | "drawer", id: PageDot, settings = false) =>
+  const item = (zone: "bar" | "drawer", id: HeaderPage, settings = false) =>
     document.querySelector<HTMLElement>(`${settings ? ".page-bar-order" : ".island__header"} [data-reorder-zone="${zone}"] [data-reorder-id="${id}"]`)!;
   const drag = async (source: HTMLElement, target: HTMLElement, whileOver?: () => void, before = false) => {
     const from = source.getBoundingClientRect(), to = target.getBoundingClientRect();

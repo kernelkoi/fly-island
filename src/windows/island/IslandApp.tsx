@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { panelPreviewPage, previewCollapsedWidth } from "./panelPreviewPlan";
 import { useIslandWindowTopmost } from "./useIslandWindowTopmost";
 import { useIslandScreenshot } from "./useIslandScreenshot";
@@ -6,8 +6,6 @@ import { visibleCollapsedSlots } from "../../features/appearance/collapsedLayout
 import { useIslandPageBar } from "./useIslandPageBar";
 // First: the message panels it loads bring CSS that must come before the page panels' and the shell's.
 import { useLowBatteryAlert } from "../../features/device-battery/useLowBatteryAlert";
-import { quotaAlertText } from "../../features/agent-status/QuotaAlertPopup";
-import { collapsedMessageText } from "../../features/messages/messagePreview";
 import { useIslandNotices } from "./useIslandNotices";
 // The page panels; before IslandShell so their CSS keeps its place in the cascade.
 import { IslandPages } from "./IslandPages";
@@ -24,7 +22,7 @@ import { useMediaState } from "../../features/media/useMediaState";
 import { useLyrics } from "../../features/media/lyrics/useLyrics";
 import type { TodoItem } from "../../features/todos/types";
 import { useIslandWindow } from "./useIslandWindow";
-import { getExpandedIslandHeight } from "./expandedHeight";
+import { getIslandExpandedHeight } from "./islandExpandedHeight";
 import { getIslandStageStyle } from "./stageStyle";
 import { shapedSettings } from "../../features/appearance/islandShape";
 import { useCollapsedTodo } from "./useCollapsedTodo";
@@ -51,13 +49,16 @@ import { useIslandHover } from "./useIslandHover";
 import { useIdleUpdateInstall } from "../../features/updater/useIdleUpdateInstall";
 import { useIslandTranslation } from "./useIslandTranslation";
 import { useMessageView } from "./useMessageView";
+import { usePluginFocusState } from "../../features/plugins/PluginFocusContext";
+import { onIslandCollapseRequest, takeIslandCollapseRequest } from "../../lib/islandCollapseRequest";
 import { useSettingsPageHeight } from "./useSettingsPageHeight";
 import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
 import { usePluginAlerts } from "./usePluginAlerts";
-import { useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
+import { useClockWeather } from "../../features/weather";
+import { useIslandForecast } from "./useIslandForecast";
+import { collapsedContent } from "./collapsedContent";
 import { useExternalStorageAlerts } from "./useExternalStorageAlerts";
-import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
 import "./IslandApp.css";
 
@@ -99,6 +100,12 @@ export function IslandApp() {
     canPopUp: !game.quiet && mode === "collapsed" && !isTucked,
   });
   const { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, todoListHeight, notebookProps } = useIslandTodos({ settings, navigation, quiet: game.quiet });
+  // The plugin task being worked on; the collapsed island names it.
+  const pluginFocus = usePluginFocusState();
+  // A task was started on the plugin page: the island folds away and shows it on its collapsed face.
+  useEffect(() => onIslandCollapseRequest(() => {
+    if (takeIslandCollapseRequest()) collapseIsland();
+  }), [collapseIsland]);
 
   const battery = useIslandBattery(settings, mode, page, isTucked);
   // A paused song keeps its lyric line (frozen) on the collapsed island instead of leaving it blank.
@@ -135,13 +142,10 @@ export function IslandApp() {
     features.pluginPages?.some((entry) => entry.id === "device-battery") ?? false,
     mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && quotaAlert === null,
   );
-  const rainAlertsEnabled = clockWeather.settings.rainAlerts;
-  const forecast = useForecast((mode === "expanded" && page === "forecast") || rainAlertsEnabled, forecastLocation);
-  const rainAlert = useRainAlert(
-    rainAlertsEnabled ? forecast : null,
-    forecastLocation,
-    mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert,
-  );
+  const { forecast, rainAlert } = useIslandForecast({
+    mode, page, location: forecastLocation, rainAlertsEnabled: clockWeather.settings.rainAlerts,
+    canAlert: mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert,
+  });
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   useExternalStorageAlerts(features, game.quiet, mode, page, openIslandPage);
@@ -154,22 +158,22 @@ export function IslandApp() {
     source: "plugin" as const, title: t.settings.messageSources.previewSampleTitle,
     body: t.settings.messageSources.previewSampleBody, receivedAt: 0,
   } : null);
-  const { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer } =
+  const { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer, pluginFocusTimer } =
     useCollapsedTodo(
       settings.todoEnabled ? todos : NO_TODOS,
       settings.todoEnabled ? activeTodoId : null,
       settings.todoEnabled ? settings : { ...settings, showIdleTodoCount: false },
       !collapsed || !settings.showCollapsedText || hasMessagePreview,
       agentSession?.title ?? null,
-      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(media.mediaState.smtcLyricTrackTitle || collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview, todoIconPreview, widthPreview,
+      collapsedContent({
+        lyricsPlaying: songPlaying, collapsedLyrics, lyricsPreview, todoIconPreview, widthPreview,
         centeredClockPreview: previewAllowed && navigation.previewMode === "centeredClock",
         agentActive: activeAgentSessionCount > 0 || agentVisualState === "running" || Boolean(agentStatus.others?.some((agent) => agent.phase === "running")),
         runningAgents, agentPeekAllowed: collapsed && !hasMessagePreview,
         coverWanted: Boolean(cover), timer: settings.todoEnabled ? timer : null,
         activeIds: settings.todoEnabled ? activeTodoIds : [], timers: settings.todoEnabled ? timers : [],
-        // The extra is the source icon and the spacing round the sender's dot, or the code's button.
-        notice: collapsed && preview ? { text: collapsedMessageText(preview, t.messages), extraWidth: preview.otpCode ? 140 : 30 } : null,
-        alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : rainAlert ? rainAlertText(rainAlert, t.forecast, t.settings.plugins.clockWeather.conditions) : null },
+        pluginFocus, quotaAlert, batteryAlert, rainAlert, preview, realPreview: Boolean(realPreview), collapsed, t,
+      }),
     );
   const collapsedCover = collapsedItem === "lyrics" ? cover : null;
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
@@ -198,7 +202,9 @@ export function IslandApp() {
   const pickerOpen = useIslandPickerOpen();
   // The plugin page open, if any: its page fits the entries and buttons the plugin reports.
   const pluginPage = features.pluginPages?.find((info) => info.page === page);
-  const expandedIslandHeight = Math.max(pickerOpen && page === "todo" ? TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT : 0, getExpandedIslandHeight({
+  const expandedIslandHeight = getIslandExpandedHeight({
+    pickerOpen,
+    pluginPage,
     page,
     todoPageMode,
     todos,
@@ -222,43 +228,25 @@ export function IslandApp() {
     agentAlertRowHeight: agentCardHeight,
     settingsContentHeight,
     shelfItems: fileShelf.items.length,
-    pluginPanel: pluginPage
-      ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note, snooze: pluginPage.snooze, home: pluginPage.home, icons: pluginPage.icons }
-      : undefined,
     showBatteryHistory: settings.batteryHistoryEnabled,
     vinylMusic: settings.musicPageStyle === "vinyl" && Boolean(media.mediaState.title),
     forecastDays: page === "forecast" ? forecast?.daily.length ?? 0 : 0,
-  }));
+  });
   const scheme = useDocumentTheme(settings);
   const colors = useMemo(() => resolveSchemeColors(settings, scheme), [settings, scheme]);
   const stageStyle = useMemo(
     () => getIslandStageStyle(shapedSettings(settings), colors, collapsedIslandWidth, expandedIslandHeight, notice.size?.height),
     [collapsedIslandWidth, colors, expandedIslandHeight, settings, notice.size?.height],
   );
-  const {
-    isPositionDetached,
-    nativeGlassState,
-    minimizeIsland,
-    startIslandDrag,
-    resetIslandPosition,
-  } = useIslandWindow({
-    mode,
-    isTucked,
-    settings,
-    setSettings,
-    expandedIslandHeight,
+  const { isPositionDetached, nativeGlassState, minimizeIsland, startIslandDrag, resetIslandPosition } = useIslandWindow({
+    mode, isTucked, settings, setSettings, expandedIslandHeight,
     collapsedIslandWidth: widthMotion.hitWidth,
     notice: { ...notice.nativeNotice, width: notice.nativeNotice.width === null ? null : widthMotion.hitWidth },
-    onCollapse: collapseIsland,
-    nativeHoverRef,
+    onCollapse: collapseIsland, nativeHoverRef,
   });
 
   const tuckedHover = useIslandHover({
-    settings,
-    navigation,
-    quiet: game.quiet,
-    browserOnIslandMonitor: game.browserOnIslandMonitor,
-    hasMessagePreview,
+    settings, navigation, quiet: game.quiet, browserOnIslandMonitor: game.browserOnIslandMonitor, hasMessagePreview,
     hasAlert: Boolean(quotaAlert || batteryAlert || rainAlert),
     namesAgent: settings.showCollapsedText && collapsedItem === "agent" && !quotaAlert && !batteryAlert,
     openEnabledPage,
@@ -266,9 +254,7 @@ export function IslandApp() {
 
   useIslandKeyboard(
     clipboardHistory.settings.enabled && clipboardHistory.settings.shortcutEnabled,
-    clipboardHistory.settings.shortcut,
-    toggleClipboardHistory,
-    collapseIsland,
+    clipboardHistory.settings.shortcut, toggleClipboardHistory, collapseIsland,
   );
 
   const { openTranslator, shortcutAvailable } = useIslandTranslation(settings.translationEnabled, features.translation, mode, page, openIslandPage, collapseIsland);
@@ -315,6 +301,7 @@ export function IslandApp() {
         collapsedTaskTitle={collapsedTaskTitle}
         todoRotation={todoRotation}
         todoTimer={settings.todoEnabled ? collapsedTimer : null}
+        pluginFocusTimer={pluginFocusTimer}
         collapsedTodoCount={collapsedTodoCount}
         todoBadge={todoBadge}
         collapsedItem={collapsedItem}

@@ -5,12 +5,13 @@ import { barPageClass, barPageVisual, DRAWER_ICON } from "../../features/appeara
 import { isPluginBarPage } from "../../features/appearance/barRegistry";
 import type { PageBarControls } from "../../features/appearance/barLayout";
 import { usePageButtonLabels } from "../../features/appearance/usePageButtonLabels";
-import type { PageButtonStyle, PageDot } from "../../features/appearance/types";
+import type { HeaderPage, PageButtonStyle } from "../../features/appearance/types";
 import { Bot, CircleDot, CircleMinus, RotateCcw, Settings } from "lucide-react";
 import type { AgentVisualState } from "../../features/agent-status/status";
 import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import type { MessageSource, OfficeSource } from "../../features/messages/messagePreview";
+import { PluginIcon, usePlugins } from "../../features/plugins";
 import { useLocale, useTranslation } from "../../i18n";
 import { useWindowDragGesture } from "./useWindowDragGesture";
 import type { IslandFeatures } from "./features";
@@ -26,7 +27,7 @@ type IslandHeaderProps = {
   isExpanded: boolean;
   page: IslandPage;
   features: IslandFeatures;
-  /** Order of the page dots; a drag saves a new one. */
+  /** The bar, the drawer and their saved order; a drag saves a new one. */
   pageBar: PageBarControls;
   pageButtonStyle: PageButtonStyle;
   showTitle: boolean;
@@ -100,8 +101,8 @@ function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen 
 }
 
 /**
- * Header of the expanded island: agent status, page dots (translation among them), collapse
- * target and window actions.
+ * Header of the expanded island: agent status, page dots (the shared plugin tasks page among
+ * them), collapse target and window actions.
  */
 export function IslandHeader({
   isExpanded,
@@ -136,6 +137,11 @@ export function IslandHeader({
   const labeled = pageButtonStyle === "iconLabel";
   const reminderNames = [telegramPending ? t.messages.sourceLabels.telegram : null, officePending && t.messages.sourceLabels[officePending]].filter(Boolean);
   const messageBadgeLabel = t.messages.badge(qqNotificationCount, wechatPending, reminderNames.join(", "));
+  // One plugin publishing tasks lets the shared page wear that plugin's mark and name.
+  const plugins = usePlugins();
+  const published = Object.values(plugins.registry.installed).filter((plugin) => plugin.enabled && plugin.manifest.contributes.includes("sessions"));
+  const pluginIcon = published.length === 1 ? published[0].manifest.icon : null;
+  const pluginName = published.length === 1 ? published[0].manifest.name[locale === "zh-CN" ? "zh-CN" : "en"] : null;
   const dotsRef = useRef<HTMLDivElement>(null);
   const { containerRef, containerProps: reorder, itemProps: dotProps, draggingId: draggingDot, wasDragged: wasDotDragged, dragOverZone } =
     usePointerReorder([...pageBar.bar, ...pageBar.drawer], pageBar.onReorder, "x", labeled ? "midpoint" : "edge", {
@@ -147,24 +153,27 @@ export function IslandHeader({
   const labelRowProps = usePageButtonLabels(dotsRef, labeled, drawerActive ? "drawer" : page);
   const drag = useWindowDragGesture(!onDragHeader, () => onDragHeader?.());
   const pluginPages = features.pluginPages ?? [];
-  const attention = (dot: PageDot): PageAttention | undefined => {
+  const attention = (dot: HeaderPage): PageAttention | undefined => {
     if (dot === "todo" && updatePending) return "update";
     if (dot === "qq" && (qqNotificationCount > 0 || wechatPending || telegramPending || officePending)) return "messages";
     if (pluginPages.some((plugin) => plugin.page === dot && plugin.attention)) return "plugin";
   };
-  const renderDot = (dot: PageDot, cell = false) => {
+  const renderDot = (dot: HeaderPage, cell = false) => {
     const { Icon, label } = barPageVisual(dot, pluginPages, t, locale);
     const plugin = isPluginBarPage(dot);
+    const sharedPage = dot === "plugins";
+    const dotLabel = sharedPage ? pluginName ?? label : label;
+    const iconNode = sharedPage ? <PluginIcon icon={pluginIcon} size={16} /> : undefined;
     const ariaLabel = dot === "qq" ? t.messages.label(messageBadgeLabel)
       : dot === "todo" ? updatePending ? t.island.todoListWithUpdate : t.island.todoList
         : dot === "clipboard" ? t.island.clipboardHistory : dot === "translation" ? t.translator.title
-          : dot === "music" ? t.island.music : dot === "shelf" ? t.island.shelf : label;
-    return <IslandPageButton key={dot} idForPage={dot} kind={barPageClass(dot)} Icon={Icon} label={label}
+          : dot === "music" ? t.island.music : dot === "shelf" ? t.island.shelf : dotLabel;
+    return <IslandPageButton key={dot} idForPage={dot} kind={barPageClass(dot)} Icon={Icon} iconNode={iconNode} label={dotLabel}
       styleMode={cell || plugin && labeled ? "icon" : pageButtonStyle} cell={cell}
-      fixedLabelWidth={!cell && plugin && labeled} active={page === dot} dragging={draggingDot === dot} attention={attention(dot)}
+      fixedLabelWidth={!cell && (plugin || sharedPage) && labeled} active={page === dot} dragging={draggingDot === dot} attention={attention(dot)}
       aria-label={ariaLabel} aria-pressed={dot === "qq" ? page === dot : undefined}
       aria-current={dot !== "qq" && page === dot ? "page" : undefined}
-      title={cell ? label : undefined} {...dotProps(dot)}
+      title={cell ? dotLabel : undefined} {...dotProps(dot)}
       onClick={(event) => {
         event.stopPropagation();
         if (wasDotDragged()) return;

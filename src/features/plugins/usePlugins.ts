@@ -25,6 +25,9 @@ async function readPending() {
   }
 }
 
+/** Whether a snapshot has arrived: before that, nothing is known about the installed plugins. */
+export function pluginsLoaded() { return loaded; }
+
 export function refreshPlugins() {
   if (!PLUGIN_RUNTIME_ENABLED) return Promise.resolve();
   dirty = true;
@@ -58,7 +61,9 @@ function subscribe(listener: () => void) {
 
 const getSnapshot = () => current;
 const getLoaded = () => loaded;
-// Settings search renders the current snapshot without subscriptions or native calls.
+// Settings search renders the current snapshot without subscriptions or native calls; the same
+// snapshot answers the server renderer, since its renderToStaticMarkup needs a getServerSnapshot
+// or every page using this hook fails.
 export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot, getSnapshot); }
 /** An initial empty registry is not proof that persisted plugin pages were uninstalled. */
 export function usePluginsReady() { return useSyncExternalStore(subscribe, getLoaded, getLoaded); }

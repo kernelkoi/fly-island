@@ -57,11 +57,12 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  * the new-mail badge, files on the shelf, the music waveform, running Agent sessions (or the tuck
  * dot). Icons before the text sit on its left.
  */
-export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown";
-/** The page dots in the expanded island's header, which the user can drag into any order. */
+export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown" | "dida365";
 export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast" | "qq";
 export type PluginPageDot = `plugin:${string}`;
 export type PageDot = BuiltinPageDot | PluginPageDot;
+/** A header dot: a built-in page, the messages entry, a plugin's own page, or the shared plugin tasks page. */
+export type HeaderPage = PageDot | "plugins";
 
 export type IslandSettings = BatteryPreferences & {
   topEdgeLayoutVersion: 1;
@@ -295,11 +296,11 @@ export type IslandSettings = BatteryPreferences & {
   collapsedLayout: CollapsedSlot[];
   /** Slots dragged off the island in Appearance → On the island; never the text. */
   collapsedHidden: CollapsedSlot[];
-  /** Order of the page dots in the expanded island's header. */
-  pageOrder: PageDot[];
+  /** Order of the page dots in the expanded island's header, plugin pages among them. */
+  pageOrder: HeaderPage[];
   /** null leaves the number of permanent page buttons unrestricted. */
   barMaxIcons: number | null;
-  pageDrawer: PageDot[];
+  pageDrawer: HeaderPage[];
   /** Quick translation can rely on its global shortcut instead of a header button. */
   translationShowInBar: boolean;
   fileShelfBarMode: "always" | "whenFiles";

@@ -19,3 +19,17 @@ export function visiblePluginSettings(
     return source === undefined || String(valueOf(source)) === rule.value;
   });
 }
+
+/**
+ * What a secret field shows while it holds no draft: the host's mask of the saved value when it
+ * has one, a neutral "Saved" when it is configured but no mask came back, and the neutral prompt
+ * when nothing is saved. A literal value or a made-up mask never reaches the field.
+ */
+export function secretFieldHint(
+  configured: boolean,
+  preview: string | undefined,
+  labels: { saved: string; prompt: string },
+): string {
+  if (!configured) return labels.prompt;
+  return preview?.trim() ? preview : labels.saved;
+}

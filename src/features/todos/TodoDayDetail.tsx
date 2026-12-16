@@ -11,6 +11,7 @@ export function TodoDayDetail({
   dailyNote,
   summary,
   composer,
+  footer,
   children,
 }: {
   date: string;
@@ -19,6 +20,8 @@ export function TodoDayDetail({
   dailyNote?: string;
   summary?: string;
   composer?: ReactNode;
+  /** A quiet line under the body, e.g. a count legend that stays outside the task list. */
+  footer?: ReactNode;
   children: ReactNode[];
 }) {
   const t = useTranslation();
@@ -67,6 +70,7 @@ export function TodoDayDetail({
           </div>
         )}
       </div>
+      {footer}
     </section>
   );
 }

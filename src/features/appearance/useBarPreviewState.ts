@@ -4,7 +4,8 @@ import { useBatterySnapshot } from "../battery/useBatterySnapshot";
 import { useClipboardSettings } from "../clipboard/useClipboardSettings";
 import { getFileShelf, listenFileShelfChanged } from "../file-shelf/api";
 import { getCaptureConfig, listenCaptureChanged } from "../notification-capture/api";
-import { useNativePlugins } from "../plugins";
+import { useNativePlugins, usePlugins } from "../plugins";
+import { PLUGIN_RUNTIME_ENABLED } from "../releaseFlags";
 import { useOfficeSources } from "../messages/office-im/useOfficeIm";
 import { useTelegramWanted } from "../messages/telegram/useTelegramEnabled";
 import { hasTranslationShortcut } from "../translation/storage";
@@ -19,6 +20,7 @@ const previewVisible = async () => !document.hidden;
 /** The inline settings use the main window's observations; standalone settings read snapshots. */
 export function useBarPreviewState(settings: IslandSettings, live?: BarPageState, messagesOn = false): BarPageState {
   const native = useNativePlugins();
+  const plugins = usePlugins();
   const registry = useBarPageRegistry();
   const office = useOfficeSources();
   const telegram = useTelegramWanted();
@@ -71,6 +73,8 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
       battery: native.battery && battery !== null, offWorkCountdown: native.offWorkCountdown,
       history: captureEnabled, forecast: weather.available,
       qq: messagesOn || settings.mailEnabled || telegram || Object.values(office).some(Boolean) || registry.hasPluginMessages,
+      plugins: PLUGIN_RUNTIME_ENABLED && Object.values(plugins.registry.installed)
+        .some((plugin) => plugin.enabled && plugin.manifest.contributes.includes("sessions")),
       ...Object.fromEntries((registry.plugins ?? []).map((plugin) => [plugin.page, plugin.enabled])),
     },
     translationShortcutAvailable: hasTranslationShortcut(translation),

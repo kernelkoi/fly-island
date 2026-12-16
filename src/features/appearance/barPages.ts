@@ -1,11 +1,11 @@
 import { isBatteryFullForBar } from "../battery/fullCharge.ts";
 import type { BatterySnapshot } from "../battery/snapshot";
-import type { IslandSettings, PageDot } from "./types";
+import type { HeaderPage, IslandSettings } from "./types";
 import type { BarPageRegistry } from "./barRegistry";
 
 export type BarPageState = {
   /** Whether each feature supplies a page/action at all, separate from its bar visibility. */
-  available: Partial<Record<PageDot, boolean>>;
+  available: Partial<Record<HeaderPage, boolean>>;
   registry?: BarPageRegistry;
   translationShortcutAvailable: boolean;
   shelfCount: number;
@@ -16,7 +16,7 @@ export type BarPageState = {
 };
 
 /** The same visibility rules drive the actual header, wheel order and appearance preview. */
-export function visibleBarPages(settings: IslandSettings, state: BarPageState, order: readonly PageDot[] = settings.pageOrder): PageDot[] {
+export function visibleBarPages(settings: IslandSettings, state: BarPageState, order: readonly HeaderPage[] = settings.pageOrder): HeaderPage[] {
   return order.filter((page) => {
     if (!state.available[page]) return false;
     switch (page) {

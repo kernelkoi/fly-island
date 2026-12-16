@@ -2,6 +2,7 @@ import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
+import { en as pluginPageEn } from "../sections/plugins.ts";
 
 const es: Translations = {
   localeLabel: "Español",
@@ -300,6 +301,9 @@ const es: Translations = {
     collapsedLyricsLabel: "Letras",
     calendar: "Calendario",
     shelfCount: (count) => (count === 1 ? "1 archivo en el estante" : `Archivos ${count} en el estante`),
+    dida365Slot: (count, list) => list
+      ? (count === 1 ? `Queda 1 tarea de TickTick en ${list}, abre la página del complemento` : `Quedan ${count} tareas de TickTick en ${list}, abre la página del complemento`)
+      : (count === 1 ? "Queda 1 tarea de TickTick, abre la página del complemento" : `Quedan ${count} tareas de TickTick, abre la página del complemento`),
     layoutEditor: "editor de diseño",
   },
   battery: {
@@ -916,6 +920,24 @@ const es: Translations = {
     outputDisconnected: "La salida seleccionada está desconectada. Elige otra.",
     lowAlert: (device, percent) => `${device} al ${percent}%: tiempo de carga`,
   },
+  // The fork's plugin task page is not translated yet; it reads in English until a translator fills it in.
+  plugins: {
+    ...pluginPageEn,
+    focusMenu: (title) => `Duración del enfoque: ${title}`,
+    focusNoTimer: "Sin temporizador",
+    focusCustom: "Duración personalizada",
+    scheduleChangeDate: "Cambiar fecha",
+    schedulePickHint: "Elige una nueva fecha en el calendario",
+    scheduleViewDate: "Ver nueva fecha",
+    scheduleCancel: "Cancelar",
+    scheduleNoRepeat: "No se repite",
+    scheduleSetRepeat: "Configurar repetición",
+    scheduleTimeUnknown: "Hora no disponible",
+    scheduleSpecificTime: "Hora específica",
+    scheduleTimeRequired: "Selecciona Todo el día o indica una hora antes de guardar la nueva fecha.",
+    scheduleCannotKeepTime: "Esta versión del complemento no puede conservar la hora original. Actualízalo antes de cambiar la fecha.",
+    scheduleSplitUpdates: "Esta versión del complemento no permite guardar juntos la fecha, la hora y la repetición. Edítalas por separado.",
+  },
   forecast: {
     title: "Previsión del tiempo",
     today: "Hoy",
@@ -1369,10 +1391,43 @@ const es: Translations = {
       },
       checkUpdate: "Buscar actualizaciones",
       runAction: "correr",
+      actionDone: "Hecho",
+      actions: "Acciones",
       openSettings: "Abrir configuración",
       guide: "Guía de desarrollo de complementos",
       guideHint: "Qué es un complemento, cómo cambiar la fuente de la isla, la demostración y los detalles que necesita un PR, y cómo funcionan la revisión y el lanzamiento.",
       readGuide: "Leer guía",
+      taskControls: {
+        title: "Mostrar en la isla",
+        hint: "Elige los controles visibles en la página de tareas de la isla. Ocultarlos no modifica tus tareas ni tus listas.",
+        labels: {
+          calendar: "Vista de calendario", sync: "Sincronizar ahora", search: "Buscar tareas", bookmark: "Volver a la vista predeterminada",
+          listFilter: "Filtrar por lista", dateFilter: "Filtrar por fecha", priorityFilter: "Filtrar por prioridad", sort: "Ordenar",
+          quickAdd: "Añadir tareas rápidamente", quickAddDate: "Elegir fecha", quickAddPriority: "Elegir prioridad",
+          details: "Detalles de la tarea", editBody: "Editar descripción", schedule: "Editar programación", moveTask: "Mover a lista", focus: "Concentración", deleteTask: "Eliminar tarea",
+        },
+      },
+      defaultView: {
+        title: "Vista predeterminada",
+        hint: "La página de tareas se abre con esta vista y estos filtros la primera vez; después continúa desde la página donde la dejaste, y el marcador de la barra vuelve a ellos cuando quieras. El icono de la isla recogida cuenta las tareas pendientes con las mismas listas, fechas y prioridades. Dentro de un grupo basta una coincidencia; entre grupos deben coincidir todos; un grupo vacío abarca todos los valores.",
+        view: "Se abre con",
+        views: { today: "Tareas", calendar: "Calendario" },
+        list: "Listas",
+        date: "Fechas",
+        priority: "Prioridad",
+      },
+      filtersSort: {
+        title: "Filtros y orden",
+        hint: "Elige los controles de filtro y orden que muestra la página de tareas de la isla. Ocultarlos no modifica tus tareas ni tus listas; el orden predeterminado solo decide cómo se abre la página, y cambiarlo en la página no lo modifica.",
+        defaultSort: "Orden predeterminado",
+        defaultSortHint: "Cada vez que se abre la página de tareas usa este orden; cambiarlo en la página solo afecta a esa página.",
+      },
+      islandSlot: {
+        title: "Icono en la isla",
+        show: "Mostrar las tareas pendientes en la isla recogida",
+        description: "Al desactivarlo, la isla recogida deja de mostrar el icono de TickTick; la página de tareas dentro de la isla no cambia.",
+        hint: "El recuento sigue las listas, fechas y prioridades de la vista predeterminada.",
+      },
       openGuideFailed: "No se pudo abrir la guía. Por favor inténtalo de nuevo.",
       empty: "Aún no hay complementos",
       installed: "Instalado",
@@ -1392,6 +1447,14 @@ const es: Translations = {
       directory: "Carpeta de complementos locales",
       load: "Cargar",
       secret: "Ingrese para reemplazar la credencial",
+      clear: "Borrar",
+      show: "Mostrar credencial",
+      hide: "Ocultar credencial",
+      saved: "Guardado",
+      removeSecret: "Eliminar clave API",
+      confirmRemoveSecret: "¿Eliminar la clave API guardada? Hay que volver a introducirla: ",
+      removeSecretConfirm: "Eliminar y confirmar",
+      cancelRemoveSecret: "Cancelar",
       status: {
         starting: "Comenzando",
         running: "corriendo",
@@ -1886,6 +1949,7 @@ const es: Translations = {
             battery: "Batería del portátil",
             centeredClock: "Reloj centrado",
             offWorkCountdown: "Cuenta atrás de la jornada",
+            dida365: "Tareas de TickTick",
           },
           textSample: "Tarea de muestra",
           moveLabel: (name) => `Mover "${name}": arrastre o presione las teclas de flecha izquierda y derecha; la flecha hacia abajo lo saca de la isla`,

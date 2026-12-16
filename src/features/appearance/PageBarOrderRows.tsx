@@ -8,7 +8,7 @@ import { moveItem } from "../../utils/order";
 import { BAR_ICON_LIMIT, isConditionalBarPage, movePageBar, pageBarLayout, reorderPageBar, type PageBarOrders, type PageBarZone } from "./barLayout";
 import type { BarPageState } from "./barPages";
 import { barPageVisual } from "./pageIcons";
-import type { IslandSettings, PageDot } from "./types";
+import type { HeaderPage, IslandSettings } from "./types";
 import "../../components/reorder/ReorderList.css";
 import "./PageBarOrderRows.css";
 
@@ -26,18 +26,18 @@ export function PageBarOrderRows({ settings, state, onSettingsChange }: {
   const layout = pageBarLayout(settings, state);
   const all = [...layout.pageOrder, ...layout.pageDrawer];
   const apply = (orders: PageBarOrders) => onSettingsChange({ ...settings, pageOrder: orders.pageOrder, pageDrawer: orders.pageDrawer });
-  const move = (page: PageDot, zone: PageBarZone, before: PageDot | null) => apply(movePageBar(settings, state, layout, page, zone, before));
+  const move = (page: HeaderPage, zone: PageBarZone, before: HeaderPage | null) => apply(movePageBar(settings, state, layout, page, zone, before));
   const { containerRef, containerProps, itemProps, draggingId, dragOverZone } = usePointerReorder(all, (order) => apply(reorderPageBar(layout, order)), "y", "edge", {
     axes: { bar: "grid", drawer: "grid" },
     onDrop: (page, zone, before) => move(page, zone === "bar" ? "bar" : "drawer", before),
   });
-  const refocus = useRef<PageDot | null>(null);
+  const refocus = useRef<HeaderPage | null>(null);
   useLayoutEffect(() => {
     if (!refocus.current) return;
     containerRef.current?.querySelector<HTMLElement>(`[data-reorder-id="${CSS.escape(refocus.current)}"] .reorder-list__handle`)?.focus();
     refocus.current = null;
   });
-  const moveWithKeys = (page: PageDot, zone: PageBarZone, event: KeyboardEvent) => {
+  const moveWithKeys = (page: HeaderPage, zone: PageBarZone, event: KeyboardEvent) => {
     const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     const across = zone === "bar" ? event.key === "ArrowRight" : event.key === "ArrowLeft";
     if (!step && !across) return;
@@ -50,7 +50,7 @@ export function PageBarOrderRows({ settings, state, onSettingsChange }: {
       apply(zone === "bar" ? { ...layout, pageOrder: next } : { ...layout, pageDrawer: next });
     }
   };
-  const section = (zone: PageBarZone, pages: PageDot[], title: string) => (
+  const section = (zone: PageBarZone, pages: HeaderPage[], title: string) => (
     <section className="page-bar-order__section" data-reorder-zone={zone} data-drag-over={dragOverZone === zone || undefined} aria-label={title}>
       <h4 className="page-bar-order__title">{title}</h4>
       <ol className="reorder-list">
