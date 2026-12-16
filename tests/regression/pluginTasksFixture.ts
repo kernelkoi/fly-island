@@ -175,8 +175,10 @@ mockIPC((command, payload) => {
     }
     if (action.startsWith("detail.") && action.endsWith(".fetch")) {
       const task = action.slice("detail.".length, -".fetch".length).replace(".", ":");
-      const dueTime = task === "p1:today" ? "18:30" : task === "p2:study" ? "allday" : undefined;
-      return detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [], dueTime };
+      // The timed row keeps 18:30; the inbox row is the legacy example with no time read back.
+      const dueTime = task === "p1:today" ? "18:30" : task === "inbox:quick" ? undefined : "allday";
+      const base = detailPayloads[task] ?? { title: task.split(":")[1], kind: "TEXT", content: `${task} 的正文`, desc: "", items: [] };
+      return { ...base, dueTime };
     }
     if (action.startsWith("schedule.p1.today.")) throw "TickTick schedule update failed with status 401";
     if (action.startsWith("due.p1.today.")) throw "TickTick due date update failed with status 500";

@@ -485,6 +485,15 @@
 - **验收**：见第 7.2 第 49 步；浏览器检查在 `tests/regression/plugins-placement.tsx`（卡片分组、开关与默认排序、跨窗口同步）和 `tests/regression/plugin-view.tsx`（打开套用、页面内切换不回写、按清单回退与恢复）；单测在 `tests/unit/plugin-sort.test.mjs`、`tests/unit/plugin-view-default.test.mjs`。
 - **落点**：`pluginSort.ts`（`DEFAULT_PLUGIN_SORT_MODE` / `normalizeSortMode` / `effectiveSortMode`）、`pluginViewDefault.ts`（`sort` 字段与归一化、出厂判定）、`usePluginViewDefault.ts`（比较含 `sort`）、`PluginTasksPanel.tsx`（按默认排序播种）、`PluginFilterSortSettings.tsx`（新卡片）、`PluginTaskControlsSettings.tsx`（移出四个开关）、`PluginSettingsGroup.tsx`（按目录声明渲染）、`task-controls/storage.ts`（`PLUGIN_FILTER_SORT_CONTROLS`）、i18n（`filtersSort`）。
 
+### R47 日期与重复编辑器重排（2026-12-16）
+
+- **规则**：列表 ⋯ 菜单浮层与日历右栏共用同一份日程表单：顶部一行摘要（日期 / 时刻 · 重复规则），下方分「到期」「重复」两块。「重复」首项是「不重复」并作为无规则任务的默认选中项；选具体频率后才展开间隔与星期 / 每月几号，且默认取当前草稿日期的星期 / 日号。重复起点两选与说明收进重复块，只在已选频率时出现。日期块提供今天 / 明天 / 下周一快捷项与清除日期链接。
+- **时刻与保存**：两个入口都读取行的 `detail.fetch` 时刻，列表入口不再默认当成全天；改日期时定时任务经 `time.` 命名空间保留原时刻。清除日期、选「不重复」都只是草稿，底部只留「取消 / 保存」，一次保存写入全部改动（支持的插件合并为一条 `schedule.` 动作）；无改动时保存禁用并提示未修改。
+- **行摘要**：重复任务的行副标题追加规则摘要（如「每周一、三」）；无法用预设表示的规则（ERULE、YEARLY、含额外字段）仍只在编辑器里只读展示，不写进行摘要。
+- **边界**：旧插件缺少 `time.` 时改期仍会阻止隐式写成全天；日历入口遇到需要拆分的多动作写入仍禁用保存并说明原因；每周未选任何一天时保存禁用并提示。
+- **验收**：`tests/unit/plugin-schedule.test.mjs`、`tests/regression/pluginEditChecks.ts`、`tests/regression/pluginCalendarChecks.ts`。
+- **落点**：`pluginRepeatRule.ts`、`pluginScheduleActions.ts`、`PluginScheduleFields.tsx`、`PluginRepeatFields.tsx`、`PluginScheduleEditor.tsx` / `.css`、`PluginTaskRow.tsx`、`usePluginCalendarSchedule.ts`、i18n `plugins` 五语。
+
 ---
 
 这一节是可移植到任何语言的判定逻辑，推荐配单测固化。

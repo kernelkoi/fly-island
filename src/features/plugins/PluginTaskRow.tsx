@@ -5,6 +5,7 @@ import { detailPrefix } from "./PluginTaskDetail";
 import { PluginTaskMenu } from "./PluginTaskMenu";
 import { taskMenuActions, type PluginMoveTarget } from "./pluginTaskMenuActions";
 import { pluginPriority } from "./pluginPriority";
+import { parseRule, repeatSummary } from "./pluginRepeatRule";
 import { listLabel } from "./pluginTaskLists";
 import { useTranslation } from "../../i18n";
 import type { PluginPageText } from "../../i18n/sections/plugins";
@@ -24,13 +25,21 @@ function dueDetail(session: PluginSession, t: PluginPageText, todayMillis: numbe
   // the row's day cannot carry. Older snapshots without a bucket fall back to the day alone.
   const overdue = session.bucket === "overdue" || (session.bucket == null && days < 0);
   if (overdue) {
-    if (session.repeat === true) return t.repeatsOverdue(-days);
+    if (session.repeat === true) return withRepeatRule(t.repeatsOverdue(-days), session, t);
     return days < 0 ? t.overdueDays(-days) : t.overdueToday;
   }
-  if (session.repeat === true) return days <= 0 ? t.repeatsToday : t.repeatsSince(due);
+  if (session.repeat === true) return withRepeatRule(days <= 0 ? t.repeatsToday : t.repeatsSince(due), session, t);
   if (days < 0) return t.overdueDays(-days);
   if (days === 0) return t.dueToday;
   return t.dueOn(due);
+}
+
+/** A repeating row also says which rule it follows, so the schedule is readable without opening
+ *  the editor. Rules the presets cannot spell stay out of the row and show in the editor only. */
+function withRepeatRule(text: string, session: PluginSession, t: PluginPageText) {
+  const { fields, custom } = parseRule(session.repeatRule, session.due);
+  const summary = custom ? null : repeatSummary(fields, t);
+  return summary ? `${text} · ${summary}` : text;
 }
 
 /**

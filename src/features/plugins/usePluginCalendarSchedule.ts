@@ -5,16 +5,17 @@ export type CalendarScheduleEntry = {
   target: HTMLElement | null;
   active: boolean;
   disabled: boolean;
-  date: string;
+  date: string | null;
   picking: boolean;
   open: (opener: HTMLButtonElement) => void;
   close: () => void;
   startPicking: () => void;
+  setDate: (date: string | null) => void;
   setPending: (pending: boolean) => void;
   saved: (destination: string | null) => void;
 };
 
-type Draft = { id: string; date: string; month: string; picking: boolean; pending: boolean };
+type Draft = { id: string; date: string | null; month: string; picking: boolean; pending: boolean };
 
 /** A draft belongs to a task, not to the day the calendar is browsing. */
 export function usePluginCalendarSchedule(month: string, setMonth: (month: string) => void) {
@@ -88,6 +89,7 @@ export function usePluginCalendarSchedule(month: string, setMonth: (month: strin
         button?.focus({ preventScroll: true });
       });
     },
+    setDate: (date) => setDraft((current) => current?.id === id && !current.pending ? { ...current, date } : current),
     setPending: (value) => setDraft((current) => current?.id === id ? { ...current, pending: value } : current),
     saved: (next) => { if (draft?.id === id) finish(draft.month, next); },
   });
