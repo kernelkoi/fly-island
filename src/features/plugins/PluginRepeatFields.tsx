@@ -99,25 +99,23 @@ export function PluginRepeatFields({ repeat, setRepeat, anchor, setAnchor, custo
         <p className="plugin-schedule-edit__custom" title={custom}>{t.plugins.repeatCustom}</p>
       )}
       {repeats && (
-        <>
-          <div className="plugin-schedule-edit__kinds" role="radiogroup" aria-label={t.plugins.repeatAnchor}>
-            {(["0", "1"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={anchor === option}
-                data-anchor={option}
-                className="plugin-schedule-edit__kind"
-                disabled={pending}
-                onClick={() => setAnchor(option)}
-              >
-                {option === "0" ? t.plugins.repeatAnchorDue : t.plugins.repeatAnchorDone}
-              </button>
-            ))}
-          </div>
-          <p className="plugin-schedule-edit__note">{t.plugins.repeatAnchorHint}</p>
-        </>
+        <div className="plugin-schedule-edit__kinds" role="radiogroup" aria-label={t.plugins.repeatAnchor}>
+          {(["0", "1"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={anchor === option}
+              data-anchor={option}
+              title={option === "1" ? t.plugins.repeatAnchorHint : undefined}
+              className="plugin-schedule-edit__kind"
+              disabled={pending}
+              onClick={() => setAnchor(option)}
+            >
+              {option === "0" ? t.plugins.repeatAnchorDue : t.plugins.repeatAnchorDone}
+            </button>
+          ))}
+        </div>
       )}
       {repeatNeedsDay(repeat) && <p className="plugin-schedule-edit__note" role="status">{t.plugins.repeatNeedsDay}</p>}
     </>
