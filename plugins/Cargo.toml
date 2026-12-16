@@ -14,5 +14,6 @@ members = [
     "eye-care",
     "minimax",
     "device-battery/engine",
+    "dida365-panel",
 ]
 resolver = "2"

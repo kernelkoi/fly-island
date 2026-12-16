@@ -23,6 +23,7 @@
 | AI 工具 / AI tools | [Antigravity](antigravity.md)、[CodeBuddy](codebuddy.md)、[MiniMax Code](minimax.md)、[Agent 设计](../design/agent.md) |
 | 岛屿功能 / Island features | [时间与天气 / Clock & Weather](clock-weather.md)、[日历标记 / Calendar Marks](../holidays.md)、[截图、长截图与录屏 / Screenshot](screenshot.md)、[可选 OCR 资源](screenshot-ocr-resources.md) |
 | 设备与提醒 / Devices and reminders | [护眼提醒 / Eye Care](eye-care.md)、[设备电量与音频 / Device Battery & Audio](../../plugins/device-battery/README.md)、[无线设备电量 / Wireless Battery](wireless-battery.md) |
+| 待办 / To-dos | [滴答清单摘要 / TickTick Summary](dida365-panel.md) |
 | 兼容 / Legacy | [居中时钟 / Centered Clock（已下架）](centered-clock.md) |
 
 旧开发方案和验收记录见 [文档档案](../archive/README.md)，不作为现版操作手册。
