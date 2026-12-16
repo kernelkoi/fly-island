@@ -124,7 +124,7 @@ export async function verifyCalendarEdit(
   await pickDay(dayFromNow(2));
   check(editor()?.querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")?.disabled,
     "旧插件未提供时刻时，不允许改期隐式写成全天");
-  const clearLink = [...editor()!.querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__link")]
+  const clearLink = [...editor()!.querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__clear")]
     .find((button) => button.textContent === clearDateText)!;
   await act(async () => clearLink.click());
   await wait();

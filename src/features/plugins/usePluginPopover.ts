@@ -28,9 +28,8 @@ function islandBounds(anchor: HTMLElement | null) {
  * Fixed placement beside the editor's button, kept inside the island shape and inside the
  * window (above it when the page bottom is close), and the close contract the page's floating
  * panels follow: a pointer or focus landing outside, Escape, window blur, or the island
- * collapsing. The list scrolls, so the popover is portal-ed to `document.body` by the caller,
- * which also bounds its height (see PluginScheduleEditor.css) so a tall panel scrolls instead
- * of running past the island.
+ * collapsing. The list scrolls, so the popover is portal-ed to `document.body` by the caller
+ * and placed within the island bounds; the panel itself stays compact and never scrolls.
  */
 export function usePopover<T extends HTMLElement = HTMLButtonElement>(open: boolean, onClose: () => void, anchor?: RefObject<HTMLElement | null>) {
   const buttonRef = useRef<T | null>(null);

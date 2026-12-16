@@ -40,7 +40,6 @@ export async function verifyTaskEdit(
     await wait();
   };
   const popover = () => document.querySelector(".plugin-schedule-edit__popover")!;
-  const summary = () => popover().querySelector(".plugin-schedule-edit__summary")?.textContent ?? "";
   const kind = (choice: string) => popover().querySelector<HTMLButtonElement>(`[data-repeat-kind="${choice}"]`)!;
   const save = () => popover().querySelector<HTMLButtonElement>(".plugin-schedule-edit__save")!;
   const pickDay = async (day: string) => {
@@ -79,11 +78,11 @@ export async function verifyTaskEdit(
   check(popover().querySelector(".todo-month-grid") !== null, "浮层里有月历");
   check(!popover().querySelector<HTMLButtonElement>(`[data-date="${dayFromNow(-3)}"]`)?.disabled,
     "改到期日允许选择过去的日期");
-  check(popover().querySelectorAll(".plugin-schedule-edit__quick").length === 3, "日期区有今天 / 明天 / 下周一快捷项");
-  check(summary().includes(t.scheduleNoRepeat), "摘要写明当前不重复");
+  check(popover().querySelectorAll(".plugin-schedule-edit__summary, .plugin-schedule-edit__section").length === 0
+    && getComputedStyle(popover().querySelector(".plugin-schedule-edit__body")!).overflowY === "visible",
+    "浮层保持紧凑布局，没有摘要栏或内部纵向滚动条");
   check(kind("none").getAttribute("aria-checked") === "true" && kind("daily").getAttribute("aria-checked") === "false",
     "没有重复的任务默认落在「不重复」，不预选每天");
-  check(summary().includes(t.timeAllDay), "全天任务的摘要写明全天");
   const ranBeforePick = ran.length;
   await pickDay(dayFromNow(1));
   check(ran.length === ranBeforePick, "选月历上的日期只改本地，不立刻发动作");
@@ -114,7 +113,6 @@ export async function verifyTaskEdit(
   check(popover().querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked === false
     && popover().querySelector<HTMLInputElement>('input[type="time"]')?.value === "18:30",
     "列表入口也读回原到期时刻，定时任务不显示成全天");
-  check(summary().includes("18:30"), "摘要写明具体时刻");
   // A failed write reports through the row and the popover stays open until clicked away.
   await typeInto(act, popover().querySelector<HTMLInputElement>('input[type="time"]')!, "10:00");
   await act(async () => save().click());
@@ -126,13 +124,13 @@ export async function verifyTaskEdit(
   check(!document.querySelector(".plugin-schedule-edit__popover"), "点浮层外自动收起");
   // Clearing the day is part of the draft: nothing is written until Save.
   await openSchedule("学习清单的活");
-  const clearDate = [...popover().querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__link")]
+  const clearDate = [...popover().querySelectorAll<HTMLButtonElement>(".plugin-schedule-edit__clear")]
     .find((button) => button.textContent === clearDateText)!;
   const ranBeforeClear = ran.length;
   await act(async () => clearDate.click());
   await wait();
   check(ran.length === ranBeforeClear, "清除日期只改草稿，不立刻发动作");
-  check(summary().includes(t.scheduleNoDate), "摘要显示无日期");
+  check(!save().disabled && popover().querySelector(".plugin-schedule-edit__clear") === null, "清掉日期后草稿可保存，清除按钮随之收起");
   await act(async () => save().click());
   await wait();
   check(ran.includes("dida365/due.p2.study.clear"), "保存把清除日期动作发给插件");
@@ -151,10 +149,9 @@ export async function verifyTaskEdit(
   await openSchedule("重复的活");
   check(kind("daily").getAttribute("aria-checked") === "true" && kind("none").getAttribute("aria-checked") === "false",
     "重复的活按规则落在「每天」预设上");
-  check(summary().includes(t.repeatSummaryDaily(1)), "摘要写明重复规则");
   const anchors = [...popover().querySelectorAll<HTMLButtonElement>("[data-anchor]")];
   check(anchors.length === 2 && anchors[0].getAttribute("aria-checked") === "true", "默认重复起点是按到期日");
-  check(popover().textContent?.includes(t.repeatAnchorHint), "重复起点下方有一句说明");
+  check(anchors[1].getAttribute("title") === t.repeatAnchorHint, "重复起点的说明放在按完成时间的悬停提示里，不占面板高度");
   await act(async () => kind("weekly").click());
   await wait();
   check(popover().getBoundingClientRect().bottom <= window.innerHeight,
