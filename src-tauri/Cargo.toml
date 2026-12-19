@@ -1,6 +1,6 @@
 [package]
 name = "fly-island"
-version = "3.7.0"
+version = "3.7.2-beta.2"
 description = "A compact floating island shell for Windows."
 authors = ["you"]
 edition = "2021"
@@ -25,6 +25,7 @@ arboard = "3"
 base64 = "0.22"
 flate2 = "1"
 clipboard-win = "5"
+encoding_rs = "0.8"
 chrono = "0.4"
 getrandom = "0.3"
 png = "0.18"

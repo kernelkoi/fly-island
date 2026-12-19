@@ -15,7 +15,7 @@ export type PageBarControls = Pick<PageBarLayout, "bar" | "drawer" | "hasDrawer"
 
 function isPageDot(value: unknown): value is HeaderPage {
   if (typeof value !== "string") return false;
-  if (value === "qq" || value === "plugins" || value === "plugin:externalStorage" || PAGE_DOTS.some((page) => page === value)) return true;
+  if (value === "qq" || value === "plugins" || value === "plugin:externalStorage" || value === "plugin:quickLinks" || PAGE_DOTS.some((page) => page === value)) return true;
   // Plugin ids use the manifest's namespaced, lowercase id grammar.
   if (!isPluginBarPage(value)) return false;
   const id = value.slice("plugin:".length);
@@ -45,7 +45,8 @@ export function isConditionalBarPage(page: HeaderPage, settings: IslandSettings)
   return page === "translation" && !settings.translationShowInBar
     || page === "shelf" && settings.fileShelfBarMode === "whenFiles"
     || page === "battery" && settings.batteryHideWhenFullInBar
-    || page === "forecast" && !settings.weatherShowInBar;
+    || page === "forecast" && !settings.weatherShowInBar
+    || page === "worldClock" && !settings.worldClockShowInBar;
 }
 
 /** Native and packaged panels are retained while disabled, removed only on uninstall. */

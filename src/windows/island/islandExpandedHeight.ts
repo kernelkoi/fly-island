@@ -15,7 +15,7 @@ export function getIslandExpandedHeight({ pickerOpen, pluginPage, ...input }: Pa
   return Math.max(pickerOpen && input.page === "todo" ? TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT : 0, getExpandedIslandHeight({
     ...input,
     pluginPanel: pluginPage
-      ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note, snooze: pluginPage.snooze, home: pluginPage.home, icons: pluginPage.icons }
+      ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note, snooze: pluginPage.snooze, home: pluginPage.home, icons: pluginPage.icons, editing: pluginPage.editing, editorHeight: pluginPage.editorHeight }
       : undefined,
   }));
 }

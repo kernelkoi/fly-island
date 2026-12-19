@@ -149,17 +149,14 @@ AI 要执行命令、改文件时，直接在岛上点「允许」或「拒绝�
 
 ## 用户交流群
 
-用微信选择一个群扫码加入，聊使用体验、反馈问题。应用里「设置 → 关于」也能找到交流群二维码。
+用微信扫码加入 Fly Island 用户交流 1 群，聊使用体验、反馈问题。应用里「设置 → 关于」也能找到交流群二维码。
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/assets/wechat-community.jpg" alt="Fly Island 交流 3 群二维码" width="240"><br>交流 3 群</td>
-    <td align="center"><img src="docs/assets/wechat-community-2.jpg" alt="Fly Island 用户交流 2 群二维码" width="240"><br>用户交流 2 群</td>
-    <td align="center"><img src="docs/assets/wechat-community-1.jpg" alt="Fly Island 用户交流 1 群二维码" width="240"><br>用户交流 1 群</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/assets/wechat-community.jpg" alt="Fly Island 用户交流 1 群微信二维码" width="240"><br>
+  用户交流 1 群
+</p>
 
-<p align="center"><sub>二维码 12 月 15 日前有效，失效了请在 <a href="https://github.com/flyl1u/fly-island/issues">Issue</a> 里说一声。</sub></p>
+<p align="center"><sub>二维码 12 月 25 日前有效，失效了请在 <a href="https://github.com/flyl1u/fly-island/issues">Issue</a> 里说一声。</sub></p>
 
 <details>
 <summary><b>参与开发</b></summary>
@@ -192,16 +189,16 @@ pnpm tauri dev
 - 护眼提醒：[zloghs](https://github.com/zloghs)（[#92](https://github.com/flyl1u/fly-island/pull/92)）
 - Telegram：[baiyu0111（云奇）](https://github.com/baiyu0111)（[#134](https://github.com/flyl1u/fly-island/pull/134)）
 - CodeBuddy：[yiumanlenong](https://github.com/yiumanlenong)（[#125](https://github.com/flyl1u/fly-island/pull/125)）
-- Antigravity：[lilipeng0615-cyber](https://github.com/lilipeng0615-cyber)（[#120](https://github.com/flyl1u/fly-island/pull/120)）
+- Antigravity：[qorixkk](https://github.com/qorixkk)（[#120](https://github.com/flyl1u/fly-island/pull/120)）
 - MiniMax Code：[YTC0408](https://github.com/YTC0408)（[#110](https://github.com/flyl1u/fly-island/pull/110)）
-- 设备电量与音频：[Anobod1119](https://github.com/Anobod1119)（[#106](https://github.com/flyl1u/fly-island/pull/106)）
+- 设备电量与音频：[Anobod1119](https://github.com/Anobod1119)（[#106](https://github.com/flyl1u/fly-island/pull/106)）、[SeanWang114514](https://github.com/SeanWang114514)（[#180](https://github.com/flyl1u/fly-island/pull/180)）
 - 居中时钟：[SeanWang114514](https://github.com/SeanWang114514)（[#143](https://github.com/flyl1u/fly-island/pull/143)）
 - 中转站账号余额：[yiumanlenong](https://github.com/yiumanlenong)（[#141](https://github.com/flyl1u/fly-island/pull/141)）
 - Apple Music 官方歌词与折叠态歌词改进：[YTC0408](https://github.com/YTC0408)（[#98](https://github.com/flyl1u/fly-island/pull/98)）
-- 截图标注、OCR 与贴图：[Philipfanw](https://github.com/Philipfanw)（[#128](https://github.com/flyl1u/fly-island/pull/128)）
+- 截图标注、OCR 与贴图：[Philipfanw](https://github.com/Philipfanw)（[#128](https://github.com/flyl1u/fly-island/pull/128)）、[lingwateryang](https://github.com/lingwateryang)（[#150](https://github.com/flyl1u/fly-island/pull/150)）
 - 笔记本电池：[QXiaoLingShang](https://github.com/QXiaoLingShang)（[#126](https://github.com/flyl1u/fly-island/pull/126)）
-- 下班倒计时：[yiumanlenong](https://github.com/yiumanlenong)
-- 日历标记：[gyl-coding](https://github.com/gyl-coding)
+- 下班倒计时：[yiumanlenong](https://github.com/yiumanlenong)、[Miruku-H](https://github.com/Miruku-H)（[#239](https://github.com/flyl1u/fly-island/pull/239)）
+- 日历标记：[gyl-coding](https://github.com/gyl-coding)、[yiumanlenong](https://github.com/yiumanlenong)（[#154](https://github.com/flyl1u/fly-island/pull/154)）
 
 感谢 [TixXin](https://github.com/TixXin) 曾为该项目提出的模块化改造建议与 PR，感谢 [ShengLin1001](https://github.com/ShengLin1001) 提供的部分开发灵感。
 

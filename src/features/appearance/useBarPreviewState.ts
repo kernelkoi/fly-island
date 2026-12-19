@@ -71,13 +71,13 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
       todo: settings.todoEnabled, music: settings.musicEnabled, clipboard: clipboard.enabled,
       shelf: settings.shelfEnabled, translation: settings.translationEnabled,
       battery: native.battery && battery !== null, offWorkCountdown: native.offWorkCountdown,
-      history: captureEnabled, forecast: weather.available,
+      history: captureEnabled, forecast: weather.available, worldClock: weather.worldClockAvailable,
       qq: messagesOn || settings.mailEnabled || telegram || Object.values(office).some(Boolean) || registry.hasPluginMessages,
       plugins: PLUGIN_RUNTIME_ENABLED && Object.values(plugins.registry.installed)
         .some((plugin) => plugin.enabled && plugin.manifest.contributes.includes("sessions")),
       ...Object.fromEntries((registry.plugins ?? []).map((plugin) => [plugin.page, plugin.enabled])),
     },
     translationShortcutAvailable: hasTranslationShortcut(translation),
-    shelfCount, battery, collapsedWeatherVisible: weather.visible,
+    shelfCount, battery, collapsedWeatherVisible: weather.visible, collapsedClockVisible: weather.clockVisible,
   };
 }

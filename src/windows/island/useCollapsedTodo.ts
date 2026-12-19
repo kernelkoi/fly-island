@@ -1,8 +1,7 @@
 import { isUpdateTodo } from "../../features/todos/updateTodo";
 import { useMemo, useState } from "react";
-import { useClockWeather, useCurrentWeather } from "../../features/weather";
+import { collapsedClockLayout, useClockWeather, useCurrentWeather } from "../../features/weather";
 import { useCollapsedChrome } from "./useCollapsedChrome";
-import { fitClockWeather } from "../../features/weather";
 import { idleTextDisplay } from "../../features/appearance/idleText";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import type { CollapsedItem, IslandSettings } from "../../features/appearance/types";
@@ -13,7 +12,6 @@ import { useLocale, useTranslation } from "../../i18n";
 import { formatCenteredClock, useCenteredClock } from "../../features/centered-clock";
 import { useTodoRotation } from "./useIslandAutomation";
 import { getCollapsedTextUnits } from "../../utils/text";
-import { clamp } from "../../utils/number";
 import { collapsedWidthTarget, type CollapsedWidthContent } from "./collapsedWidth";
 import { nextCollapsedItem, resolveCollapsedItem } from "./collapsedItem";
 import { selectRotatingTodos } from "../../features/todos/todoRotation";
@@ -73,6 +71,7 @@ export function useCollapsedTodo(
   const centerClock = isCenteredClockPosition(settings.collapsedLayout);
   const clockOn = clockWeather.installed && clockWeather.settings.showClock && !centeredClockOn
     && !settings.collapsedHidden.includes("clock");
+  const secondaryClockOn = clockOn && clockWeather.settings.showSecondaryClock && clockWeather.settings.worldClocks.length > 0;
   const weather = useCurrentWeather(clockWeather.installed && clockWeather.settings.showWeather && !settings.collapsedHidden.includes("weather"),
     clockWeather.settings.location);
   // Measure chrome for automatic width, and also while lyrics are active so a newly visible
@@ -191,18 +190,17 @@ export function useCollapsedTodo(
     idleDisplay.brand, idleDisplay.pending, t, collapsedTimer, timers, rotating, rotationTodos,
     lyricsPreview, settings.collapsedLyricsWidth]);
 
-  const autoWidth = content.preferredWidth === undefined ? settings.collapsedAutoWidthMax
-    : clamp(content.preferredWidth, settings.collapsedAutoWidthMin, settings.collapsedAutoWidthMax);
-  const statusFit = fitClockWeather(widthPreview ?? (settings.collapsedAutoWidth ? autoWidth : settings.collapsedWidth),
-    clockOn, weather !== null, fontScale);
+  const { fit: statusFit, range, preferredWidth } = collapsedClockLayout(settings, {
+    clock: clockOn, weather: weather !== null, secondaryClock: secondaryClockOn, preferredWidth: content.preferredWidth, widthPreview,
+  });
   const showingLyrics = collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview);
   const coverWidth = coverWanted && showingLyrics ? ARTWORK_WIDTH : 0;
   const uncountedWidth = widthPreview === undefined && showingLyrics ? chrome.shelfWidth : 0;
   const replacement = notice ?? (alertText === null ? null : { text: alertText, extraWidth: ALERT_CHROME });
   const collapsedIslandWidth = collapsedWidthTarget({
     manual: widthPreview ?? settings.collapsedWidth,
-    range: widthPreview === undefined && settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
-    content: { ...content, extraWidth: content.extraWidth + coverWidth, uncountedWidth },
+    range,
+    content: { ...content, preferredWidth, extraWidth: content.extraWidth + coverWidth, uncountedWidth },
     preview: replacement,
     fontScale, chrome: chrome.width, measure: chrome.measure,
     stageWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio,
