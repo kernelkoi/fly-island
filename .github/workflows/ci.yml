@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  frontend:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,16 +26,6 @@ jobs:
           node-version: 26
           cache: pnpm
 
-      # Same version as rust-toolchain.toml; change both together.
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.99.1
-          components: clippy
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -45,9 +35,44 @@ jobs:
       - name: Build frontend
         run: pnpm build
 
+  regression:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       # 自带 Vite，用 runner 上预装的 Chrome 跑 tests/regression/ 下的全部回归页。
+      # 浏览器并发由 scripts/machine-budget.mjs 按核数和内存决定（4 核 runner 为 3 路）。
       - name: Browser regression pages
         run: pnpm test:regression
+
+  native:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same version as rust-toolchain.toml; change both together.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            plugins
 
       - name: Rust tests
         env:
@@ -65,3 +90,16 @@ jobs:
       # 结构重构后 clippy 为 0 告警（AGENTS.md），新告警直接让检查失败。
       - name: Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+  # Branch protection and the release gate require this single "check" job; it passes only
+  # when every parallel job above did.
+  check:
+    if: always()
+    needs: [frontend, regression, native]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to pass
+        run: |
+          [ "${{ needs.frontend.result }}" = success ]
+          [ "${{ needs.regression.result }}" = success ]
+          [ "${{ needs.native.result }}" = success ]
