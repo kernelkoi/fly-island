@@ -29,6 +29,10 @@ export function parallelCargo({ memoryGb }) {
 }
 
 /** Headless browsers for regression pages, each with its renderer and GPU process. */
+// Measured on a 20-core/16 GB PC: four workers stayed around 7 GB including the shared Vite
+// process and finished the suite; a fifth left only ~1.4 GB free, every page ran ~1.5x slower
+// and the first wave hit the 120s timeout. Three-quarters of the cores and 4 GB per worker
+// keep a 4-core CI runner at three browsers and a 16 GB PC at four.
 export function browserWorkers({ cores, memoryGb = Infinity }) {
-  return Math.max(1, Math.min(6, Math.floor(cores / 4), Math.floor(memoryGb / 6)));
+  return Math.max(1, Math.min(6, Math.floor(cores * 0.75), Math.round(memoryGb / 4)));
 }

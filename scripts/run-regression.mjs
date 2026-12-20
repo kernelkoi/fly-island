@@ -45,9 +45,9 @@ export function passedChecks(text) {
 }
 
 /**
- * How many pages run at once: what was asked for, else one per four logical cores up to six,
- * fewer when memory is short (see machine-budget.mjs), so a small CI runner stays serial.
- * Performance pages measure timing, so they never share.
+ * How many pages run at once: what was asked for, else three per four logical cores up to six,
+ * fewer when memory is short (see machine-budget.mjs). Performance pages measure timing, so
+ * they never share.
  */
 export function workerCount({ requested, cores, memoryGb, serial = false }) {
   if (serial) return 1;
@@ -211,7 +211,7 @@ export async function runPage(session, url) {
     if (forcedColors) await setRegressionMedia(session.send, "active");
     await session.send("Page.navigate", { url });
     while (Date.now() < deadline) {
-      await sleep(query.has("shoulderSweep") ? 75 : 500);
+      await sleep(query.has("shoulderSweep") ? 75 : 100);
       // Vite answers a module request with 504 while it re-bundles dependencies; the page's
       // dynamic import then fails for good. Load the page once more instead of timing out.
       if (!reloaded && session.errors.some((error) => error.includes("Failed to fetch dynamically imported module"))) {
@@ -283,7 +283,8 @@ async function launchBrowser() {
 export async function withRegressionBrowser(root, firstPage, use, { featuresEnabled = false, browsers = 1 } = {}) {
   const vitePort = Number(process.env.REGRESSION_PORT ?? await freePort());
   const base = `http://localhost:${vitePort}/tests/regression/`;
-  const vite = spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "--port", String(vitePort), "--strictPort"], {
+  // Name the config: a stray vite.config.js (emitted by `tsc -b`) would shadow the TypeScript one.
+  const vite = spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "--config", "vite.config.ts", "--port", String(vitePort), "--strictPort"], {
     cwd: root, stdio: "ignore", env: { ...process.env, FLY_ISLAND_REGRESSION_FEATURES: featuresEnabled ? "enabled" : "" },
   });
   const launched = [];
