@@ -14,11 +14,29 @@ export function ClockWeatherSettingsPage({ settings, onSettingsChange, onPreview
   liveBarState?: BarPageState;
 }) {
   const t = useTranslation().settings.plugins.clockWeather;
-  const weather = useCollapsedWeatherEntry(settings, !liveBarState);
+  const tWorldClock = useTranslation().worldClock;
+  const weather = useCollapsedWeatherEntry(settings);
   const forced = !settings.weatherShowInBar && weather.available && !(liveBarState?.collapsedWeatherVisible ?? weather.visible);
-  return <ClockWeatherSettingsGroup onPreview={() => onPreview("collapsed")} barRow={
-    <SettingsToggleRow title={t.showInBar} checked={settings.weatherShowInBar} indent
-      description={forced && <span className="settings-row__warning" role="status">{t.barRequired}</span>}
-      onChange={(weatherShowInBar) => { onSettingsChange({ ...settings, weatherShowInBar }); onPreview("expanded"); }} />
-  } />;
+  const clockForced = !settings.worldClockShowInBar && weather.worldClockAvailable
+    && !(liveBarState?.collapsedClockVisible ?? weather.clockVisible);
+  const recommendedWidth = weather.recommendedWidth;
+  return <ClockWeatherSettingsGroup
+    onPreview={() => onPreview("collapsed")}
+    onWidenForSecondaryClock={recommendedWidth === null ? undefined : () => {
+      onSettingsChange(settings.collapsedAutoWidth
+        ? { ...settings, collapsedAutoWidthMax: recommendedWidth }
+        : { ...settings, collapsedWidth: recommendedWidth });
+      onPreview("collapsed");
+    }}
+    barRow={
+      <SettingsToggleRow title={t.showInBar} checked={settings.weatherShowInBar} indent
+        description={forced && <span className="settings-row__warning" role="status">{t.barRequired}</span>}
+        onChange={(weatherShowInBar) => { onSettingsChange({ ...settings, weatherShowInBar }); onPreview("expanded"); }} />
+    }
+    clockBarRow={
+      <SettingsToggleRow title={tWorldClock.showInBar} checked={settings.worldClockShowInBar}
+        description={clockForced && <span className="settings-row__warning" role="status">{tWorldClock.barRequired}</span>}
+        onChange={(worldClockShowInBar) => { onSettingsChange({ ...settings, worldClockShowInBar }); onPreview("expanded"); }} />
+    }
+  />;
 }

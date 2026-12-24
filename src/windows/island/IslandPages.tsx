@@ -24,7 +24,7 @@ import type { BarPageState } from "../../features/appearance/barPages";
 import { ClipboardHistoryPanel } from "../../features/clipboard/ClipboardHistoryPanel";
 import type { useClipboardHistory } from "../../features/clipboard/useClipboardHistory";
 import { MusicPlayerPanel } from "../../features/media/MusicPlayerPanel";
-import { ForecastPanel } from "../../features/weather";
+import { ForecastPanel, WorldClockPanel } from "../../features/weather";
 import type { WeatherForecast } from "../../features/weather";
 import type { useMediaState } from "../../features/media/useMediaState";
 import { FileShelfPanel } from "../../features/file-shelf/FileShelfPanel";
@@ -42,6 +42,7 @@ const DeviceDashboard = lazy(() => import("../../features/device-battery/DeviceD
 const WirelessBatteryDashboard = lazy(() => import("../../features/device-battery/WirelessBatteryDashboard").then(({ WirelessBatteryDashboard }) => ({ default: WirelessBatteryDashboard })));
 const EyeCareIslandPanel = lazy(() => import("../../features/eye-care/EyeCareIslandPanel").then(({ EyeCareIslandPanel }) => ({ default: EyeCareIslandPanel })));
 const ExternalStorageIslandPanel = lazy(() => import("../../features/external-storage/ExternalStorageIslandPanel").then(({ ExternalStorageIslandPanel }) => ({ default: ExternalStorageIslandPanel })));
+const QuickLinksIslandPanel = lazy(() => import("../../features/quick-links/QuickLinksIslandPanel.tsx").then(({ QuickLinksIslandPanel }) => ({ default: QuickLinksIslandPanel })));
 const OffWorkCountdownPanel = lazy(() => import("../../features/off-work-countdown/OffWorkCountdownPanel").then(({ OffWorkCountdownPanel }) => ({ default: OffWorkCountdownPanel })));
 const PluginPanel = lazy(() => import("../../features/plugins/PluginPanel").then(({ PluginPanel }) => ({ default: PluginPanel })));
 
@@ -142,6 +143,7 @@ export function IslandPages({
     <Suspense fallback={null}>
       {page === "history" && <NotificationHistoryPanel />}
       {page === "forecast" && <ForecastPanel forecast={forecast} />}
+      {page === "worldClock" && <WorldClockPanel isOpen={mode === "expanded"} onOpenSettings={() => openSettingsWindow("clockWeather")} />}
       {page === "settings" && (
         <div className="island-settings">
           <SettingsPanel
@@ -207,7 +209,9 @@ export function IslandPages({
           ? isPageEnabled(page, features) && <EyeCareIslandPanel isOpen={mode === "expanded"} />
           : page === "plugin:externalStorage"
             ? isPageEnabled(page, features) && <ExternalStorageIslandPanel />
-            : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}
+            : page === "plugin:quickLinks"
+              ? mode === "expanded" && isPageEnabled(page, features) && <QuickLinksIslandPanel />
+              : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}
       {page === "offWorkCountdown" && <OffWorkCountdownPanel isOpen={mode === "expanded"} />}
       {page === "todo" && (
         <TodoNotebook

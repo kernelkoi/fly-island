@@ -127,6 +127,8 @@ Keep it open all day: on a Windows laptop with about 15 GB of memory, fly-island
 2. The island appears at the top of your screen. Click it to start.
 3. Turn on the features you want in Settings. New versions install automatically.
 
+If the island turns into a black rectangle or a window frame appears when you expand it, open Settings → About → Troubleshooting from the system tray and export a diagnostic bundle before quitting. [Troubleshooting guide (in Chinese)](docs/investigations/island-window-troubleshooting.md)
+
 <details>
 <summary><b>How do I turn on each feature?</b></summary>
 
@@ -150,17 +152,14 @@ To-dos, clipboard history and settings stay on your own computer. WeChat and QQ 
 
 ## Community
 
-Scan one of the QR codes with WeChat to join a user group (mostly Chinese-speaking). You can also find a community QR code in the app under Settings → About. English feedback is welcome in [Issues](https://github.com/flyl1u/fly-island/issues).
+Scan the QR code with WeChat to join Fly Island User Group 1 (mostly Chinese-speaking). You can also find a community QR code in the app under Settings → About. English feedback is welcome in [Issues](https://github.com/flyl1u/fly-island/issues).
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/assets/wechat-community.jpg" alt="Fly Island WeChat community group 3 QR code" width="240"><br>Community group 3</td>
-    <td align="center"><img src="docs/assets/wechat-community-2.jpg" alt="Fly Island WeChat user group 2 QR code" width="240"><br>User group 2</td>
-    <td align="center"><img src="docs/assets/wechat-community-1.jpg" alt="Fly Island WeChat user group 1 QR code" width="240"><br>User group 1</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/assets/wechat-community.jpg" alt="WeChat QR code for Fly Island User Group 1" width="240"><br>
+  User Group 1
+</p>
 
-<p align="center"><sub>The QR codes are valid until December 15. If they have expired, please let us know in an <a href="https://github.com/flyl1u/fly-island/issues">Issue</a>.</sub></p>
+<p align="center"><sub>The QR code is valid until December 25. If it expires, please let us know in an <a href="https://github.com/flyl1u/fly-island/issues">issue</a>.</sub></p>
 
 <details>
 <summary><b>Contributing</b></summary>
@@ -193,16 +192,16 @@ Thanks to these plugin contributors:
 - Eye Care: [zloghs](https://github.com/zloghs) ([#92](https://github.com/flyl1u/fly-island/pull/92))
 - Telegram: [baiyu0111 (云奇)](https://github.com/baiyu0111) ([#134](https://github.com/flyl1u/fly-island/pull/134))
 - CodeBuddy: [yiumanlenong](https://github.com/yiumanlenong) ([#125](https://github.com/flyl1u/fly-island/pull/125))
-- Antigravity: [lilipeng0615-cyber](https://github.com/lilipeng0615-cyber) ([#120](https://github.com/flyl1u/fly-island/pull/120))
+- Antigravity: [qorixkk](https://github.com/qorixkk) ([#120](https://github.com/flyl1u/fly-island/pull/120))
 - MiniMax Code: [YTC0408](https://github.com/YTC0408) ([#110](https://github.com/flyl1u/fly-island/pull/110))
-- Device Battery & Audio: [Anobod1119](https://github.com/Anobod1119) ([#106](https://github.com/flyl1u/fly-island/pull/106))
+- Device Battery & Audio: [Anobod1119](https://github.com/Anobod1119) ([#106](https://github.com/flyl1u/fly-island/pull/106)), [SeanWang114514](https://github.com/SeanWang114514) ([#180](https://github.com/flyl1u/fly-island/pull/180))
 - Centered clock: [SeanWang114514](https://github.com/SeanWang114514) ([#143](https://github.com/flyl1u/fly-island/pull/143))
 - Relay account balances: [yiumanlenong](https://github.com/yiumanlenong) ([#141](https://github.com/flyl1u/fly-island/pull/141))
 - Apple Music official lyrics and collapsed lyric improvements: [YTC0408](https://github.com/YTC0408) ([#98](https://github.com/flyl1u/fly-island/pull/98))
-- Screenshot annotations, OCR and pinned images: [Philipfanw](https://github.com/Philipfanw) ([#128](https://github.com/flyl1u/fly-island/pull/128))
+- Screenshot annotations, OCR and pinned images: [Philipfanw](https://github.com/Philipfanw) ([#128](https://github.com/flyl1u/fly-island/pull/128)), [lingwateryang](https://github.com/lingwateryang) ([#150](https://github.com/flyl1u/fly-island/pull/150))
 - Laptop Battery: [QXiaoLingShang](https://github.com/QXiaoLingShang) ([#126](https://github.com/flyl1u/fly-island/pull/126))
-- Off-work Countdown: [yiumanlenong](https://github.com/yiumanlenong)
-- Calendar Marks: [gyl-coding](https://github.com/gyl-coding)
+- Off-work Countdown: [yiumanlenong](https://github.com/yiumanlenong), [Miruku-H](https://github.com/Miruku-H) ([#239](https://github.com/flyl1u/fly-island/pull/239))
+- Calendar Marks: [gyl-coding](https://github.com/gyl-coding), [yiumanlenong](https://github.com/yiumanlenong) ([#154](https://github.com/flyl1u/fly-island/pull/154))
 
 Thanks to [TixXin](https://github.com/TixXin) for the modularization suggestions and pull request, and to [ShengLin1001](https://github.com/ShengLin1001) for inspiring parts of the project’s development.
 
