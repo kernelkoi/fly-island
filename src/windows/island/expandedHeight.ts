@@ -6,6 +6,7 @@ import type { AgentSessionSummary } from "../../features/agent-status/api";
 import { estimateAgentListHeight } from "../../features/agent-status/listHeight.ts";
 import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight.ts";
 import { getExternalStorageIslandHeight } from "../../features/external-storage/islandHeight.ts";
+import { getQuickLinksIslandHeight } from "../../features/quick-links/islandHeight.ts";
 import { getShelfLayout } from "../../features/file-shelf/fileShelf.ts";
 import type { IslandPage } from "./types";
 import type { PluginPageInfo } from "./features";
@@ -47,6 +48,24 @@ export function getForecastExpandedHeight(days: number, fontScale = 1) {
   const growth = Math.max(0, fontScale - 1);
   return FORECAST_CHROME + FORECAST_NOW + (days > 0 ? FORECAST_LIST_CHROME : 0)
     + Math.round(growth * 110) + Math.max(0, days) * (FORECAST_DAY + Math.round(growth * 12));
+}
+// The world clock page (WorldClockPanel.css): island chrome (86) around the local-time hero (48),
+// hairline + top padding (9), then either the empty prompt (104) or up to 5 compact rows (52px each,
+// 4px apart, plus 4px breathing space).
+const WORLD_CLOCK_CHROME = 86;
+const WORLD_CLOCK_HERO = 48;
+const WORLD_CLOCK_LIST_CHROME = 9;
+const WORLD_CLOCK_EMPTY = 104;
+const WORLD_CLOCK_ROW = 52;
+const WORLD_CLOCK_ROW_GAP = 4;
+/** The island's height around the world clock page listing `count` (0–5) time zones. */
+export function getWorldClockExpandedHeight(count: number, fontScale = 1) {
+  const growth = Math.max(0, fontScale - 1);
+  const clamped = Math.max(0, Math.min(5, Math.floor(count)));
+  const body = clamped === 0
+    ? WORLD_CLOCK_EMPTY + Math.round(growth * 24)
+    : clamped * (WORLD_CLOCK_ROW + Math.round(growth * 14)) + (clamped - 1) * WORLD_CLOCK_ROW_GAP + 4;
+  return WORLD_CLOCK_CHROME + WORLD_CLOCK_HERO + Math.round(growth * 48) + WORLD_CLOCK_LIST_CHROME + body;
 }
 // Settings fit their open page (useSettingsPageHeight): the island's padding, header and gap
 // around it, between a floor that keeps short pages from looking cramped and about the tallest
@@ -117,12 +136,14 @@ type ExpandedHeightInput = {
   /** Entries on the file shelf; its page fits their rows of tiles. */
   shelfItems?: number;
   /** The open plugin page's entries, buttons and whether it carries a note line; its page fits them. */
-  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons">;
+  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons" | "editing" | "editorHeight">;
   showBatteryHistory?: boolean;
   /** The music page shows a song in its vinyl style. */
   vinylMusic?: boolean;
   /** Days the weather page lists; its page fits them. */
   forecastDays?: number;
+  /** Time zones listed on the world clock page (0–5); its page fits them. */
+  worldClockCount?: number;
 };
 
 /**
@@ -159,6 +180,7 @@ export function getExpandedIslandHeight({
   showBatteryHistory = false,
   vinylMusic = false,
   forecastDays = 0,
+  worldClockCount = 0,
 }: ExpandedHeightInput) {
   // The upcoming list and calendar each scroll inside their fixed height.
   const isTodoArchivePage =
@@ -198,6 +220,8 @@ export function getExpandedIslandHeight({
         ? (showBatteryHistory ? 312 : 192) + Math.round(Math.max(0, fontScale - 1) * (showBatteryHistory ? 90 : 70))
       : page === "forecast"
         ? Math.min(getForecastExpandedHeight(forecastDays, fontScale), maxPanelHeight)
+      : page === "worldClock"
+        ? Math.min(getWorldClockExpandedHeight(worldClockCount, fontScale), maxPanelHeight)
       : page === "translation"
         ? Math.min(TRANSLATION_EXPANDED_ISLAND_HEIGHT, maxPanelHeight)
       : page === "agents"
@@ -233,6 +257,15 @@ export function getExpandedIslandHeight({
               pluginPanel?.home ?? false,
               pluginPanel?.icons ? "icons" : "list",
             ), maxPanelHeight)
+        : page === "plugin:quickLinks"
+          // The editor fits its measured form within the available panel height; when the form
+          // is taller than that, the edit wrapper scrolls inside the island instead of clipping.
+          ? Math.min(
+              getQuickLinksIslandHeight(
+                pluginPanel?.rows ?? 0, false, pluginPanel?.editing === true, pluginPanel?.editorHeight,
+              ),
+              maxPanelHeight,
+            )
         : page.startsWith("plugin:")
           ? Math.min(getPluginExpandedHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0), maxPanelHeight)
           : Math.min(messagePanelHeight(messageSource, isReadingMail), maxPanelHeight);

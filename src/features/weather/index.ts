@@ -1,12 +1,17 @@
 export { CollapsedClock } from "./CollapsedClock";
+export { CollapsedClockButton } from "./CollapsedClockButton";
 export { CollapsedWeather } from "./CollapsedWeather";
 export { CollapsedWeatherButton } from "./CollapsedWeatherButton";
 export { ClockWeatherSettingsGroup } from "./ClockWeatherSettingsGroup";
 export { ForecastPanel } from "./ForecastPanel";
+export { WorldClockPanel } from "./WorldClockPanel";
 export { RainAlertPopup, rainAlertText } from "./RainAlertPopup";
 export { useClockWeather, setClockWeatherSettings } from "./useClockWeather";
+export { useAutoLocate } from "./useAutoLocate";
 export { useCurrentWeather } from "./useCurrentWeather";
 export { useForecast, useRainAlert } from "./useForecast";
 export { WeatherIcon } from "./WeatherIcon";
 export { fitClockWeather, formatTemperature, weatherCondition } from "./model";
+export { collapsedClockLayout } from "./collapsedClockLayout";
 export type { RainAlert, WeatherForecast } from "./forecast";
+export type { WorldClockItem } from "./worldClock";

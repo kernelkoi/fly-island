@@ -10,6 +10,7 @@ src-tauri/src/
 ├── lib.rs                   # 只有 mod 声明和 run()：插件、setup、托盘、collect_commands!（汇总各模块的 tauri_commands!）
 ├── tray.rs                  # 托盘菜单与事件：文字跟随岛屿语言（命令 set_tray_language），显示 / 隐藏合成一项，按岛屿当前是否可见显示
 ├── island/                  # 主窗口：命令、窗口状态、几何计算、毛玻璃、鼠标穿透、贴边动画；gpu_adapter.rs 在启动后系统首选显卡变化时重启 WebView2 GPU 进程
+│                            #   composition.rs 复用显示器检查线程，在 DWM 重启后恢复舞台透明度
 ├── agent_approval/          # 在岛上审批（B6 第 2 期）：127.0.0.1 上的审批端点（标准库 TcpListener，挂起时能发现 Agent 断开）、按会话排队、等待上限、agent-approval.json
 ├── agent_status/            # AI 代理状态：快照、运行标记、Codex / Claude Code hook 安装；hooks/ 为编入二进制的 hook 脚本；sound_packs.rs 为导入的音效包（应用数据目录的 sound-packs/）
 │                            #   sqlite_read.rs 只读打开 Cursor / Hermes 的库；sqlite_snapshot.rs 把持续写入的 WAL 库（Antigravity）复制到临时目录后读副本，按文件时间增量
@@ -33,7 +34,7 @@ src-tauri/src/
 ├── qq_notifications/        # QQ 通知监听；repair-qq-notification-registration.ps1 编入二进制，也可手动运行
 ├── telegram_notifications/  # Telegram 系统通知监听与原通知的会话激活
 ├── wechat_reminders/        # source.rs 统一微信进程解析、窗口选择和任务栏提醒（被示例复用）；可选的 UI Automation 摘要与 Qt 标志恢复
-├── weather/                 # 时间与天气：Open-Meteo 城市搜索与当前天气异步命令，不自动定位、不写原生数据文件
+├── weather/                 # 时间与天气：离线中国区划、Windows/IP 定位、海外地理编码、Open-Meteo 天气
 ├── translation/             # 快捷翻译：窗口、全局快捷键、凭据与共享 HTTP 客户端（mod.rs）；截图批量协议（batch.rs）
 ├── screenshot/              # runtime.rs：可选插件门控与扩展能力；frame.rs：快捷键线程上的 GDI 冻结帧；空闲 OCR 缓存、保存、快捷键（截图期间接管 Esc）、常驻覆盖层与贴图/文字识别窗口生命周期
 │                            # scroll_capture / scroll_match / scroll_samples / scroll_static：长截图采集、双向配准与固定栏处理；document_*：分块缓存、条带 OCR、PNG/JPEG 保存
@@ -48,7 +49,7 @@ src-tauri/src/
                              # message_window（隐藏消息窗口与安全的窗口过程）、hotkey、clipboard、shell_hook、input、
                              # com（COM / WinRT 初始化守卫）、audio、fonts（DirectWrite 字体列表）、ole（文件拖出）、process / process_times、process_job（插件进程树退出清理）、registry、
                              # notification_state（前台是否有全屏程序）、shell_open（不弹系统错误框地打开协议）、
-                             # task_switcher（让主窗口不进 Alt+Tab）、known_folder（下载文件夹等已知文件夹）、
+                             # task_switcher（让主窗口不进 Alt+Tab）、island_stage（主窗口无边框样式与 DWM 透明合成）、known_folder（下载文件夹等已知文件夹）、
                              # icon、chinese、process_env / process_tree / process_memory、file_version（exe 文件版本）、std_handle（重定向标准错误、本地时间）、uia_tabs / uia_list、caption_close、taskbar、webview_gpu（DXGI 首选显卡、结束 WebView2 GPU 进程让它重选）
 ```
 

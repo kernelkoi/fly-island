@@ -18,7 +18,9 @@ import * as clipboard from "../sections/clipboard.ts";
 import * as fileShelf from "../sections/fileShelf.ts";
 import * as eyeCare from "../sections/eyeCare.ts";
 import * as offWorkCountdown from "../sections/offWorkCountdown.ts";
+import * as quickLinks from "../sections/quickLinks.ts";
 import * as forecast from "../sections/forecast.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import * as pluginPanel from "../sections/pluginPanel.ts";
 import * as screenshot from "../sections/screenshot.ts";
 import * as settings from "../sections/settings/index.ts";
@@ -58,7 +60,9 @@ const zhCN: Translations = {
   eyeCare: eyeCare.zhCN,
   deviceBattery,
   forecast: forecast.zhCN,
+  worldClock: worldClock.zhCN,
   externalStorage: externalStorage.zhCN,
+  quickLinks: quickLinks.zhCN,
   offWorkCountdown: offWorkCountdown.zhCN,
 
   screenshot: screenshot.zhCN,

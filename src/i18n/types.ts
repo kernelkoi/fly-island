@@ -17,7 +17,9 @@ import type { DeviceBatteryText } from "./sections/deviceBattery";
 import type { ExternalStorageText } from "./sections/externalStorage";
 import type { EyeCareText } from "./sections/eyeCare";
 import type { OffWorkCountdownText } from "./sections/offWorkCountdown";
+import type { QuickLinksText } from "./sections/quickLinks";
 import type { ForecastText } from "./sections/forecast";
+import type { WorldClockText } from "./sections/worldClock";
 import type { PluginPanelText } from "./sections/pluginPanel";
 import type { SettingsText } from "./sections/settings/index";
 import type { ScreenshotText } from "./sections/screenshot";
@@ -61,9 +63,13 @@ export type Translations = {
   deviceBattery: DeviceBatteryText;
   /** The weather page: now, what to wear and the next two weeks. */
   forecast: ForecastText;
+  /** The world clock page, collapsed dual clock and settings. */
+  worldClock: WorldClockText;
   externalStorage: ExternalStorageText;
   /** The off-work countdown plugin's panel, collapsed readout and settings. */
   offWorkCountdown: OffWorkCountdownText;
+  /** The quick-links plugin's page and settings. */
+  quickLinks: QuickLinksText;
 
   /** 截图覆盖层：工具、属性面板与出错提示。 */
   screenshot: ScreenshotText;
